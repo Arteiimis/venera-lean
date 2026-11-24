@@ -2,11 +2,11 @@
 
 [![flutter](https://img.shields.io/badge/flutter-3.50.1-blue)](https://flutter.dev/)
 
-Venera Lean is an independently maintained, slimmed-down fork of [Venera Prime](https://github.com/venera-app/venera-prime), which in turn derives from [Venera](https://github.com/venera-app/venera) (now archived).
+Venera Lean is an independently maintained comic reader for Windows and Android.
 
 It is a local comic reader that uses JavaScript scripts to access your personal comic collection, whether stored locally, on a NAS, or on other personal storage. Please do not use this software for illegal purposes.
 
-Compared with upstream, this fork removes reading statistics, follow updates, the toolbox and reader page margins; keeps its own backup format and WebDAV prefix; and updates only from [this repository's releases](https://github.com/Arteiimis/venera-lean/releases). Only Windows and Android are built and released, so the other platform folders are intentionally absent.
+Reading statistics, follow updates, the toolbox and reader page margins are not included. Backups use their own format and WebDAV prefix, and updates come only from [this repository's releases](https://github.com/Arteiimis/venera-lean/releases). Only Windows and Android are built and released.
 
 ## Features
 - Read local comics

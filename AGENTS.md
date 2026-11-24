@@ -1,13 +1,6 @@
 # venera-lean 项目约定
 
-本仓库是 [venera-app/venera-prime](https://github.com/venera-app/venera-prime) 的独立精简发行版：git 历史完整镜像自上游，`master` 即产品线，只维护 Windows 与 Android。`git diff upstream-master` 始终等于本仓库相对上游的全部改动。
-
-## 分支与上游同步
-
-- 上游只同步 `master`、不带 tag：`git fetch upstream master:upstream-master`。带 tag 会和上游的 `v2.x` 撞名。
-- 合入上游用 `git merge upstream-master`；master 上不要 rebase，历史必须保持可与上游合并。
-- 删除功能或改写上游行为，必须在同一提交里记入 [doc/lean-removals.md](doc/lean-removals.md)（写法约定、批次记录、上游高频改动文件都在那里）。合并冲突涉及已删除的代码时一律保留删除，不要顺手恢复。
-- `linux/`、`macos/`、`ios/`、`debian/` 是刻意删除的：不要从上游恢复，也不要用 `flutter create --platforms` 重新生成。
+本仓库是 Windows 与 Android 上的本地漫画阅读器，`master` 即产品线，只维护 `android/` 与 `windows/`。
 
 ## 工具链与测试
 
@@ -23,7 +16,7 @@
 
 - Android：`applicationId`/`namespace` = `io.github.arteiimis.venera`，集成测试变体 `io.github.arteiimis.venera.integrationtest`。
 - Windows 数据目录 = `%APPDATA%\Arteiimis\Venera Lean`，由 `windows/runner/Runner.rc` 的 CompanyName/ProductName 决定。改动这两个值等于让老用户的数据目录凭空消失。
-- 备份 manifest 为 `{format: 2, product: "venera-lean"}`；WebDAV 只认 `lean-` 前缀，且必须用自己的远端目录——上游把目录里所有 `.venera` 计入 10 个保留配额，共用目录会让 Prime 提前删掉自己的旧备份。
+- 备份 manifest 为 `{format: 2, product: "venera-lean"}`；WebDAV 只认 `lean-` 前缀，且必须用自己的远端目录——Venera Prime 会把目录里所有 `.venera` 计入 10 个保留配额，共用目录会让 Prime 提前删掉自己的旧备份。
 - 备份与同步的数据版本迁移是单向的：不要假设降级后还能读新数据。
 
 ## 发布

@@ -219,7 +219,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
             ),
             Text(
               pageText,
-              style: ts.s10,
+              style: ts.s10.secondary(context),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -278,7 +278,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
         Text(
           "$time | ${comicSource?.name ?? "Unknown"}",
           textAlign: TextAlign.left,
-          style: const TextStyle(fontSize: 12.0),
+          style: ts.s12.secondary(context),
         ).paddingRight(8),
         if (tags.isNotEmpty)
           Expanded(
@@ -287,10 +287,9 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                   .map((e) => enableTranslate ? e.translateTagsToCN : e)
                   .join(" "),
               textAlign: TextAlign.right,
-              style: const TextStyle(
-                fontSize: 12.0,
-                overflow: TextOverflow.ellipsis,
-              ),
+              style: ts.s12
+                  .copyWith(overflow: TextOverflow.ellipsis)
+                  .secondary(context),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

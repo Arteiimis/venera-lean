@@ -38,6 +38,7 @@ class _AboutSettingsState extends State<AboutSettings> {
             Text(
               "Venera Lean is a free and open-source comic reader.".tl,
               textAlign: TextAlign.center,
+              style: ts.secondary(context),
             ),
             const SizedBox(height: 8),
           ],

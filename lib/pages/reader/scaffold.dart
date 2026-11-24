@@ -296,7 +296,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
                           ),
                           Text(
                             epName.displayText,
-                            style: ts.s12,
+                            style: ts.s12.secondary(context),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

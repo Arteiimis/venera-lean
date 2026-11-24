@@ -82,7 +82,10 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         children: [
           Text('A new version is available. Do you want to update now?'.tl),
           if (_asset != null)
-            Text('Download in background, then tap the task to install.'.tl),
+            Text(
+              'Download in background, then tap the task to install.'.tl,
+              style: ts.secondary(context),
+            ),
           if (widget.release.body.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(widget.release.body),

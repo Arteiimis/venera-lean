@@ -518,7 +518,10 @@ class _SearchPageState extends State<SearchPage> {
           ],
         ),
         subtitle: (showMethod && showTranslation) ? Text(subTitle) : null,
-        trailing: Text(value.right.name, style: const TextStyle(fontSize: 13)),
+        trailing: Text(
+          value.right.name,
+          style: const TextStyle(fontSize: 13).secondary(context),
+        ),
         onTap: () => onSelected(value.left, value.right),
       );
     }
@@ -801,12 +804,16 @@ class _SearchHistoryState extends State<_SearchHistory> {
                     if (entry.labels.isNotEmpty)
                       Text(
                         entry.labels.join(' · '),
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall!.secondary(context),
                       ),
                     if (!entry.isLegacy && !entry.isAggregate)
                       Text(
                         'P${entry.page}',
-                        style: Theme.of(context).textTheme.labelMedium,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelMedium!.tertiary(context),
                       ),
                   ],
                 ),

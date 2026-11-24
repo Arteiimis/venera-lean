@@ -364,7 +364,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                   ).paddingVertical(4),
                 Text(
                   (ComicSource.find(comic.sourceKey)?.name) ?? '',
-                  style: ts.s12,
+                  style: ts.s12.secondary(context),
                 ),
               ],
             ),

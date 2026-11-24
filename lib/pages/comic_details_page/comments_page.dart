@@ -338,7 +338,10 @@ class _CommentTileState extends State<_CommentTile> {
                   style: ts.bold,
                 ),
                 if (widget.comment.time != null)
-                  Text(widget.comment.time!, style: ts.s12),
+                  Text(
+                    widget.comment.time!,
+                    style: ts.s12.secondary(context),
+                  ),
                 const SizedBox(height: 4),
                 _CommentContent(text: widget.comment.content),
                 buildActions(),

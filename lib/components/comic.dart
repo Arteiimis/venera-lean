@@ -592,10 +592,7 @@ class _ComicDescription extends StatelessWidget {
         if (subtitle != "")
           Text(
             displaySubtitle,
-            style: TextStyle(
-              fontSize: 10.0,
-              color: context.colorScheme.onSurface.toOpacity(0.7),
-            ),
+            style: ts.s10.secondary(context),
             maxLines: 1,
             softWrap: true,
             overflow: TextOverflow.ellipsis,
@@ -675,7 +672,7 @@ class _ComicDescription extends StatelessWidget {
                   if (rating != null) StarRating(value: rating!, size: 18),
                   Text(
                     displayDescription,
-                    style: const TextStyle(fontSize: 12.0),
+                    style: ts.s12.secondary(context),
                     maxLines: (displayTags == null || displayTags.isEmpty)
                         ? 3
                         : 2,
@@ -704,10 +701,7 @@ class _ComicDescription extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 128),
                   child: DefaultTextStyle.merge(
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: context.colorScheme.onSurface.toOpacity(0.7),
-                    ),
+                    style: const TextStyle(fontSize: 11).secondary(context),
                     textAlign: TextAlign.right,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

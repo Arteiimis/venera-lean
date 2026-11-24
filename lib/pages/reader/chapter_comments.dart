@@ -97,7 +97,10 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text("Chapter Comments".tl, style: ts.s18),
-            Text(widget.chapterTitle, style: ts.s12),
+            Text(
+              widget.chapterTitle,
+              style: ts.s12.secondary(context),
+            ),
           ],
         ),
         style: AppbarStyle.shadow,
@@ -344,7 +347,10 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
               children: [
                 Text(widget.comment.userName, style: ts.bold),
                 if (widget.comment.time != null)
-                  Text(widget.comment.time!, style: ts.s12),
+                  Text(
+                    widget.comment.time!,
+                    style: ts.s12.secondary(context),
+                  ),
                 const SizedBox(height: 4),
                 _CommentContent(text: widget.comment.content),
                 buildActions(),
@@ -719,7 +725,10 @@ class _EmbeddedChapterCommentsPageState
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text("Chapter Comments".tl, style: ts.s18),
-                Text(widget.chapterTitle, style: ts.s12),
+                Text(
+                  widget.chapterTitle,
+                  style: ts.s12.secondary(context),
+                ),
               ],
             ),
           ),

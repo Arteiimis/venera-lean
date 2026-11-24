@@ -229,7 +229,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         'sans-serif',
       ];
     }
-    return ThemeData(
+    final theme = ThemeData(
       colorScheme: SeedColorScheme.fromSeeds(
         primaryKey: primary,
         secondaryKey: secondary,
@@ -239,6 +239,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ),
       fontFamily: font,
       fontFamilyFallback: fallback,
+    );
+    // ListTile's stock subtitle paints `onSurfaceVariant`, which the vivid tone
+    // preset lifts above `onSurface` in dark mode, flattening every settings
+    // row into one block. Pin subtitles to the same supporting level that rows
+    // and cards use by hand.
+    return theme.copyWith(
+      listTileTheme: ListTileThemeData(
+        subtitleTextStyle: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.textSecondary,
+        ),
+      ),
     );
   }
 

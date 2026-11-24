@@ -50,3 +50,29 @@ extension Navigation on BuildContext {
     return color[brightness == Brightness.light ? 800 : 100]!;
   }
 }
+
+/// Explicit text hierarchy for rows and cards that are laid out by hand.
+///
+/// Material's `onSurfaceVariant` role cannot be used for supporting text here:
+/// the `FlexTones.vividBackground` preset pushes that tone *above* `onSurface`
+/// in dark mode (onSurface #E2E2E7, onSurfaceVariant #EBF1FD), so a subtitle
+/// would render brighter than its own title. Every level is therefore derived
+/// from `onSurface`, which keeps the order strict in both brightnesses.
+extension TextPalette on ColorScheme {
+  /// Supporting text: author, time, source, counts, summaries.
+  Color get textSecondary => onSurface.withValues(alpha: 0.7);
+
+  /// Third-level text: page numbers, keys and machine values. Still legible,
+  /// but the first thing the eye should skip.
+  Color get textTertiary => onSurface.withValues(alpha: 0.5);
+}
+
+extension TextHierarchy on TextStyle {
+  /// Step the style down to the supporting level.
+  TextStyle secondary(BuildContext context) =>
+      copyWith(color: context.colorScheme.textSecondary);
+
+  /// Step the style down to the quietest legible level.
+  TextStyle tertiary(BuildContext context) =>
+      copyWith(color: context.colorScheme.textTertiary);
+}

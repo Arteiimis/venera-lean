@@ -135,7 +135,10 @@ class _ComicThumbnailsState extends State<_ComicThumbnails> {
                     const SizedBox(
                       height: 4,
                     ),
-                    Text((index + 1).toString()),
+                    Text(
+                      (index + 1).toString(),
+                      style: ts.s12.secondary(context),
+                    ),
                   ],
                 ),
               );

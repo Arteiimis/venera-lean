@@ -779,6 +779,7 @@ class _LogsPageState extends State<LogsPage> {
                       RegExp(r"\.\w+"),
                       "",
                     ),
+                    style: ts.secondary(context),
                   ),
                   TextButton(
                     onPressed: () {

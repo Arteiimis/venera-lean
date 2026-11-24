@@ -397,7 +397,10 @@ class _SuggestionsState extends State<_Suggestions> {
           ],
         ),
         subtitle: (showMethod && showTranslation) ? Text(subTitle) : null,
-        trailing: Text(value.right.name, style: const TextStyle(fontSize: 13)),
+        trailing: Text(
+          value.right.name,
+          style: const TextStyle(fontSize: 13).secondary(context),
+        ),
         onTap: () => onSelected(value.left, value.right),
       );
     }

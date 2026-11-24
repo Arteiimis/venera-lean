@@ -163,7 +163,10 @@ class TaskStatusText extends StatelessWidget {
           : lastLabel.tlParams({
               'time': time.toLocal().toString().substring(0, 16),
             });
-      return Text(text, style: Theme.of(context).textTheme.bodySmall);
+      return Text(
+        text,
+        style: Theme.of(context).textTheme.bodySmall!.secondary(context),
+      );
     },
   );
 }
@@ -207,14 +210,17 @@ Future<void> showBackgroundTask(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_status(task)),
+                  Text(_status(task), style: ts.secondary(context)),
                   const SizedBox(height: 12),
                   if (task.isRunning)
                     LinearProgressIndicator(value: task.progress),
                   if (task.total != null && task.total! > 0)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('${task.completed}/${task.total}'),
+                      child: Text(
+                        '${task.completed}/${task.total}',
+                        style: ts.secondary(context),
+                      ),
                     ),
                   if (task.message.isNotEmpty)
                     Padding(

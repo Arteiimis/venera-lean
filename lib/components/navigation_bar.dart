@@ -21,10 +21,15 @@ class PaneActionEntry {
 
   VoidCallback onTap;
 
+  /// Replaces [icon] so the entry can react to app state without rebuilding
+  /// the whole pane.
+  Widget Function()? iconBuilder;
+
   PaneActionEntry({
     required this.label,
     required this.icon,
     required this.onTap,
+    this.iconBuilder,
   });
 }
 
@@ -277,7 +282,7 @@ class NaviPaneState extends State<NaviPane>
               Tooltip(
                 message: action.label,
                 child: IconButton(
-                  icon: Icon(action.icon),
+                  icon: action.iconBuilder?.call() ?? Icon(action.icon),
                   onPressed: action.onTap,
                 ),
               ),
@@ -447,7 +452,7 @@ class _PaneActionWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = Icon(entry.icon);
+    final icon = entry.iconBuilder?.call() ?? Icon(entry.icon);
     return InkWell(
       onTap: entry.onTap,
       borderRadius: BorderRadius.circular(12),

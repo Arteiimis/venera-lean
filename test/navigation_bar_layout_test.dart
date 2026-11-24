@@ -3,6 +3,72 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/components.dart';
 
 void main() {
+  testWidgets('pane actions keep list order above the bottom on both layouts', (
+    tester,
+  ) async {
+    Future<void> pump() => tester.pumpWidget(
+      MaterialApp(
+        home: NaviPane(
+          observer: NaviObserver(),
+          navigatorKey: GlobalKey<NavigatorState>(),
+          paneItems: [
+            PaneItemEntry(
+              label: 'Home',
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home,
+            ),
+          ],
+          paneActions: [
+            PaneActionEntry(
+              label: 'Background tasks',
+              icon: Icons.task_alt,
+              onTap: () {},
+            ),
+            PaneActionEntry(
+              label: 'Customize home',
+              icon: Icons.tune,
+              onTap: () {},
+            ),
+            PaneActionEntry(
+              label: 'Settings',
+              icon: Icons.settings,
+              onTap: () {},
+            ),
+          ],
+          pageBuilder: (_) => const SizedBox.expand(),
+        ),
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await pump();
+    await tester.pumpAndSettle();
+    final tasks = tester.getCenter(find.byIcon(Icons.task_alt)).dy;
+    final customize = tester.getCenter(find.byIcon(Icons.tune)).dy;
+    final settings = tester.getCenter(find.byIcon(Icons.settings)).dy;
+    expect(tasks, lessThan(customize));
+    expect(customize, lessThan(settings));
+
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpAndSettle();
+    // The off-screen side bar keeps its own copies of the same actions.
+    final narrowTasks = tester
+        .getCenter(find.byIcon(Icons.task_alt).hitTestable())
+        .dx;
+    final narrowCustomize = tester
+        .getCenter(find.byIcon(Icons.tune).hitTestable())
+        .dx;
+    final narrowSettings = tester
+        .getCenter(find.byIcon(Icons.settings).hitTestable())
+        .dx;
+    expect(narrowTasks, lessThan(narrowCustomize));
+    expect(narrowCustomize, lessThan(narrowSettings));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('landscape side navigation fits a short viewport', (
     tester,
   ) async {

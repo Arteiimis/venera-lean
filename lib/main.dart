@@ -11,9 +11,9 @@ import 'package:venera/utils/io.dart';
 import 'package:venera/utils/app_links.dart';
 import 'package:window_manager/window_manager.dart';
 import 'components/components.dart';
-import 'components/background_tasks.dart';
 import 'components/window_frame.dart';
 import 'foundation/app.dart';
+import 'foundation/app_update_service.dart';
 import 'foundation/appdata.dart';
 import 'foundation/theme_colors.dart';
 import 'headless.dart';
@@ -81,8 +81,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     App.registerForceRebuild(forceRebuild);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     WidgetsBinding.instance.addObserver(this);
+    // Suspended update jobs report through the app's own toast instead of a
+    // dialog, so they cannot interrupt whatever the user is doing.
+    AppUpdateService.instance.onNotify = (message) {
+      App.rootContext.showMessage(message: message);
+    };
     _authenticated = appdata.settings['authorizationRequired'] != true;
-    _tasksVisible.value = false;
     _scheduleStartup();
     _sourceUpdateTimer = Timer.periodic(const Duration(hours: 1), (_) {
       if (_startupCompleted && _initializationFailure == null) {
@@ -117,7 +121,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         if (!mounted || !_authenticated) return;
         _startupCompleted = true;
         setAppLinkNavigationReady(true);
-        _tasksVisible.value = _authenticated;
         checkUpdates();
       } finally {
         _startupScheduled = false;
@@ -126,7 +129,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   bool isAuthPageActive = false;
-  final _tasksVisible = ValueNotifier<bool>(false);
   bool _authenticated = false;
   Timer? _sourceUpdateTimer;
 
@@ -135,7 +137,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     setAppLinkNavigationReady(false);
     _sourceUpdateTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    _tasksVisible.dispose();
     super.dispose();
   }
 
@@ -143,9 +144,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_initializationFailure == null && state == AppLifecycleState.resumed) {
-      if (_startupCompleted) checkSourceUpdates(automatic: true);
-      _tasksVisible.value = _authenticated && _startupCompleted;
+    if (_initializationFailure == null &&
+        state == AppLifecycleState.resumed &&
+        _startupCompleted) {
+      checkSourceUpdates(automatic: true);
     }
     if (_initializationFailure != null ||
         !App.isMobile ||
@@ -153,7 +155,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       return;
     }
     if (state == AppLifecycleState.inactive && hideContentOverlay == null) {
-      _tasksVisible.value = false;
       hideContentOverlay = OverlayEntry(
         builder: (context) {
           return Positioned.fill(
@@ -177,7 +178,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       isAuthPageActive = true;
       _authenticated = false;
       setAppLinkNavigationReady(false);
-      _tasksVisible.value = false;
       App.rootContext.to(
         () => AuthPage(
           onSuccessfulAuth: () {
@@ -185,7 +185,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             isAuthPageActive = false;
             _authenticated = true;
             setAppLinkNavigationReady(_startupCompleted);
-            _tasksVisible.value = _startupCompleted;
             _scheduleStartup();
           },
         ),
@@ -255,7 +254,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           setState(() => _initializationFailure = failure);
           if (failure == null) {
             _authenticated = appdata.settings['authorizationRequired'] != true;
-            _tasksVisible.value = _authenticated && _startupCompleted;
             _scheduleStartup();
           }
         },
@@ -264,7 +262,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       home = AuthPage(
         onSuccessfulAuth: () {
           _authenticated = true;
-          _tasksVisible.value = _startupCompleted;
           App.rootContext.toReplacement(() => const MainPage());
           _scheduleStartup();
         },
@@ -333,17 +330,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   MediaQuery.of(context).viewPadding.top > 200;
 
               widget = OverlayWidget(widget);
-              widget = ListenableBuilder(
-                listenable: Listenable.merge([_tasksVisible, appdata.settings]),
-                child: widget,
-                builder: (context, child) => BackgroundTaskOverlay(
-                  enabled:
-                      _tasksVisible.value &&
-                      _initializationFailure == null &&
-                      appdata.settings['showBackgroundTaskButton'] != false,
-                  child: child!,
-                ),
-              );
               if (isPaddingCheckError && Platform.isAndroid) {
                 widget = MediaQuery(
                   data: MediaQuery.of(context).copyWith(

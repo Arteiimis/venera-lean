@@ -3,6 +3,12 @@ import 'package:flutter/foundation.dart';
 
 enum BackgroundTaskStatus { running, completed, failed, cancelled }
 
+/// Aggregate attention state of the task registry.
+///
+/// [result] means a finished task offers something to open, [failed] means the
+/// task that wants attention also recorded an error.
+enum BackgroundTaskAttention { result, failed }
+
 class BackgroundTask extends ChangeNotifier {
   BackgroundTask._(
     this.id,
@@ -116,7 +122,13 @@ class BackgroundTasks extends ChangeNotifier {
   BackgroundTasks();
   final List<BackgroundTask> _tasks = [];
   final ValueNotifier<int> activeCountListenable = ValueNotifier(0);
-  final ValueNotifier<bool> needsAttentionListenable = ValueNotifier(false);
+
+  /// Why the task center asks for the user's attention, or `null` when it does
+  /// not. Distinguishing the two cases lets the entry change colour without a
+  /// second ornament.
+  final ValueNotifier<BackgroundTaskAttention?> attentionListenable =
+      ValueNotifier(null);
+
   final Map<String, Future<dynamic>> _running = {};
   Map<String, dynamic> _history = {};
   VoidCallback? _persist;
@@ -236,15 +248,24 @@ class BackgroundTasks extends ChangeNotifier {
   }
 
   void _notifyState() {
+    final attention = _tasks.where((task) => task.needsAttention).toList();
     activeCountListenable.value = activeCount;
-    needsAttentionListenable.value = _tasks.any((task) => task.needsAttention);
+    attentionListenable.value = attention.isEmpty
+        ? null
+        : attention.any(
+            (task) =>
+                task.errors.isNotEmpty ||
+                task.status == BackgroundTaskStatus.failed,
+          )
+        ? BackgroundTaskAttention.failed
+        : BackgroundTaskAttention.result;
     notifyListeners();
   }
 
   @override
   void dispose() {
     activeCountListenable.dispose();
-    needsAttentionListenable.dispose();
+    attentionListenable.dispose();
     super.dispose();
   }
 }

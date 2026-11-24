@@ -10,7 +10,7 @@ import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/local.dart';
 
-import '../background_task_overlay_test.dart' as overlay;
+import '../background_task_panel_test.dart' as panel;
 import '../favorites_update_test.dart' as favorites;
 import '../history_refresh_background_test.dart' as history;
 import '../loading_dialog_background_test.dart' as loading;
@@ -111,7 +111,7 @@ void registerBackgroundFeatureTests() {
     },
   );
 
-  group('Task overlay (3)', overlay.main);
+  group('Task panel (4)', panel.main);
   group('Loading dialog background lifecycle (3)', loading.main);
   group('Favorite metadata refresh (2)', favorites.main);
   group('Network favorites import (4)', network.main);

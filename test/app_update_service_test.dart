@@ -245,6 +245,49 @@ void main() {
   );
 
   test(
+    'finished downloads report the ready message and successful installs stay quiet',
+    () async {
+      final updates = service();
+      final messages = <String>[];
+      updates.onNotify = messages.add;
+
+      final task = await updates.startDownload(_release, _asset);
+      await _finish(task);
+      expect(messages, [
+        'Update downloaded. Tap Install in Background tasks.'.tl,
+      ]);
+
+      expect(await updates.installReadyUpdate(), isTrue);
+      expect(messages, hasLength(1));
+    },
+  );
+
+  test(
+    'failed downloads report the error text once and cancellation stays silent',
+    () async {
+      downloader.error = StateError('network unavailable');
+      final updates = service();
+      final messages = <String>[];
+      updates.onNotify = messages.add;
+
+      final task = await updates.startDownload(_release, _asset);
+      await _finish(task);
+      expect(messages, hasLength(1));
+      expect(messages.single, contains('Update failed'.tl));
+      expect(messages.single, contains('network unavailable'));
+
+      downloader.error = null;
+      downloader.gate = Completer<void>();
+      final retry = await updates.startDownload(_release, _asset);
+      await downloader.started.future;
+      retry.requestCancel();
+      await _finish(retry);
+      expect(retry.status, BackgroundTaskStatus.cancelled);
+      expect(messages, hasLength(1));
+    },
+  );
+
+  test(
     'cancelling during native validation never publishes a ready APK',
     () async {
       final gate = Completer<void>();

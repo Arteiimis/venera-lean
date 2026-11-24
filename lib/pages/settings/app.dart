@@ -13,17 +13,6 @@ class _AppSettingsState extends State<AppSettings> {
     return SmoothCustomScrollView(
       slivers: [
         SliverAppbar(title: Text("App".tl)),
-        _SettingPartTitle(title: "Background tasks".tl, icon: Icons.task_alt),
-        _SwitchSetting(
-          title: "Floating task button".tl,
-          settingKey: 'showBackgroundTaskButton',
-          subtitle: "Hiding the button does not stop background tasks.".tl,
-        ).toSliver(),
-        ListTile(
-          title: Text("Background tasks".tl),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => showBackgroundTasks(context),
-        ).toSliver(),
         _SettingPartTitle(title: "Data".tl, icon: Icons.storage),
         ListTile(
           title: Text("Storage Path for local comics".tl),

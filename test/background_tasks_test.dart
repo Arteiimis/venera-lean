@@ -57,19 +57,19 @@ void main() {
     );
     tasks.clearFinished();
     expect(tasks.tasks, [pinnedRunning, ready, newerRunning, running]);
-    expect(tasks.needsAttentionListenable.value, isTrue);
+    expect(tasks.attentionListenable.value, BackgroundTaskAttention.result);
 
     ready.setPresentation(pinned: false, needsAttention: false);
     tasks.clearFinished();
     expect(tasks.tasks, isNot(contains(ready)));
-    expect(tasks.needsAttentionListenable.value, isFalse);
+    expect(tasks.attentionListenable.value, isNull);
   });
 
   test('attention listeners only fire when aggregate attention changes', () {
     final tasks = BackgroundTasks();
     addTearDown(tasks.dispose);
     var notifications = 0;
-    tasks.needsAttentionListenable.addListener(() => notifications++);
+    tasks.attentionListenable.addListener(() => notifications++);
     final first = tasks.start('first', 'First', pinned: true);
     final second = tasks.start('second', 'Second');
     expect(first.needsAttention, isFalse);

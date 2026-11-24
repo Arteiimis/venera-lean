@@ -1,0 +1,214 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/components/background_tasks.dart';
+import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/background_tasks.dart';
+
+import 'support/test_translations.dart';
+
+/// The panel is reachable from the navigation pane, so a plain button stands
+/// in for that entry here.
+Widget _opener() => MaterialApp(
+  navigatorKey: App.rootNavigatorKey,
+  home: Builder(
+    builder: (context) => Scaffold(
+      body: Center(
+        child: TextButton(
+          onPressed: () => showBackgroundTasks(context),
+          child: const Text('Open tasks'),
+        ),
+      ),
+    ),
+  ),
+);
+
+void main() {
+  setUpAll(ensureTestTranslations);
+  setUp(() {
+    for (final task in BackgroundTasks.instance.tasks) {
+      task.setPresentation(pinned: false, needsAttention: false);
+      task.finish();
+    }
+    BackgroundTasks.instance.clearFinished();
+    BackgroundTasks.instance.configure(history: {});
+  });
+
+  testWidgets('empty task counts are hidden in the panel and details', (
+    tester,
+  ) async {
+    BackgroundTasks.instance.start('empty-check', 'Empty check')
+      ..update(completed: 0, total: 0)
+      ..finish(message: 'No comics to check');
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('No comics to check'), findsOneWidget);
+    expect(find.textContaining('0/0'), findsNothing);
+    await tester.tap(find.text('Empty check'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.textContaining('0/0'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('repeated requests share one task panel', (tester) async {
+    final task = BackgroundTasks.instance.start('panel-reentry', 'Panel task')
+      ..finish();
+    await tester.pumpWidget(_opener());
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('Open tasks'));
+    final panels = find.byType(BottomSheet, skipOffstage: false);
+
+    final requests = [
+      showBackgroundTasks(context),
+      showBackgroundTasks(context),
+      showBackgroundTasks(context),
+    ];
+    await tester.pumpAndSettle();
+    expect(panels, findsOneWidget);
+
+    await tester.tap(find.text(task.title));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    App.rootNavigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    App.rootNavigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(panels, findsNothing);
+    expect(App.rootNavigatorKey.currentState!.canPop(), isFalse);
+    await Future.wait(requests);
+
+    final reopened = showBackgroundTasks(context);
+    await tester.pumpAndSettle();
+    expect(panels, findsOneWidget);
+    App.rootNavigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(panels, findsNothing);
+    await reopened;
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'ready task opens installation directly while normal tasks show details',
+    (tester) async {
+      var installs = 0;
+      final task =
+          BackgroundTasks.instance.start(
+              'ready-open',
+              'Update ready',
+              pinned: true,
+            )
+            ..onOpenResult = () {
+              installs++;
+            }
+            ..resultLabel = 'Install'
+            ..finish();
+      task.setPresentation(needsAttention: true);
+      final running = BackgroundTasks.instance.start(
+        'ordinary-open',
+        'Ordinary job',
+      );
+      running.update(completed: 0, total: 1);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => showBackgroundTasks(context),
+                child: const Text('Open tasks'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open tasks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Install'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Update ready')).dy,
+        lessThan(tester.getTopLeft(find.text('Ordinary job')).dy),
+      );
+      await tester.tap(find.text('Update ready'));
+      await tester.pumpAndSettle();
+      expect(installs, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Install'), findsNothing);
+
+      await tester.tap(find.text('Open tasks'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ordinary job'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(installs, 1);
+      await tester.tap(find.byKey(const Key('background-task-continue')));
+      await tester.pumpAndSettle();
+      expect(running.isRunning, isTrue);
+      expect(running.cancelRequested, isFalse);
+      running.finish();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'failed outcomes remain selectable and copyable in small dialogs',
+    (tester) async {
+      tester.view.physicalSize = const Size(640, 320);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = call.arguments['text'];
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final task = BackgroundTasks.instance.start(
+        'test-failed',
+        'Long comic title ' * 20,
+      );
+      task.addError('日本語の作品名\nHTTP 503');
+      task.finish();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Column(
+                children: [
+                  const TaskStatusText(taskKey: 'test-failed'),
+                  TextButton(
+                    onPressed: () => showBackgroundTask(context, task),
+                    child: const Text('Open'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining('Last failed:'), findsOneWidget);
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsWidgets);
+      await tester.ensureVisible(
+        find.byKey(const Key('background-task-copy-errors')),
+      );
+      await tester.tap(find.byKey(const Key('background-task-copy-errors')));
+      await tester.pump();
+      expect(copied, task.errors.single);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+}

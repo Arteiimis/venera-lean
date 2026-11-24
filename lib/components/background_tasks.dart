@@ -1,10 +1,117 @@
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/services.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/utils/translations.dart';
+
+/// Task-center entry icon. The shape carries the state, so the navigation pane
+/// needs no second ornament: it spins while jobs run, becomes an upgrade arrow
+/// while a result waits, and turns red when that result got stuck.
+class BackgroundTaskEntryIcon extends StatefulWidget {
+  const BackgroundTaskEntryIcon({super.key});
+
+  @override
+  State<BackgroundTaskEntryIcon> createState() =>
+      _BackgroundTaskEntryIconState();
+}
+
+class _BackgroundTaskEntryIconState extends State<BackgroundTaskEntryIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  /// The sync glyph circulates counter-clockwise, so the rotation has to run
+  /// the same way instead of fighting the arrows.
+  late final Animation<double> _counterClockwise = ReverseAnimation(_spin);
+  bool _reduceMotion = false;
+
+  @override
+  void initState() {
+    super.initState();
+    BackgroundTasks.instance.activeCountListenable.addListener(_handleChange);
+    BackgroundTasks.instance.attentionListenable.addListener(_handleChange);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _updateSpin();
+  }
+
+  @override
+  void dispose() {
+    BackgroundTasks.instance.activeCountListenable.removeListener(
+      _handleChange,
+    );
+    BackgroundTasks.instance.attentionListenable.removeListener(_handleChange);
+    _spin.dispose();
+    super.dispose();
+  }
+
+  void _handleChange() {
+    if (!mounted) return;
+    setState(_updateSpin);
+  }
+
+  /// Rotation is the only motion in the app chrome, so it stops as soon as no
+  /// job runs, attention takes over, or the system asks for reduced motion.
+  /// An offstage route mutes the ticker on its own.
+  void _updateSpin() {
+    final manager = BackgroundTasks.instance;
+    final spinning =
+        manager.activeCount > 0 &&
+        manager.attentionListenable.value == null &&
+        !_reduceMotion;
+    if (spinning) {
+      if (!_spin.isAnimating) _spin.repeat();
+      return;
+    }
+    if (_spin.isAnimating) {
+      _spin.stop();
+      _spin.value = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final manager = BackgroundTasks.instance;
+    final colors = Theme.of(context).colorScheme;
+    final running = manager.activeCount > 0;
+    final (state, label, current) = switch (manager.attentionListenable.value) {
+      BackgroundTaskAttention.failed => (
+        'failed',
+        'Background tasks: update installation failed'.tl,
+        Icon(Icons.upgrade, color: colors.error),
+      ),
+      BackgroundTaskAttention.result => (
+        'result',
+        'Background tasks: update ready to install'.tl,
+        Icon(Icons.upgrade, color: colors.tertiary),
+      ),
+      null when running => (
+        'running',
+        'Background tasks: @count running'.tlParams({
+          'count': manager.activeCount,
+        }),
+        RotationTransition(
+          turns: _counterClockwise,
+          child: Icon(Icons.sync, color: colors.primary),
+        ),
+      ),
+      null => ('idle', 'Background tasks'.tl, const Icon(Icons.task_alt)),
+    };
+    return Semantics(
+      label: label,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 150),
+        child: KeyedSubtree(key: ValueKey(state), child: current),
+      ),
+    );
+  }
+}
 
 String _title(BackgroundTask task) {
   if (task.title.startsWith('Download: ')) {
@@ -291,320 +398,3 @@ Future<void> _showBackgroundTasks(
     ),
   ),
 );
-
-/// Root overlay: moving/changing the badge never rebuilds the app underneath.
-class BackgroundTaskOverlay extends StatefulWidget {
-  const BackgroundTaskOverlay({
-    super.key,
-    required this.child,
-    this.enabled = true,
-  });
-  final Widget child;
-  final bool enabled;
-  @override
-  State<BackgroundTaskOverlay> createState() => _BackgroundTaskOverlayState();
-}
-
-class _BackgroundTaskOverlayState extends State<BackgroundTaskOverlay> {
-  bool _right = true;
-  bool _keyboardFocus = false;
-  final _badgeFocus = FocusNode(debugLabel: 'Background task badge');
-  double _fraction = 1;
-  Offset? _drag;
-  Rect? _pendingExclusion;
-  Rect? _sentExclusion;
-  bool _exclusionScheduled = false;
-  bool _hasSentExclusion = false;
-  double _pendingPixelRatio = 1;
-  static const _platform = MethodChannel('venera/method_channel');
-
-  Future<void> _sendExclusion(Rect? rect) async {
-    if (!App.isAndroid) return;
-    try {
-      await _platform.invokeMethod<void>('setTaskButtonGestureExclusion', {
-        'rect': rect == null
-            ? <int>[]
-            : [
-                rect.left.floor(),
-                rect.top.floor(),
-                rect.right.ceil(),
-                rect.bottom.ceil(),
-              ],
-      });
-    } on MissingPluginException {
-      // Older hosts and widget test harnesses need no native exclusion.
-    } on PlatformException {
-      // Edge docking remains available on systems without this optional API.
-    }
-  }
-
-  void _updateExclusion(BuildContext context, Rect? rect, double pixelRatio) {
-    if (!App.isAndroid) return;
-    _pendingExclusion = rect;
-    _pendingPixelRatio = pixelRatio;
-    if (_exclusionScheduled) return;
-    _exclusionScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _exclusionScheduled = false;
-      if (!mounted || !context.mounted) return;
-      final bounds = _pendingExclusion;
-      final pixelRatio = _pendingPixelRatio;
-      Rect? physical;
-      final box = context.findRenderObject();
-      if (bounds != null && box is RenderBox && box.attached) {
-        final origin = box.localToGlobal(bounds.topLeft);
-        physical = Rect.fromLTWH(
-          origin.dx * pixelRatio,
-          origin.dy * pixelRatio,
-          bounds.width * pixelRatio,
-          bounds.height * pixelRatio,
-        );
-      }
-      if (_hasSentExclusion && physical == _sentExclusion) return;
-      _hasSentExclusion = true;
-      _sentExclusion = physical;
-      _sendExclusion(physical);
-    });
-  }
-
-  @override
-  void dispose() {
-    _sendExclusion(null);
-    _badgeFocus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: {
-      if (widget.enabled)
-        const SingleActivator(LogicalKeyboardKey.f6): _badgeFocus.requestFocus,
-    },
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        const size = 44.0;
-        final mq = MediaQuery.of(context);
-        final minY = math.max(mq.padding.top, mq.viewPadding.top);
-        final maxY = math.max(
-          minY,
-          constraints.maxHeight -
-              math.max(
-                math.max(mq.padding.bottom, mq.viewPadding.bottom),
-                mq.viewInsets.bottom,
-              ) -
-              size,
-        );
-        final y = _drag?.dy ?? (minY + (maxY - minY) * _fraction);
-        // Cutouts remain protected; gesture insets are not visual padding. The
-        // badge has its own small Android gesture-exclusion rectangle instead.
-        final minX = math.max(mq.padding.left, mq.viewPadding.left);
-        final maxX = math.max(
-          minX,
-          constraints.maxWidth -
-              math.max(mq.padding.right, mq.viewPadding.right) -
-              size,
-        );
-        final x = _drag != null
-            ? _drag!.dx.clamp(minX, maxX)
-            : (_right ? maxX : minX);
-        _updateExclusion(
-          context,
-          widget.enabled
-              ? Rect.fromLTWH(x, y.clamp(minY, maxY), size, size)
-              : null,
-          mq.devicePixelRatio,
-        );
-        return Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned.fill(child: widget.child),
-            if (widget.enabled)
-              AnimatedPositioned(
-                duration: Duration(milliseconds: _drag == null ? 180 : 0),
-                left: x,
-                top: y.clamp(minY, maxY),
-                width: size,
-                height: size,
-                child: ListenableBuilder(
-                  listenable: BackgroundTasks.instance.activeCountListenable,
-                  builder: (context, _) {
-                    final count = BackgroundTasks.instance.activeCount;
-                    return FocusableActionDetector(
-                      focusNode: _badgeFocus,
-                      onShowFocusHighlight: (value) =>
-                          setState(() => _keyboardFocus = value),
-                      shortcuts: const {
-                        SingleActivator(LogicalKeyboardKey.enter):
-                            ActivateIntent(),
-                        SingleActivator(LogicalKeyboardKey.space):
-                            ActivateIntent(),
-                      },
-                      actions: {
-                        ActivateIntent: CallbackAction<ActivateIntent>(
-                          onInvoke: (_) {
-                            showBackgroundTasks(context);
-                            return null;
-                          },
-                        ),
-                      },
-                      child: Semantics(
-                        label: 'Background tasks'.tl,
-                        tooltip: '${"Background tasks".tl} (F6)',
-                        button: true,
-                        child: _TaskBadgeOpacity(
-                          restingOpacity: _drag != null || _keyboardFocus
-                              ? .95
-                              : count == 0
-                              ? .25
-                              : .55,
-                          child: Material(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer,
-                            shape: CircleBorder(
-                              side: _keyboardFocus
-                                  ? BorderSide(
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onPrimaryContainer,
-                                      width: 2,
-                                    )
-                                  : BorderSide.none,
-                            ),
-                            elevation: 2,
-                            child: GestureDetector(
-                              key: const Key('background-task-badge'),
-                              behavior: HitTestBehavior.opaque,
-                              dragStartBehavior: DragStartBehavior.down,
-                              onTap: () => showBackgroundTasks(context),
-                              onPanStart: (_) => setState(
-                                () => _drag = Offset(x.clamp(minX, maxX), y),
-                              ),
-                              onPanUpdate: (event) => setState(
-                                () => _drag = Offset(
-                                  (_drag!.dx + event.delta.dx).clamp(
-                                    minX,
-                                    maxX,
-                                  ),
-                                  (_drag!.dy + event.delta.dy).clamp(
-                                    minY,
-                                    maxY,
-                                  ),
-                                ),
-                              ),
-                              onPanEnd: (_) => setState(() {
-                                _right =
-                                    _drag!.dx + size / 2 >=
-                                    constraints.maxWidth / 2;
-                                final droppedY = _drag!.dy.clamp(minY, maxY);
-                                // Snap near either corner, retaining free vertical
-                                // placement when released along the middle edge.
-                                final toTop = droppedY - minY;
-                                final toBottom = maxY - droppedY;
-                                _fraction = maxY == minY
-                                    ? 0
-                                    : math.min(toTop, toBottom) <= size
-                                    ? (toTop < toBottom ? 0 : 1)
-                                    : (droppedY - minY) / (maxY - minY);
-                                _drag = null;
-                              }),
-                              onPanCancel: () => setState(() => _drag = null),
-                              child: Center(
-                                child: count == 0
-                                    ? const Icon(Icons.work_outline, size: 18)
-                                    : Text(
-                                        '$count',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-          ],
-        );
-      },
-    ),
-  );
-}
-
-/// Keep progress and attention animations confined to the badge subtree.
-class _TaskBadgeOpacity extends StatefulWidget {
-  const _TaskBadgeOpacity({required this.restingOpacity, required this.child});
-
-  final double restingOpacity;
-  final Widget child;
-
-  @override
-  State<_TaskBadgeOpacity> createState() => _TaskBadgeOpacityState();
-}
-
-class _TaskBadgeOpacityState extends State<_TaskBadgeOpacity>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-  bool _disableAnimations = false;
-  bool _tickerEnabled = true;
-
-  ValueNotifier<bool> get _attention =>
-      BackgroundTasks.instance.needsAttentionListenable;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-    _attention.addListener(_onAttentionChanged);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _disableAnimations = MediaQuery.disableAnimationsOf(context);
-    _tickerEnabled = TickerMode.valuesOf(context).enabled;
-    _updateAnimation();
-  }
-
-  void _onAttentionChanged() {
-    _updateAnimation();
-    setState(() {});
-  }
-
-  void _updateAnimation() {
-    if (_attention.value && !_disableAnimations && _tickerEnabled) {
-      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
-    } else {
-      _pulse.stop();
-      _pulse.value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _attention.removeListener(_onAttentionChanged);
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _pulse,
-    child: widget.child,
-    builder: (context, child) => Opacity(
-      key: const Key('background-task-badge-opacity'),
-      opacity: !_attention.value
-          ? widget.restingOpacity
-          : _disableAnimations || !_tickerEnabled
-          ? .85
-          : .35 + .5 * Curves.easeInOut.transform(_pulse.value),
-      child: child,
-    ),
-  );
-}

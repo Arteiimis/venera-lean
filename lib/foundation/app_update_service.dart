@@ -50,6 +50,16 @@ class AppUpdateService {
   File? get readyFile => _ready?.file;
   bool get isInstalling => _installation != null;
 
+  /// One-shot user-facing message for finished downloads and failed installs.
+  /// The UI layer injects it; headless runs and unit tests leave it null so the
+  /// service never touches a build context.
+  void Function(String message)? onNotify;
+
+  void _notify(String? message) {
+    if (message == null || message.isEmpty) return;
+    onNotify?.call(message);
+  }
+
   // Serialize restoration and starts, but never hold this queue for a download.
   Future<T> _prepare<T>(Future<T> Function() action) {
     final result = _preparation.then((_) => action());
@@ -207,6 +217,7 @@ class AppUpdateService {
       if (token.isCancelled) throw token.cancelError!;
       _ready = ready;
       _showReady(task);
+      _notify('Update downloaded. Tap Install in Background tasks.'.tl);
     } catch (error) {
       await _delete(metadata);
       await _delete(target);
@@ -218,13 +229,15 @@ class AppUpdateService {
       } else {
         task.fail(error);
       }
+      final failure = token.isCancelled
+          ? null
+          : '${'Update failed'.tl}\n$error';
       task.setPresentation(
         pinned: false,
         needsAttention: false,
-        message: token.isCancelled
-            ? 'Cancelled'.tl
-            : '${'Update failed'.tl}\n$error',
+        message: failure ?? 'Cancelled'.tl,
       );
+      _notify(failure);
     } finally {
       _downloading = false;
     }
@@ -305,6 +318,7 @@ class AppUpdateService {
           needsAttention: false,
           message: '${'Update failed'.tl}\n$error',
         );
+        _notify('${'Update failed'.tl}\n$error');
         return false;
       }
       await _validate(ready.file);
@@ -317,6 +331,11 @@ class AppUpdateService {
             : 'Allow app installs in system settings, then tap Install again.'
                   .tl,
       );
+      if (!launched) {
+        _notify(
+          'Allow app installs in system settings, then tap Install again.'.tl,
+        );
+      }
       return launched;
     } catch (error) {
       // Finished task errors remain inspectable while the Install action stays.
@@ -326,6 +345,7 @@ class AppUpdateService {
         needsAttention: true,
         message: '${'Update failed'.tl}\n$error',
       );
+      _notify('${'Update failed'.tl}\n$error');
       return false;
     }
   }

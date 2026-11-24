@@ -7,6 +7,7 @@ import 'package:venera/pages/settings/home_layout_page.dart';
 import 'package:venera/utils/translations.dart';
 import 'package:venera/utils/app_links.dart';
 
+import '../components/background_tasks.dart';
 import '../components/components.dart';
 import '../foundation/app.dart';
 import 'explore_page.dart';
@@ -104,6 +105,14 @@ class _MainPageState extends State<MainPage> {
         });
       },
       paneActions: [
+        PaneActionEntry(
+          icon: Icons.task_alt,
+          iconBuilder: () => const BackgroundTaskEntryIcon(),
+          label: 'Background tasks'.tl,
+          onTap: () {
+            showBackgroundTasks(context);
+          },
+        ),
         if (index == 0)
           PaneActionEntry(
             icon: Icons.tune,

@@ -16,7 +16,7 @@ private key is disposable and removed after all matching fixtures are signed.
 
 Stage the printed output directory's files into the isolated app's
 cache/updater-test-fixtures using adb run-as (fixture-index.json last), or use
---dart-define=UPDATER_FIXTURE_DIR=/sdcard/Download/venera-prime-updater-test
+--dart-define=UPDATER_FIXTURE_DIR=/sdcard/Download/venera-lean-updater-test
 when that directory is readable by the test app. The test waits up to 90 seconds
 for the marker so the orchestrator can stage files after starting the runner.
 """

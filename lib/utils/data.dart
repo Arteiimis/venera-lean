@@ -26,7 +26,7 @@ const String backupManifestProduct = 'venera-lean';
 
 /// Thrown when a backup was not written by this app.
 ///
-/// Upstream Venera Prime backups are only importable through the one-shot
+/// Venera Prime backups are only importable through the one-shot
 /// migration entry, which passes [allowUpstream].
 class UpstreamBackupException implements Exception {
   const UpstreamBackupException();
@@ -253,7 +253,7 @@ Future<List<String>> importAppData(
 bool _validateBackupManifest(Directory staging, {required bool allowUpstream}) {
   final manifest = staging.joinFile('manifest.json');
   if (!manifest.existsSync()) {
-    // Backups created before the manifest was introduced (upstream format).
+    // Backups created before the manifest was introduced (Prime format).
     if (!allowUpstream) throw const UpstreamBackupException();
     return false;
   }
@@ -266,7 +266,7 @@ bool _validateBackupManifest(Directory staging, {required bool allowUpstream}) {
       decoded['product'] == backupManifestProduct;
   if (!isOwnBackup) {
     if (!allowUpstream) throw const UpstreamBackupException();
-    // Upstream Venera Prime writes format 1 without a product marker.
+    // Venera Prime writes format 1 without a product marker.
     if (decoded['format'] != 1) {
       throw const FormatException('Backup manifest has an invalid structure');
     }
@@ -292,7 +292,7 @@ bool _validateBackupManifest(Directory staging, {required bool allowUpstream}) {
   return isOwnBackup;
 }
 
-/// Drops settings of removed features so a migrated upstream backup does not
+/// Drops settings of removed features so a migrated Prime backup does not
 /// leave dead keys behind, and normalizes the home layout to known modules.
 void _dropRemovedFeatureState() {
   for (final key in _removedFeatureSettings) {

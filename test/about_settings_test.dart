@@ -61,16 +61,6 @@ void main() {
           await tester.pump();
           expect(opened, 1);
           expect(tester.takeException(), isNull);
-          await tester.scrollUntilVisible(
-            find.text('Upstream project Telegram group'.tl),
-            100,
-            scrollable: find.byType(Scrollable).first,
-          );
-          expect(
-            find.text('Upstream project Telegram group'.tl),
-            findsOneWidget,
-          );
-          expect(tester.takeException(), isNull);
         },
       );
     }

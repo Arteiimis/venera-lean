@@ -21,7 +21,7 @@ import 'package:venera/utils/translations.dart';
 
 import 'io.dart';
 
-/// Prefix that keeps this app's backups apart from upstream ones in a
+/// Prefix that keeps this app's backups apart from Prime ones in a
 /// shared WebDAV directory.
 const backupFilePrefix = 'lean';
 

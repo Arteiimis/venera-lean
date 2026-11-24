@@ -193,7 +193,7 @@ void main() {
         },
       );
       manager.clear();
-      // Hand-built backups carry no manifest: upstream format, migration only.
+      // Hand-built backups carry no manifest: Prime format, migration only.
       await importAppData(completeBackup, allowUpstream: true);
       expect(manager.getAll().single.id, 'backup-id');
       expect(cookies.loadForRequest(uri).single.value, 'fixture-session');
@@ -310,7 +310,7 @@ class BackupPreserved extends ComicSource {
           );
           final preserved = File('${sourceDir.path}/preserved.js')
             ..writeAsStringSync(preservedScript);
-          // A backup without a manifest is upstream format: only the
+          // A backup without a manifest is Prime format: only the
           // migration entry accepts it.
           final skipped = await importAppData(
             backup,

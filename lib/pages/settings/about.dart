@@ -85,14 +85,6 @@ class _AboutSettingsState extends State<AboutSettings> {
             launchUrlString(appUpdateRepoUrl);
           },
         ).toSliver(),
-        ListTile(
-          title: Text('Upstream project Telegram group'.tl),
-          subtitle: Text(
-            'Upstream community, not this fork’s support group'.tl,
-          ),
-          trailing: const Icon(Icons.open_in_new),
-          onTap: () => launchUrlString(upstreamTelegramUrl),
-        ).toSliver(),
       ],
     );
   }

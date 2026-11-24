@@ -61,9 +61,9 @@ void main() {
         );
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
-        expect(find.text('Unofficial fork'.tl), findsOneWidget);
+        expect(find.text('Independent project'.tl), findsOneWidget);
         expect(
-          tester.getTopLeft(find.text('Unofficial fork'.tl)).dy,
+          tester.getTopLeft(find.text('Independent project'.tl)).dy,
           lessThan(
             tester
                 .getTopLeft(find.text('How this project is maintained'.tl))

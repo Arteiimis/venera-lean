@@ -4,8 +4,6 @@ import 'package:venera/utils/atomic_file.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/translations.dart';
 
-const upstreamTelegramUrl = 'https://t.me/+-Z0d_TB_Alk0YzU1';
-
 /// Separate from appdata and backups: acknowledgement belongs to this install.
 class ProjectNoticeReceipt {
   static const version = '1';
@@ -100,8 +98,8 @@ class _ProjectNoticeDialogState extends State<ProjectNoticeDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _section(
-              'Unofficial fork',
-              'This project is independently maintained by a third party. It is not affiliated with, and does not represent, the upstream team. Its maintenance approach and release schedule differ from upstream, and the same level of quality and stability cannot be guaranteed.',
+              'Independent project',
+              'Venera Lean is maintained independently. Its maintenance approach and release schedule are its own, and no guarantee of quality or stability is made.',
             ),
             _section(
               'How this project is maintained',

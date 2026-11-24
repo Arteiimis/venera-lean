@@ -86,7 +86,7 @@ void main() {
     expect(File('windows/ChineseSimplified.isl').existsSync(), isTrue);
     expect(File('windows/build.py').existsSync(), isFalse);
 
-    // The upstream six-platform bot pipeline and its identity gate are gone.
+    // Only the two-platform release workflow exists.
     final workflows =
         Directory('.github/workflows')
             .listSync()

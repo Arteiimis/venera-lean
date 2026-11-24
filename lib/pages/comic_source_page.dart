@@ -817,7 +817,7 @@ class _BodyState extends State<_Body> {
 
   void help() {
     launchUrlString(
-      "https://github.com/venera-app/venera/blob/master/doc/comic_source.md",
+      "https://github.com/Arteiimis/venera-lean/blob/master/doc/comic_source.md",
     );
   }
 

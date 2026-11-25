@@ -9,20 +9,24 @@
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
-class FlutterWindow : public Win32Window {
- public:
+class FlutterWindow: public Win32Window {
+public:
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
-  explicit FlutterWindow(const flutter::DartProject& project);
+  explicit FlutterWindow(flutter::DartProject const& project);
   virtual ~FlutterWindow();
 
- protected:
+protected:
   // Win32Window:
   bool OnCreate() override;
   void OnDestroy() override;
-  LRESULT MessageHandler(HWND window, UINT const message, WPARAM const wparam,
-                         LPARAM const lparam) noexcept override;
+  LRESULT MessageHandler(
+    HWND window,
+    UINT const message,
+    WPARAM const wparam,
+    LPARAM const lparam
+  ) noexcept override;
 
- private:
+private:
   // The project to run.
   flutter::DartProject project_;
 

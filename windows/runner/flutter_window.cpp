@@ -20,164 +20,168 @@ std::atomic<bool> mainThreadAlive(true);
 std::atomic<std::chrono::steady_clock::time_point> lastHeartbeat(std::chrono::steady_clock::now());
 std::thread* monitorThread = nullptr;
 
-char* wideCharToMultiByte(wchar_t* pWCStrKey)
-{
-    size_t pSize = WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, wcslen(pWCStrKey), NULL, 0, NULL, NULL);
-    char* pCStrKey = new char[pSize + 1];
-    WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, wcslen(pWCStrKey), pCStrKey, pSize, NULL, NULL);
-    pCStrKey[pSize] = '\0';
-    GlobalFree(pWCStrKey);
-    return pCStrKey;
+char* wideCharToMultiByte(wchar_t* pWCStrKey) {
+  size_t pSize = WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, wcslen(pWCStrKey), NULL, 0, NULL, NULL);
+  char* pCStrKey = new char[pSize + 1];
+  WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, wcslen(pWCStrKey), pCStrKey, pSize, NULL, NULL);
+  pCStrKey[pSize] = '\0';
+  GlobalFree(pWCStrKey);
+  return pCStrKey;
 }
 
 char* getProxy() {
-    _WINHTTP_CURRENT_USER_IE_PROXY_CONFIG net{};
-    if (!WinHttpGetIEProxyConfigForCurrentUser(&net)) return nullptr;
-    if (net.lpszProxy == nullptr) {
-        GlobalFree(net.lpszAutoConfigUrl);
-        GlobalFree(net.lpszProxyBypass);
-        return nullptr;
-    }
-    else {
-        GlobalFree(net.lpszAutoConfigUrl);
-        GlobalFree(net.lpszProxyBypass);
-        return wideCharToMultiByte(net.lpszProxy);
-    }
+  _WINHTTP_CURRENT_USER_IE_PROXY_CONFIG net{};
+  if (!WinHttpGetIEProxyConfigForCurrentUser(&net)) return nullptr;
+  if (net.lpszProxy == nullptr) {
+    GlobalFree(net.lpszAutoConfigUrl);
+    GlobalFree(net.lpszProxyBypass);
+    return nullptr;
+  } else {
+    GlobalFree(net.lpszAutoConfigUrl);
+    GlobalFree(net.lpszProxyBypass);
+    return wideCharToMultiByte(net.lpszProxy);
+  }
 }
 
-FlutterWindow::FlutterWindow(const flutter::DartProject& project)
-    : project_(project) {}
+FlutterWindow::FlutterWindow(flutter::DartProject const& project): project_(project) { }
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() { }
 
 void monitorUIThread() {
-    // A saturated disk can block a synchronous sqlite call for seconds; only
-    // treat a stall as a dead UI thread when it is clearly not coming back.
-    const auto timeout = std::chrono::seconds(30);
+  // A saturated disk can block a synchronous sqlite call for seconds; only
+  // treat a stall as a dead UI thread when it is clearly not coming back.
+  auto const timeout = std::chrono::seconds(30);
 
-    while (mainThreadAlive.load()) {
-        auto now = std::chrono::steady_clock::now();
-        auto duration = now - lastHeartbeat.load();
+  while (mainThreadAlive.load()) {
+    auto now = std::chrono::steady_clock::now();
+    auto duration = now - lastHeartbeat.load();
 
-        if (duration > timeout) {
-            std::cerr << "The UI thread is dead. Terminate the application.";
-            std::exit(0);
-        }
-
-        std::this_thread::sleep_for(std::chrono::seconds(1));
+    if (duration > timeout) {
+      std::cerr << "The UI thread is dead. Terminate the application.";
+      std::exit(0);
     }
+
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+  }
+}
+
+void handleMethodChannelCall(
+  flutter::MethodCall<> const& call,
+  std::unique_ptr<flutter::MethodResult<>> const& result
+) {
+  if (call.method_name() == "getProxy") {
+    auto const res = getProxy();
+    if (res != nullptr) {
+      std::string s = res;
+      result->Success(s);
+    } else result->Success(flutter::EncodableValue("No Proxy"));
+    delete[] res;
+    return;
+  }
+#ifdef NDEBUG
+  else if (call.method_name() == "heartBeat") {
+    if (monitorThread == nullptr) { monitorThread = new std::thread{monitorUIThread}; }
+    lastHeartbeat = std::chrono::steady_clock::now();
+    result->Success();
+    return;
+  }
+#endif
+  result->Success();  // Default response for unhandled method calls
+}
+
+void handleClipboardCall(
+  flutter::MethodCall<> const& call,
+  std::unique_ptr<flutter::MethodResult<>> const& result
+) {
+  if (call.method_name() == "writeImageToClipboard") {
+    flutter::EncodableMap arguments = std::get<flutter::EncodableMap>(*call.arguments());
+    std::vector<uint8_t> data = std::get<std::vector<uint8_t>>(arguments["data"]);
+    std::int32_t width = std::get<std::int32_t>(arguments["width"]);
+    std::int32_t height = std::get<std::int32_t>(arguments["height"]);
+
+    // convert rgba to bgra
+    for (int i = 0; i < data.size() / 4; i++) {
+      uint8_t temp = data[i * 4];
+      data[i * 4] = data[i * 4 + 2];
+      data[i * 4 + 2] = temp;
+    }
+
+    auto bitmap = CreateBitmap((int)width, (int)height, 1, 32, data.data());
+
+    if (!bitmap) {
+      result->Error("0", "Invalid Image Data");
+      return;
+    }
+
+    if (OpenClipboard(NULL)) {
+      EmptyClipboard();
+      SetClipboardData(CF_BITMAP, bitmap);
+      CloseClipboard();
+      result->Success();
+    } else {
+      result->Error("Failed to open clipboard");
+    }
+
+    DeleteObject(bitmap);
+  }
+}
+
+std::unique_ptr<flutter::StreamHandlerError<flutter::EncodableValue>> onMouseListen(
+  flutter::EncodableValue const* arguments,
+  std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& events
+) {
+  mouseEvents = std::move(events);
+  return nullptr;
+}
+
+std::unique_ptr<flutter::StreamHandlerError<flutter::EncodableValue>>
+onMouseCancel(flutter::EncodableValue const* arguments) {
+  mouseEvents = nullptr;
+  return nullptr;
 }
 
 bool FlutterWindow::OnCreate() {
-  if (!Win32Window::OnCreate()) {
-    return false;
-  }
+  if (!Win32Window::OnCreate()) { return false; }
 
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
   // creation / destruction in the startup path.
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
-      frame.right - frame.left, frame.bottom - frame.top, project_);
+    frame.right - frame.left,
+    frame.bottom - frame.top,
+    project_
+  );
   // Ensure that basic setup of the controller was successful.
-  if (!flutter_controller_->engine() || !flutter_controller_->view()) {
-    return false;
-  }
+  if (!flutter_controller_->engine() || !flutter_controller_->view()) { return false; }
   RegisterPlugins(flutter_controller_->engine());
 
-  const flutter::MethodChannel<> channel(
-      flutter_controller_->engine()->messenger(), "venera/method_channel",
-      &flutter::StandardMethodCodec::GetInstance()
+  flutter::MethodChannel<> const channel(
+    flutter_controller_->engine()->messenger(),
+    "venera/method_channel",
+    &flutter::StandardMethodCodec::GetInstance()
   );
-  channel.SetMethodCallHandler(
-    [](const flutter::MethodCall<>& call,const std::unique_ptr<flutter::MethodResult<>>& result) {
-      if(call.method_name() == "getProxy"){
-        const auto res = getProxy();
-        if (res != nullptr){
-          std::string s = res;
-          result->Success(s);
-          }
-        else
-          result->Success(flutter::EncodableValue("No Proxy"));
-        delete[] res;
-        return;
-      }
-#ifdef NDEBUG
-      else if (call.method_name() == "heartBeat") {
-
-          if (monitorThread == nullptr) {
-              monitorThread = new std::thread{ monitorUIThread };
-          }
-          lastHeartbeat = std::chrono::steady_clock::now();
-          result->Success();
-          return;
-      }
-#endif
-      result->Success(); // Default response for unhandled method calls
-  });
+  channel.SetMethodCallHandler(handleMethodChannelCall);
 
   flutter::EventChannel<> channel2(
-    flutter_controller_->engine()->messenger(), "venera/mouse",
+    flutter_controller_->engine()->messenger(),
+    "venera/mouse",
     &flutter::StandardMethodCodec::GetInstance()
   );
 
-  auto eventHandler = std::make_unique<
-    flutter::StreamHandlerFunctions<flutter::EncodableValue>>(
-    [](
-      const flutter::EncodableValue* arguments,
-      std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& events){
-        mouseEvents = std::move(events);
-        return nullptr;
-    },
-    [](const flutter::EncodableValue* arguments)
-      -> std::unique_ptr<flutter::StreamHandlerError<flutter::EncodableValue>> {
-        mouseEvents = nullptr;
-        return nullptr;
-    }
+  auto eventHandler = std::make_unique<flutter::StreamHandlerFunctions<flutter::EncodableValue>>(
+    onMouseListen,
+    onMouseCancel
   );
 
   channel2.SetStreamHandler(std::move(eventHandler));
 
-  const flutter::MethodChannel<> channel3(
-    flutter_controller_->engine()->messenger(), "venera/clipboard",
+  flutter::MethodChannel<> const channel3(
+    flutter_controller_->engine()->messenger(),
+    "venera/clipboard",
     &flutter::StandardMethodCodec::GetInstance()
   );
-  channel3.SetMethodCallHandler(
-    [](const flutter::MethodCall<>& call,const std::unique_ptr<flutter::MethodResult<>>& result) {
-      if(call.method_name() == "writeImageToClipboard"){
-          flutter::EncodableMap arguments = std::get<flutter::EncodableMap>(*call.arguments());
-          std::vector<uint8_t> data = std::get<std::vector<uint8_t>>(arguments["data"]);
-          std::int32_t width = std::get<std::int32_t>(arguments["width"]);
-          std::int32_t height = std::get<std::int32_t>(arguments["height"]);
-
-          // convert rgba to bgra
-          for (int i = 0; i < data.size()/4; i++) {
-              uint8_t temp = data[i * 4];
-              data[i * 4] = data[i * 4 + 2];
-              data[i * 4 + 2] = temp;
-          }
-          
-          auto bitmap = CreateBitmap((int)width, (int)height, 1, 32, data.data());
-
-          if (!bitmap) {
-              result->Error("0", "Invalid Image Data");
-              return;
-          }
-
-          if (OpenClipboard(NULL))
-          {
-              EmptyClipboard();
-              SetClipboardData(CF_BITMAP, bitmap);
-              CloseClipboard();
-              result->Success();
-          }
-          else {
-              result->Error("Failed to open clipboard");
-          }
-
-          DeleteObject(bitmap);
-      }
-  });
+  channel3.SetMethodCallHandler(handleClipboardCall);
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
@@ -194,53 +198,42 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  if (flutter_controller_) {
-    flutter_controller_ = nullptr;
-  }
+  if (flutter_controller_) { flutter_controller_ = nullptr; }
 
   Win32Window::OnDestroy();
   if (monitorThread != nullptr) {
-      mainThreadAlive = false;
-      monitorThread->join();
+    mainThreadAlive = false;
+    monitorThread->join();
   }
 }
 
-void mouse_side_button_listener(unsigned int input)
-{
-    if(mouseEvents != nullptr)
-    {
-        mouseEvents->Success(static_cast<int>(input));
-    }
+void mouse_side_button_listener(unsigned int input) {
+  if (mouseEvents != nullptr) { mouseEvents->Success(static_cast<int>(input)); }
 }
 
 LRESULT
-FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
-                              WPARAM const wparam,
-                              LPARAM const lparam) noexcept {
+FlutterWindow::MessageHandler(
+  HWND hwnd,
+  UINT const message,
+  WPARAM const wparam,
+  LPARAM const lparam
+) noexcept {
   // Give Flutter, including plugins, an opportunity to handle window messages.
-    UINT button = GET_XBUTTON_WPARAM(wparam);
-    if (button == XBUTTON1 && message == 528)
-    {
-        mouse_side_button_listener(0);
-    }
-    else if (button == XBUTTON2 && message == 528)
-    {
-        mouse_side_button_listener(1);
-    }
-    if (flutter_controller_) {
-        std::optional<LRESULT> result =
-            flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
-                                                      lparam);
-        if (result) {
-          return *result;
-        }
-    }
+  UINT button = GET_XBUTTON_WPARAM(wparam);
+  if (button == XBUTTON1 && message == 528) {
+    mouse_side_button_listener(0);
+  } else if (button == XBUTTON2 && message == 528) {
+    mouse_side_button_listener(1);
+  }
+  if (flutter_controller_) {
+    std::optional<LRESULT> result =
+      flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam, lparam);
+    if (result) { return *result; }
+  }
 
-    switch (message) {
-      case WM_FONTCHANGE:
-          flutter_controller_->engine()->ReloadSystemFonts();
-          break;
-    }
+  switch (message) {
+    case WM_FONTCHANGE: flutter_controller_->engine()->ReloadSystemFonts(); break;
+  }
 
   return Win32Window::MessageHandler(hwnd, message, wparam, lparam);
 }

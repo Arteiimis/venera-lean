@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
@@ -44,6 +46,17 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   /// are also stored in the database, so the next opening shows them at once.
   final _sizes = <String, Future<int>>{};
 
+  /// Sizes measured while a size sort is active, keyed by base directory. A
+  /// comic measured just now has not been reloaded from the database into
+  /// [_all], so ranking reads the number from here first.
+  final _measuredSizes = <String, int>{};
+
+  /// Whether the background pass that fills in the numbers a size sort needs
+  /// is running, with its progress for the row above the grid.
+  bool _measuringSizes = false;
+  int _measuredCount = 0;
+  int _measureTotal = 0;
+
   String keyword = "";
 
   bool searchMode = false;
@@ -61,7 +74,88 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     // equal the database and would be measured again for nothing.
     final current = {for (final comic in _all) comic.baseDir: comic};
     _sizes.removeWhere((dir, _) => current[dir]?.sizeBytes == null);
+    // The same applies to the values a size sort collected: a cleared row
+    // means the files changed, so the old number can no longer rank it.
+    _measuredSizes.removeWhere((dir, _) => current[dir]?.sizeBytes == null);
     _applyFilter();
+  }
+
+  bool get _sortsBySize =>
+      sortType == LocalSortType.sizeAsc || sortType == LocalSortType.sizeDesc;
+
+  /// The number that ranks a comic: one measured this session, or the stored
+  /// one even if it is past the TTL. A stale number still ranks better than
+  /// none, and the background pass is already en route to replace it.
+  int? _sizeOf(LocalComic comic) =>
+      _measuredSizes[comic.baseDir] ?? comic.sizeBytes;
+
+  /// Whether the pass still owes this comic a measurement. Rows in [comics]
+  /// are not reloaded after each result, so a fresh value lives in
+  /// [_measuredSizes] rather than on the comic object.
+  bool _needsSize(LocalComic comic) =>
+      _measuredSizes[comic.baseDir] == null &&
+      !LocalManager.hasFreshSize(comic);
+
+  int _compareSizes(LocalComic a, LocalComic b) {
+    final x = _sizeOf(a);
+    final y = _sizeOf(b);
+    if (x != null && y != null) {
+      final result = sortType == LocalSortType.sizeAsc
+          ? x.compareTo(y)
+          : y.compareTo(x);
+      if (result != 0) return result;
+    } else if (x != null) {
+      return -1;
+    } else if (y != null) {
+      return 1;
+    }
+    return a.title.compareTo(b.title);
+  }
+
+  /// Measures the comics in the current list until a size sort has a number
+  /// for each of them, re-sorting after every result so the order settles
+  /// while the pass runs. Tiles and this pass share [_sizes], so a comic is
+  /// never measured twice. Leaving the size sort or the page stops the pass at
+  /// the next comic.
+  Future<void> _measureSizes() async {
+    if (_measuringSizes || !_sortsBySize || customOrder) return;
+    if (!comics.any(_needsSize)) return;
+    _measuringSizes = true;
+    _measuredCount = 0;
+    _measureTotal = 0;
+    // A directory that failed in this pass stays unranked; retrying it in the
+    // same pass would never finish.
+    final failed = <String>{};
+    try {
+      while (mounted && _sortsBySize && !customOrder) {
+        final pending = [
+          for (final comic in comics)
+            if (_needsSize(comic) && !failed.contains(comic.baseDir)) comic,
+        ];
+        if (pending.isEmpty) break;
+        _measureTotal += pending.length;
+        if (mounted) setState(() {});
+        for (final comic in pending) {
+          if (!mounted || !_sortsBySize || customOrder) return;
+          try {
+            final measure = _sizes.putIfAbsent(
+              comic.baseDir,
+              () => LocalManager().measureSize(comic),
+            );
+            _measuredSizes[comic.baseDir] = await measure;
+          } catch (_) {
+            failed.add(comic.baseDir);
+          }
+          _measuredCount++;
+          _applyFilter();
+        }
+      }
+    } catch (error, stack) {
+      Log.error('Local page', error, stack);
+    } finally {
+      _measuringSizes = false;
+      if (mounted) setState(() {});
+    }
   }
 
   void _applyFilter() {
@@ -98,6 +192,10 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         final y = placements[(b.id, b.comicType.value)]?.position ?? 0x7fffffff;
         return x == y ? original[a]!.compareTo(original[b]!) : x.compareTo(y);
       });
+    } else if (_sortsBySize) {
+      // Known sizes lead and unmeasured comics stay last; each total the
+      // background pass reports settles the order a little further.
+      items.sort(_compareSizes);
     }
     setState(() {
       comics = items;
@@ -105,6 +203,10 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         (c, _) => !items.any((v) => v.id == c.id && v.comicType == c.comicType),
       );
     });
+    // A size sort needs a number for every comic on screen, so a new filter or
+    // keyword can bring in comics the running pass has not seen. The pass
+    // ignores this call while it runs and picks them up on its next round.
+    unawaited(_measureSizes());
   }
 
   Future<void> _moveComics(List<LocalComic> items) async {
@@ -283,6 +385,14 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                     RadioListTile<LocalSortType>(
                       title: Text("Date Desc".tl),
                       value: LocalSortType.timeDesc,
+                    ),
+                    RadioListTile<LocalSortType>(
+                      title: Text("Size".tl),
+                      value: LocalSortType.sizeAsc,
+                    ),
+                    RadioListTile<LocalSortType>(
+                      title: Text("Size Desc".tl),
+                      value: LocalSortType.sizeDesc,
                     ),
                   ],
                 ),
@@ -580,6 +690,31 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
               ),
             ),
           ),
+          if (_sortsBySize && _measuringSizes)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: _measureTotal == 0
+                            ? null
+                            : _measuredCount / _measureTotal,
+                      ),
+                    ),
+                    Text(
+                      _measureTotal == 0
+                          ? 'Measuring storage'.tl
+                          : '${'Measuring storage'.tl} '
+                                '$_measuredCount/$_measureTotal',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           SliverGridComics(
             footerBuilder: (c) {
               final comic = c as LocalComic;

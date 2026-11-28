@@ -120,4 +120,28 @@ void main() {
       expect(manager.find('1', ComicType.local)!.sizeBytes, isNull);
     },
   );
+
+  test(
+    'size sorts rank measured comics and keep unmeasured ones last',
+    () async {
+      for (final id in ['1', '2', '3']) {
+        Directory('${library.path}/$id').createSync();
+        await manager.add(_comic(id, id));
+      }
+      manager.setSize('1', ComicType.local, 300);
+      manager.setSize('2', ComicType.local, 100);
+
+      List<String> ids(LocalSortType type) =>
+          manager.getComics(type).map((comic) => comic.id).toList();
+
+      expect(ids(LocalSortType.sizeDesc), ['1', '2', '3']);
+      expect(ids(LocalSortType.sizeAsc), ['2', '1', '3']);
+
+      // A write clears the stored size, so the comic loses its rank until it
+      // is measured again.
+      await manager.add(_comic('1', '1'));
+      expect(ids(LocalSortType.sizeDesc), ['2', '1', '3']);
+      expect(ids(LocalSortType.sizeAsc), ['2', '1', '3']);
+    },
+  );
 }

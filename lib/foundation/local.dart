@@ -599,13 +599,18 @@ class LocalManager with ChangeNotifier {
   late LocalLibrary library;
 
   List<LocalComic> getComics(LocalSortType sortType) {
-    var res = _db.select('''
-      SELECT * FROM comics
-      ORDER BY
-        ${sortType.value == 'name' ? 'title' : 'created_at'}
-        ${sortType.value == 'time_asc' ? 'ASC' : 'DESC'}
-      ;
-    ''');
+    // Unmeasured rows (size_bytes is NULL) sort after measured ones whichever
+    // way the measured ones are ranked, so a size sort never puts the comics
+    // it knows least about on top.
+    final order = switch (sortType) {
+      LocalSortType.name => 'title DESC',
+      LocalSortType.timeAsc => 'created_at ASC',
+      LocalSortType.timeDesc => 'created_at DESC',
+      LocalSortType.sizeAsc => 'size_bytes IS NULL, size_bytes ASC, title ASC',
+      LocalSortType.sizeDesc =>
+        'size_bytes IS NULL, size_bytes DESC, title ASC',
+    };
+    var res = _db.select('SELECT * FROM comics ORDER BY $order;');
     return res.map((row) => LocalComic.fromRow(row)).toList();
   }
 
@@ -1492,7 +1497,9 @@ class LocalRefreshResult {
 enum LocalSortType {
   name("name"),
   timeAsc("time_asc"),
-  timeDesc("time_desc");
+  timeDesc("time_desc"),
+  sizeAsc("size_asc"),
+  sizeDesc("size_desc");
 
   final String value;
 

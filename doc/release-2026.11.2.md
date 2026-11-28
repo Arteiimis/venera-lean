@@ -22,7 +22,7 @@
 ## 验证范围
 
 - 已执行（本机 Windows，提交 `dabfbcf`）：`fvm flutter analyze` 无问题；`fvm flutter test --exclude-tags environment` 为 397 通过、20 跳过、0 失败，含新增的 5 个快捷键用例；`fvm flutter build windows --release` 构建成功，并在该构建上人工验证了多图同屏时的单张步进。
-- 待执行（CI）：打标签后由 release 流水线执行 analyze + 测试、Android 4 个签名 APK、Windows 便携 ZIP 与安装包。
+- 已执行（CI，run 46151464526，提交 `23696bb`）：手动触发 `workflow_dispatch` 的流水线全部成功——Ubuntu 上的 analyze + `flutter test --exclude-tags environment`、Android 4 个签名 APK、Windows 便携 ZIP 与安装包；手动触发的流水线只构建、不发布 Release。
 - 未执行：Android 真机的键盘快捷键、Windows 安装包的 SmartScreen 与卸载验证。
 
 ## 已知限制

@@ -752,6 +752,15 @@ class _GalleryModeState extends State<_GalleryMode>
 
   Timer? keyRepeatTimer;
 
+  /// Ctrl turns the page-turn arrow keys into one-image steps.
+  void _advance(bool forward) {
+    if (HardwareKeyboard.instance.isControlPressed) {
+      reader.stepImage(forward: forward);
+    } else {
+      reader.turnPage(forward: forward);
+    }
+  }
+
   @override
   void handleKeyEvent(KeyEvent event) {
     bool? forward;
@@ -779,13 +788,12 @@ class _GalleryModeState extends State<_GalleryMode>
         keyRepeatTimer!.cancel();
         keyRepeatTimer = null;
       }
-      if (forward == true) {
-        reader.turnPage(forward: true);
-      } else if (forward == false) {
-        reader.turnPage(forward: false);
+      if (forward != null) {
+        _advance(forward);
       }
     }
-    if (event is KeyRepeatEvent && keyRepeatTimer == null) {
+    if (event is KeyRepeatEvent && keyRepeatTimer == null && forward != null) {
+      final direction = forward;
       keyRepeatTimer = Timer.periodic(
         reader.enablePageAnimation(reader.cid, reader.type)
             ? const Duration(milliseconds: 200)
@@ -794,11 +802,8 @@ class _GalleryModeState extends State<_GalleryMode>
           if (!mounted) {
             timer.cancel();
             return;
-          } else if (forward == true) {
-            reader.turnPage(forward: true);
-          } else if (forward == false) {
-            reader.turnPage(forward: false);
           }
+          _advance(direction);
         },
       );
     }

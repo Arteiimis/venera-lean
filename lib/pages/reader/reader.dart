@@ -203,17 +203,19 @@ class _ReaderState extends State<Reader>
     }
   }
 
-  void shiftImage(int delta) {
-    if (!canShiftImages) return;
+  /// Moves the visible window by [delta] images. Returns true if the screen
+  /// changed, which also makes the shift usable as a page-turn fallback.
+  bool shiftImage(int delta) {
+    if (!canShiftImages) return false;
     final start = imageLayout.range(page).$1;
     final target = (start + delta).clamp(0, images!.length - 1);
-    if (target == start) return;
+    if (target == start) return false;
     final previousOffset = imageGroupingOffset;
     if (start == 0 && delta > 0 && imageLayout.firstPageCount < imagesPerPage) {
       imageGroupingOffset++;
       page = 1;
       update();
-      return;
+      return true;
     }
     imageGroupingOffset = imageLayout.offsetForStart(target);
     if (target == 0 && imageLayout.singleCover) {
@@ -221,11 +223,35 @@ class _ReaderState extends State<Reader>
     }
     if (twoPageSpread) imageGroupingAnchor = target;
     if (previousOffset == imageGroupingOffset && !twoPageSpread) {
-      toPage(imageLayout.pageForImage(target + 1), animate: false);
-      return;
+      return toPage(imageLayout.pageForImage(target + 1), animate: false);
     }
     page = imageLayout.pageForImage(target + 1);
     update();
+    return true;
+  }
+
+  /// Ctrl + arrow: step one image when the screen shows several, otherwise
+  /// fall back to a normal page turn so the key keeps advancing the chapter.
+  /// A page turn that is still animating is dropped first: its finish callback
+  /// compares [_navigationId], so a quick second press steps from the screen
+  /// that is visible now instead of doing nothing.
+  bool stepImage({required bool forward}) {
+    if (imagesPerPage > 1 &&
+        !isLoading &&
+        !isOnChapterCommentsPage &&
+        images?.isNotEmpty == true) {
+      if (isPageAnimating) {
+        // Stop the landing turn on the controller first: the step below rebuilds
+        // the gallery, and a still running animation would otherwise report its
+        // page afterwards and undo the step.
+        _imageViewController?.toPage(page);
+        _navigationId++;
+        _animationCount = 0;
+        _pendingPage = null;
+      }
+      if (shiftImage(forward ? 1 : -1)) return true;
+    }
+    return turnPage(forward: forward);
   }
 
   /// Total pages including chapter comments page (used for internal page control).
@@ -608,6 +634,8 @@ class _ReaderState extends State<Reader>
   }
 
   void onKeyEvent(KeyEvent event) {
+    // A focused text input, such as a chapter comment field, owns the keyboard.
+    if (isTextInputFocused()) return;
     if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.space) {
       toggleAutoPageTurning();
       return;
@@ -1178,6 +1206,14 @@ abstract mixin class _ReaderLocation {
       });
     }
   }
+}
+
+/// True when a focused text input, such as a chapter comment field, owns the
+/// keyboard. Reader shortcuts must stay dormant while the user is typing.
+bool isTextInputFocused() {
+  final context = FocusManager.instance.primaryFocus?.context;
+  return context != null &&
+      context.findAncestorWidgetOfExactType<EditableText>() != null;
 }
 
 mixin class _ReaderWindow {

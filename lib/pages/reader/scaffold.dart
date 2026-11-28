@@ -543,7 +543,9 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
           onPressed:
               context.reader.canShiftImages &&
                   context.reader.imageLayout.range(context.reader.page).$1 > 0
-              ? () => context.reader.shiftImage(-1)
+              ? () {
+                  context.reader.shiftImage(-1);
+                }
               : null,
         ),
         IconButton(
@@ -560,7 +562,9 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
               context.reader.canShiftImages &&
                   context.reader.imageLayout.range(context.reader.page).$1 <
                       context.reader.images!.length - 1
-              ? () => context.reader.shiftImage(1)
+              ? () {
+                  context.reader.shiftImage(1);
+                }
               : null,
         ),
       ],

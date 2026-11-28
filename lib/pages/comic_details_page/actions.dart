@@ -125,17 +125,21 @@ abstract mixin class _ComicPageActions {
 
   void onReadEnd();
 
-  void download() async {
+  /// Whether the comic already has a copy in the local library. Set when the
+  /// details load, like [isDownloaded], so scrolling does not query the row.
+  bool hasLocalCopy = false;
+
+  void download({bool replace = false}) async {
     if (LocalManager().isDownloading(comic.id, comic.comicType)) {
       App.rootContext.showMessage(message: "The comic is downloading".tl);
       return;
     }
-    if (comic.chapters == null &&
+    if (!replace &&
+        comic.chapters == null &&
         LocalManager().isDownloaded(comic.id, comic.comicType, 0)) {
       App.rootContext.showMessage(message: "The comic is downloaded".tl);
       return;
     }
-
     if (comicSource.archiveDownloader != null) {
       bool useNormalDownload = false;
       List<ArchiveInfo>? archives;
@@ -148,7 +152,7 @@ abstract mixin class _ComicPageActions {
           return StatefulBuilder(
             builder: (context, setState) {
               return ContentDialog(
-                title: "Download".tl,
+                title: (replace ? "Re-download" : "Download").tl,
                 content: RadioGroup<int>(
                   groupValue: selected,
                   onChanged: (v) {
@@ -224,10 +228,18 @@ abstract mixin class _ComicPageActions {
                       } else if (context.mounted) {
                         if (res.data.isNotEmpty) {
                           LocalManager().addTask(
-                            ArchiveDownloadTask(res.data, comic),
+                            ArchiveDownloadTask(
+                              res.data,
+                              comic,
+                              replace: replace,
+                            ),
                           );
                           App.rootContext.showMessage(
-                            message: "Download started".tl,
+                            message:
+                                (replace
+                                        ? "Re-download started"
+                                        : "Download started")
+                                    .tl,
                           );
                         }
                         context.pop();
@@ -252,6 +264,7 @@ abstract mixin class _ComicPageActions {
           source: comicSource,
           comicId: comic.id,
           comic: comic,
+          replace: replace,
         ),
       );
     } else {
@@ -277,6 +290,7 @@ abstract mixin class _ComicPageActions {
           visible.map((i) => comic.chapters!.titles.elementAt(i)).toList(),
           (v) => selected = v.map((i) => visible[i]).toList(),
           downloaded,
+          replace: replace,
         ),
       );
       if (selected == null) return;
@@ -288,10 +302,13 @@ abstract mixin class _ComicPageActions {
           chapters: selected!.map((i) {
             return comic.chapters!.ids.elementAt(i);
           }).toList(),
+          replace: replace,
         ),
       );
     }
-    App.rootContext.showMessage(message: "Download started".tl);
+    App.rootContext.showMessage(
+      message: (replace ? "Re-download started" : "Download started").tl,
+    );
     update();
   }
 

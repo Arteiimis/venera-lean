@@ -288,6 +288,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     if (comic.chapters == null) {
       isDownloaded = LocalManager().isDownloaded(comic.id, comic.comicType, 0);
     }
+    hasLocalCopy = LocalManager().find(comic.id, comic.comicType) != null;
     final page = widget.initialReaderPage;
     if (!_openedLinkPage && page != null && page > 0) {
       _openedLinkPage = true;
@@ -403,6 +404,13 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                   icon: const Icon(Icons.download),
                   text: 'Download'.tl,
                   onPressed: download,
+                  iconColor: context.useTextColor(Colors.cyan),
+                ),
+              if (hasLocalCopy)
+                _ActionButton(
+                  icon: const Icon(Icons.refresh),
+                  text: 'Re-download'.tl,
+                  onPressed: () => download(replace: true),
                   iconColor: context.useTextColor(Colors.cyan),
                 ),
               if (data!.isLiked != null)
@@ -884,11 +892,19 @@ class _ActionButton extends StatelessWidget {
 }
 
 class _SelectDownloadChapter extends StatefulWidget {
-  const _SelectDownloadChapter(this.eps, this.finishSelect, this.downloadedEps);
+  const _SelectDownloadChapter(
+    this.eps,
+    this.finishSelect,
+    this.downloadedEps, {
+    this.replace = false,
+  });
 
   final List<String> eps;
   final void Function(List<int>) finishSelect;
   final List<int> downloadedEps;
+
+  /// Whether already downloaded chapters can be selected again and replaced.
+  final bool replace;
 
   @override
   State<_SelectDownloadChapter> createState() => _SelectDownloadChapterState();
@@ -898,10 +914,20 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
   List<int> selected = [];
 
   @override
+  void initState() {
+    if (widget.replace) {
+      // A re-download starts from the chapters it can replace, so the common
+      // case is one tap on "Download Selected".
+      selected.addAll(widget.downloadedEps);
+    }
+    super.initState();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: Appbar(
-        title: Text("Download".tl),
+        title: Text((widget.replace ? "Re-download" : "Download").tl),
         backgroundColor: context.colorScheme.surfaceContainerLow,
       ),
       body: Column(
@@ -915,8 +941,9 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                 return CheckboxListTile(
                   title: Text(widget.eps[i].displayText),
                   value:
-                      selected.contains(i) || widget.downloadedEps.contains(i),
-                  onChanged: widget.downloadedEps.contains(i)
+                      selected.contains(i) ||
+                      (!widget.replace && widget.downloadedEps.contains(i)),
+                  onChanged: !widget.replace && widget.downloadedEps.contains(i)
                       ? null
                       : (v) {
                           setState(() {
@@ -946,7 +973,8 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                     onPressed: () {
                       var res = <int>[];
                       for (int i = 0; i < widget.eps.length; i++) {
-                        if (!widget.downloadedEps.contains(i)) {
+                        if (widget.replace ||
+                            !widget.downloadedEps.contains(i)) {
                           res.add(i);
                         }
                       }

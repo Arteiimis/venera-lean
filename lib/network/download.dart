@@ -198,6 +198,15 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
   /// chapters to download. If null, all chapters will be downloaded.
   final List<String>? chapters;
 
+  /// Whether selected chapters are downloaded again and their existing files
+  /// replaced. A normal download skips pages already on disk; a re-download
+  /// stages the new pages and publishes them over the old chapter.
+  final bool replace;
+
+  /// Chapters whose staging directory has already been published. Persisted so
+  /// a resume after publishing does not download the chapter a second time.
+  final _published = <String>{};
+
   @override
   String get id => comicId;
 
@@ -214,6 +223,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     this.comic,
     this.chapters,
     this.comicTitle,
+    this.replace = false,
   });
 
   @override
@@ -239,6 +249,12 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
                 _backgroundTask?.addError('Failed to delete directory: $e');
                 Log.error("Download", "Failed to delete directory: $e", s);
               }
+            } else if (replace) {
+              // The old copy is still the published one; only the staged new
+              // pages are partial.
+              await _stagingRoot(
+                downloadPath,
+              ).deleteIgnoreError(recursive: true);
             } else if (local != null &&
                 local.managedByApp &&
                 chapters != null) {
@@ -454,11 +470,88 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     );
   }
 
+  /// Root of the staging area used by a re-download. It lives inside the
+  /// comic directory, which keeps it on the same file system and out of the
+  /// image listings, whose names never start with a dot.
+  Directory _stagingRoot([String? atPath]) =>
+      Directory(FilePath.join(atPath ?? path!, '.redownload'));
+
+  /// Where a re-download writes before it replaces the published chapter.
+  /// The old files stay readable until the new chapter is complete, so a
+  /// cancel or a crash never loses a chapter that was already downloaded.
+  Directory _stagingDirectory(String chapterId) {
+    if (comic?.chapters == null) {
+      return Directory(FilePath.join(_stagingRoot().path, 'root'));
+    }
+    return Directory(
+      FilePath.join(
+        _stagingRoot().path,
+        LocalManager.getChapterDirectoryName(chapterId),
+      ),
+    );
+  }
+
   Directory _currentSaveDirectory() {
     if (comic!.chapters != null) {
-      return _chapterDirectory(_images!.keys.elementAt(_chapter));
+      final chapterId = _images!.keys.elementAt(_chapter);
+      return replace
+          ? _stagingDirectory(chapterId)
+          : _chapterDirectory(chapterId);
     }
-    return Directory(path!);
+    return replace ? _stagingDirectory('') : Directory(path!);
+  }
+
+  static const _pageExtensions = {
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+    'gif',
+    'jpe',
+    'avif',
+    'bmp',
+  };
+
+  /// Whether [name] is one of the page files the reader lists. Covers, hidden
+  /// markers and unrelated files are kept when a chapterless comic publishes
+  /// a re-download over its own directory.
+  bool _isPageFile(String name) {
+    if (name.startsWith('.')) return false;
+    final lower = name.toLowerCase();
+    if (lower.startsWith('cover.')) return false;
+    return _pageExtensions.contains(lower.split('.').last);
+  }
+
+  /// Publishes a fully downloaded staging directory over the old chapter.
+  /// Chaptered comics swap the chapter directories; a chapterless comic keeps
+  /// its cover and download marker and swaps only the page files.
+  Future<void> _publishReplacedChapter(String chapterId) async {
+    final staging = _stagingDirectory(chapterId);
+    if (!await staging.exists()) return;
+    if (comic!.chapters != null) {
+      final target = _chapterDirectory(chapterId);
+      await target.deleteIgnoreError(recursive: true);
+      await staging.rename(target.path);
+      return;
+    }
+    final target = Directory(path!);
+    final stalePages = <File>[];
+    await for (final entity in target.list(followLinks: false)) {
+      if (entity is File && _isPageFile(entity.name)) {
+        stalePages.add(entity);
+      }
+    }
+    for (final page in stalePages) {
+      await page.deleteIgnoreError();
+    }
+    final stagedPages = <FileSystemEntity>[];
+    await for (final entity in staging.list(followLinks: false)) {
+      stagedPages.add(entity);
+    }
+    for (final entity in stagedPages) {
+      await entity.rename(FilePath.join(target.path, entity.name));
+    }
+    await staging.deleteIgnoreError(recursive: true);
   }
 
   Iterable<String> _requestedChapterIds() sync* {
@@ -502,7 +595,10 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     if (comic?.chapters == null) {
       var pages = images[''];
       if (pages != null) {
-        total += _downloadedPageIndexes(Directory(path!), pages.length).length;
+        var directory = replace && !_published.contains('')
+            ? _stagingDirectory('')
+            : Directory(path!);
+        total += _downloadedPageIndexes(directory, pages.length).length;
       }
       return total;
     }
@@ -511,10 +607,10 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       if (pages == null) {
         continue;
       }
-      total += _downloadedPageIndexes(
-        _chapterDirectory(chapterId),
-        pages.length,
-      ).length;
+      var directory = replace && !_published.contains(chapterId)
+          ? _stagingDirectory(chapterId)
+          : _chapterDirectory(chapterId);
+      total += _downloadedPageIndexes(directory, pages.length).length;
     }
     return total;
   }
@@ -636,6 +732,13 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       if (!_hasDownloadedPages(Directory(path!), pages.length)) {
         return "Error: Downloaded images are incomplete";
       }
+      if (replace &&
+          !_published.contains('') &&
+          !_hasDownloadedPages(_stagingDirectory(''), pages.length)) {
+        // The old pages are complete, but the replacement never published
+        // because a page was skipped. Keep the old copy and report failure.
+        return "Error: Downloaded images are incomplete";
+      }
       return null;
     }
     var requestedChapters = _requestedChapterIds().toList();
@@ -647,6 +750,19 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     }
     if (_downloadedChapterIds().length != requestedChapters.length) {
       return "Error: Downloaded chapters are incomplete";
+    }
+    if (replace) {
+      // A chapter whose staged copy still has failed pages keeps the old
+      // chapter in place (see the publish step), so the task must not report
+      // success while the requested quality was not published for it.
+      for (final chapterId in requestedChapters) {
+        if (_published.contains(chapterId)) continue;
+        final pages = _images![chapterId];
+        if (pages == null || pages.isEmpty) continue;
+        if (!_hasDownloadedPages(_stagingDirectory(chapterId), pages.length)) {
+          return "Error: Downloaded chapters are incomplete";
+        }
+      }
     }
     return null;
   }
@@ -894,7 +1010,13 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     if (!_isRunning) return;
 
     while (_chapter < _images!.length) {
-      var images = _images![_images!.keys.elementAt(_chapter)]!;
+      final chapterId = _images!.keys.elementAt(_chapter);
+      if (_published.contains(chapterId)) {
+        _index = 0;
+        _chapter++;
+        continue;
+      }
+      var images = _images![chapterId]!;
       var saveTo = _currentSaveDirectory();
       if (!saveTo.existsSync()) {
         saveTo.createSync(recursive: true);
@@ -932,8 +1054,19 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
         _updateBackgroundTask();
         LocalManager().scheduleCurrentDownloadingTasksSave();
       }
+      if (replace) {
+        // Finish the swap only when every page is really present: a skipped
+        // page keeps its placeholder and the old chapter must survive until a
+        // retry replaces it with a complete one.
+        if (_hasDownloadedPages(saveTo, images.length)) {
+          await _publishReplacedChapter(chapterId);
+          _published.add(chapterId);
+          await LocalManager().saveCurrentDownloadingTasks();
+        }
+      }
       _index = 0;
       _chapter++;
+      if (isPaused) return;
     }
 
     var completionError = _downloadCompletionError();
@@ -942,6 +1075,9 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       return;
     }
 
+    if (replace) {
+      await _stagingRoot().deleteIgnoreError(recursive: true);
+    }
     await _deleteDownloadInfo();
     await LocalManager().completeTask(this);
     _isRunning = false;
@@ -984,6 +1120,8 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       "totalCount": _totalCount,
       "index": _index,
       "chapter": _chapter,
+      "replace": replace,
+      "published": _published.toList(),
     };
   }
 
@@ -1009,6 +1147,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
             ? null
             : ComicDetails.fromJson(json["comic"]),
         chapters: ListOrNull.from(json["chapters"]),
+        replace: json["replace"] == true,
       )
       ..path = DownloadTask.restoreManagedPath(json["path"])
       .._cover = json["cover"]
@@ -1017,7 +1156,10 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       .._skippedImageCount = json["skippedImageCount"] ?? 0
       .._totalCount = json["totalCount"]
       .._index = json["index"]
-      .._chapter = json["chapter"];
+      .._chapter = json["chapter"]
+      .._published.addAll(
+        (json["published"] as List?)?.cast<String>() ?? const [],
+      );
   }
 
   @override
@@ -1251,12 +1393,16 @@ class ArchiveDownloadTask extends DownloadTask {
 
   final ComicDetails comic;
 
+  /// Whether the downloaded archive replaces an existing local copy instead
+  /// of being merged into its directory.
+  final bool replace;
+
   late ComicSource source;
 
   /// Download comic by archive url
   ///
   /// Currently only support zip file and comics without chapters
-  ArchiveDownloadTask(this.archiveUrl, this.comic) {
+  ArchiveDownloadTask(this.archiveUrl, this.comic, {this.replace = false}) {
     source = ComicSource.find(comic.sourceKey)!;
   }
 
@@ -1319,6 +1465,9 @@ class ArchiveDownloadTask extends DownloadTask {
           path != null &&
           LocalManager().isManagedPath(path!)) {
         await Directory(path!).deleteIgnoreError(recursive: true);
+      }
+      if (replace && path != null && LocalManager().isManagedPath(path!)) {
+        await _recoverInterruptedSwap(path!, _taskKey);
       }
       await _archiveFile.deleteIgnoreError();
       await _archiveStatusFile.deleteIgnoreError();
@@ -1416,6 +1565,10 @@ class ArchiveDownloadTask extends DownloadTask {
       return;
     }
 
+    if (replace) {
+      await _recoverInterruptedSwap(path!, _taskKey);
+    }
+
     final archiveFile = _archiveFile;
 
     Log.info("Download", "Downloading ${MyLogInterceptor.safeUrl(archiveUrl)}");
@@ -1453,7 +1606,12 @@ class ArchiveDownloadTask extends DownloadTask {
     try {
       _message = 'Extracting archive...';
       notifyListeners();
-      final extracting = _extractArchive(archiveFile.path, path!, _taskKey);
+      final extracting = _extractArchive(
+        archiveFile.path,
+        path!,
+        _taskKey,
+        replace: replace,
+      );
       _extracting = extracting;
       await extracting;
     } catch (e) {
@@ -1474,8 +1632,9 @@ class ArchiveDownloadTask extends DownloadTask {
   static Future<void> _extractArchive(
     String archive,
     String outDir,
-    String taskKey,
-  ) async {
+    String taskKey, {
+    bool replace = false,
+  }) async {
     if (!LocalManager().isManagedPath(outDir)) {
       throw const FileSystemException(
         'Refusing to publish archive outside local storage',
@@ -1486,10 +1645,64 @@ class ArchiveDownloadTask extends DownloadTask {
     );
     try {
       await ArchiveSecurity.extract(File(archive), staging);
-      await copyDirectoryIsolate(staging, Directory(outDir));
+      if (replace) {
+        await _publishArchive(staging, Directory(outDir), taskKey);
+      } else {
+        await copyDirectoryIsolate(staging, Directory(outDir));
+      }
     } finally {
       await staging.deleteIgnoreError(recursive: true);
     }
+  }
+
+  /// Replaces the old comic directory with the extracted archive. The old
+  /// files move aside first so a failed rename restores them instead of
+  /// leaving the comic half written.
+  static Future<void> _publishArchive(
+    Directory source,
+    Directory target,
+    String taskKey,
+  ) async {
+    final temp = Directory('${target.path}.__redownload_$taskKey');
+    final backup = Directory('${target.path}.__backup_$taskKey');
+    await temp.deleteIgnoreError(recursive: true);
+    await backup.deleteIgnoreError(recursive: true);
+    try {
+      await temp.create(recursive: true);
+      await copyDirectoryIsolate(source, temp);
+      final targetExists = await target.exists();
+      if (targetExists) {
+        await target.rename(backup.path);
+      }
+      try {
+        await temp.rename(target.path);
+      } catch (_) {
+        if (targetExists) await backup.rename(target.path);
+        rethrow;
+      }
+      await backup.deleteIgnoreError(recursive: true);
+    } finally {
+      await temp.deleteIgnoreError(recursive: true);
+    }
+  }
+
+  /// Undoes a swap that a crash or a failed rename left behind. The extracted
+  /// copy is discarded; the old directory wins whenever the target is gone.
+  static Future<void> _recoverInterruptedSwap(
+    String outDir,
+    String taskKey,
+  ) async {
+    final target = Directory(outDir);
+    final temp = Directory('$outDir.__redownload_$taskKey');
+    final backup = Directory('$outDir.__backup_$taskKey');
+    await temp.deleteIgnoreError(recursive: true);
+    if (!await target.exists()) {
+      if (await backup.exists()) {
+        await backup.rename(outDir);
+      }
+      return;
+    }
+    await backup.deleteIgnoreError(recursive: true);
   }
 
   @override
@@ -1505,6 +1718,7 @@ class ArchiveDownloadTask extends DownloadTask {
       "archiveUrl": archiveUrl,
       "comic": comic.toJson(),
       "path": path,
+      "replace": replace,
     };
   }
 
@@ -1514,8 +1728,11 @@ class ArchiveDownloadTask extends DownloadTask {
     }
     final comic = ComicDetails.fromJson(json["comic"]);
     if (ComicSource.find(comic.sourceKey) == null) return null;
-    return ArchiveDownloadTask(json["archiveUrl"], comic)
-      ..path = DownloadTask.restoreManagedPath(json["path"]);
+    return ArchiveDownloadTask(
+      json["archiveUrl"],
+      comic,
+      replace: json["replace"] == true,
+    )..path = DownloadTask.restoreManagedPath(json["path"]);
   }
 
   String _findCover() {

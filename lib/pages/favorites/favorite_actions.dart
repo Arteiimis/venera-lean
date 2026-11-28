@@ -22,7 +22,11 @@ Future<void> exportFavoriteFolder([String? folder]) async {
         for (final name in LocalFavoritesManager().folderNames)
           SimpleDialogOption(
             onPressed: () => Navigator.of(context).pop(name),
-            child: Text(name),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
       ],
     ),
@@ -315,7 +319,11 @@ Future<void> sortFolders() async {
           itemBuilder: (context, index) {
             return ListTile(
               key: ValueKey(folders[index]),
-              title: Text(folders[index]),
+              title: Text(
+                folders[index],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             );
           },
         ),

@@ -230,4 +230,26 @@ void main() {
     expect(find.text('Plain comic'), findsOneWidget);
     expect(find.byIcon(Icons.search), findsNothing);
   });
+
+  testWidgets('a long source folder name is ellipsized', (tester) async {
+    const longName =
+        'A very long network favorite folder name that does not fit in the tile';
+    final source = _FakeSource(
+      'folder-name-source',
+      FavoriteData(
+        key: 'folder-name-source',
+        title: 'Folder source',
+        multiFolder: true,
+        loadComic: null,
+        loadNext: null,
+        loadFolders: ([comicId]) async => Res({'folder-id': longName}),
+      ),
+    );
+    await _pumpNetworkFolder(tester, source);
+
+    final text = tester.widget<Text>(find.text(longName));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+    expect(tester.getSize(find.text(longName)).height, lessThan(30));
+  });
 }

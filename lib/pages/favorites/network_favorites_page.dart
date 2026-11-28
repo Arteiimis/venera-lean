@@ -424,6 +424,8 @@ class _FolderTile extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w500),
                   ),

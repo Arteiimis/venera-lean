@@ -272,7 +272,12 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
         child: Row(
           children: [
             Expanded(
-              child: Text(folderName),
+              child: Text(
+                folderName,
+                key: ValueKey('favorites-sidebar-folder-$name'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             Container(
               margin: EdgeInsets.only(right: 8),
@@ -322,7 +327,11 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
           ),
         ),
         padding: const EdgeInsets.only(left: 16),
-        child: Text(data.title),
+        child: Text(
+          data.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
     );
   }

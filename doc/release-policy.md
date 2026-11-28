@@ -10,17 +10,18 @@
 
 ## CHANGELOG
 
-- 唯一变更记录是仓库根目录的 `CHANGELOG.md`，用英文书写，遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)。
-- 结构：顶部保留 `## [Unreleased]`；每个已发布版本一节 `## [<ver>] - YYYY-MM-DD`，新版本在上；节内按 `### Added`、`### Changed`、`### Deprecated`、`### Removed`、`### Fixed`、`### Security` 分类，空分类直接省略。
-- 每条只写用户可观察的变化，写清入口与行为差异；同一版本的同类改动合并成一条，不要逐条照搬 commit，也不写内部重构与测试。工具链升级写进 Changed，并说明对用户的影响（安装方式、构建要求等）。
-- 文件末尾维护链接引用：`[Unreleased]` 指向 `compare/v<最新>...HEAD`，各版本指向 `compare/v<上一个>...v<本版本>`，最早的版本指向 `releases/tag/v<ver>`。
-- 不再建 `doc/release-<ver>.md` 之类的单版本文档。GitHub Release 的正文由 `tool/changelog_notes.py <ver>` 从 CHANGELOG 抽取该版本小节（并在末尾附 compare 链接），标题仍是 `Venera Lean <ver>`。
-- 验证记录（本机跑了什么、CI run 号、哪些没跑）写进发布提交的 `Verified:` 段，不写进 CHANGELOG。
+- 唯一变更记录是仓库根目录的 `CHANGELOG.md`，英文书写，遵循 [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)。
+- 结构：一个 `# Changelog` 标题、一段固定前言、按版本倒序的小节；不设 `Unreleased` 节，每个版本的条目在发版提交里一次写成（取自上一个 tag 到 HEAD 的提交）。
+- 每节 `## [<ver>] - YYYY-MM-DD`，节内按 `### Added`、`### Changed`、`### Deprecated`、`### Removed`、`### Fixed`、`### Security` 分类，空分类省略。
+- 一条一个可观察变化，用平实的短句写清入口与差异；不合成带分号的复合长句，不写内部重构与测试，也不写「其它行为不变」这类说明。破坏性变化按所属类型加 `**Breaking:**` 前缀，并写明破坏的是安装身份、数据格式还是会话里哪一层。依赖升级只在影响用户时写，写影响本身。
+- 文件末尾维护链接引用：各版本指向 `compare/v<上一个>...v<本版本>`，最早的版本指向 `releases/tag/v<ver>`。
+- 不建 `doc/release-<ver>.md` 之类的单版本文档。GitHub Release 正文由 `tool/changelog_notes.py <ver>` 抽取该版本小节（末尾附 compare 链接），标题仍是 `Venera Lean <ver>`。
+- 验证记录（本机跑了什么、CI run 号、哪些没跑）写进发布提交的 `Verified:` 段。
 
 ## 发布流程
 
 1. 提交并推送 `master`，确认 CI 的 `checks` 任务（analyze + test）通过。推送 `master` 本身不触发任何流水线，预验证用 `gh workflow run release.yml --ref master`（只构建、不发布）。
-2. 把 `## [Unreleased]` 里的内容落到新的一节 `## [<ver>] - <date>`（英文），同步 `pubspec.yaml` 的版本与构建号、`lib/foundation/app.dart` 的 `final version`。
+2. 按上一个 tag 到 HEAD 的提交写新的一节 `## [<ver>] - <date>`（英文，一条一个可观察变化），同步 `pubspec.yaml` 的版本与构建号、`lib/foundation/app.dart` 的 `final version`。
 3. 打标签并推送：`git tag v<ver> && git push origin v<ver>`。工作流会自动构建、生成 `SHA256SUMS`、用抽取出的 CHANGELOG 小节创建 GitHub Release。
 4. 发布后修正正文时先改 `CHANGELOG.md`，再 `python3 tool/changelog_notes.py <ver> > notes.md && gh release edit <tag> --notes-file notes.md`，保持仓库与 Release 页一致。
 

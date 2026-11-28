@@ -162,11 +162,14 @@ jobs:
         run: |
           VERSION=$(grep -m1 '^version:' pubspec.yaml | sed 's/^version: //' | cut -d'+' -f1)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Extract changelog section
+        run: |
+          python3 tool/changelog_notes.py "${{ steps.version.outputs.version }}" > release-notes.md
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ github.ref_name }}" dist/* \
             --title "Venera Lean ${{ steps.version.outputs.version }}" \
-            --notes-file "doc/release-${{ steps.version.outputs.version }}.md" \
+            --notes-file release-notes.md \
             --verify-tag

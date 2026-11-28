@@ -5,6 +5,8 @@ import re
 import sys
 from pathlib import Path
 
+from changelog_notes import read_changelog, section
+
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_PATTERN = r"\d+\.\d+\.\d+"
@@ -40,22 +42,22 @@ if runtime_version != pubspec_base_version:
         f"pubspec.yaml={pubspec_version}, app.dart={runtime_version}"
     )
 
-release_notes_path = ROOT / "doc" / f"release-{pubspec_base_version}.md"
-if not release_notes_path.is_file():
+changelog = read_changelog()
+if section(changelog, pubspec_base_version) is None:
     fail(
-        "Missing release notes: "
-        f"{release_notes_path.relative_to(ROOT)}"
+        "Missing CHANGELOG.md section for "
+        f"{pubspec_base_version}, expected '## [{pubspec_base_version}] - YYYY-MM-DD'"
     )
-
-release_notes_title = release_notes_path.read_text(
-    encoding="utf-8"
-).splitlines()[0]
-expected_release_notes_title = f"# Venera Lean {pubspec_base_version}"
-if release_notes_title != expected_release_notes_title:
+changelog_heading = re.search(
+    rf"^## \[{re.escape(pubspec_base_version)}\] - \d{{4}}-\d{{2}}-\d{{2}}$",
+    changelog,
+    re.MULTILINE,
+)
+if changelog_heading is None:
     fail(
-        "Release notes title mismatch: "
-        f"expected={expected_release_notes_title!r}, "
-        f"actual={release_notes_title!r}"
+        "CHANGELOG.md heading for "
+        f"{pubspec_base_version} must read "
+        f"'## [{pubspec_base_version}] - YYYY-MM-DD'"
     )
 
 about_source = (ROOT / "lib/pages/settings/about.dart").read_text(
@@ -77,7 +79,7 @@ release_suffix = f", release tag={release_tag}" if release_tag else ""
 print(
     "Version consistency OK: "
     f"pubspec={pubspec_version}, runtime={runtime_version}, "
-    f"release notes={release_notes_path.relative_to(ROOT)}{release_suffix}"
+    f"changelog=CHANGELOG.md{release_suffix}"
 )
 
 # Share validated metadata with downstream release jobs.
@@ -86,4 +88,4 @@ if output_path:
     with open(output_path, "a", encoding="utf-8") as output:
         output.write(f"version={pubspec_base_version}\n")
         output.write(f"tag=v{pubspec_base_version}\n")
-        output.write(f"notes=doc/release-{pubspec_base_version}.md\n")
+        output.write("notes=CHANGELOG.md\n")

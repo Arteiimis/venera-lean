@@ -29,7 +29,7 @@ void main() {
     );
   });
 
-  test('runtime version matches pubspec version', () {
+  test('runtime version, changelog and pubspec agree', () {
     final pubspec = loadYaml(File('pubspec.yaml').readAsStringSync());
     final pubspecVersion = (pubspec['version'] as String).split('+').first;
     final appSource = File('lib/foundation/app.dart').readAsStringSync();
@@ -39,10 +39,26 @@ void main() {
 
     expect(runtimeVersion, pubspecVersion);
 
-    final releaseNotes = File(
-      'doc/release-$pubspecVersion.md',
-    ).readAsLinesSync();
-    expect(releaseNotes.first, '# Venera Lean $pubspecVersion');
+    final changelog = File('CHANGELOG.md').readAsStringSync();
+    final heading = RegExp(
+      r'^## \[' + RegExp.escape(pubspecVersion) + r'\] - \d{4}-\d{2}-\d{2}$',
+      multiLine: true,
+    );
+    expect(
+      heading.hasMatch(changelog),
+      isTrue,
+      reason: 'the released version needs a dated CHANGELOG section',
+    );
+
+    // One changelog for the whole project: no per-release documents.
+    final releaseDocs = Directory('doc')
+        .listSync()
+        .whereType<File>()
+        .map((file) => file.uri.pathSegments.last)
+        .where(
+          (name) => name.startsWith('release-') && name != 'release-policy.md',
+        );
+    expect(releaseDocs, isEmpty);
 
     final aboutSource = File(
       'lib/pages/settings/about.dart',
@@ -73,6 +89,8 @@ void main() {
     expect(source, contains('choco install innosetup'));
     expect(source, contains('gh release create'));
     expect(source, contains('SHA256SUMS'));
+    expect(source, contains('tool/changelog_notes.py'));
+    expect(source, isNot(contains('--notes-file doc/release-')));
 
     // The installer ships the native decoder and the setup binary name that the
     // release notes promise.
@@ -80,7 +98,9 @@ void main() {
     expect(installerScript, contains('avif_native.dll'));
     expect(
       installerScript,
-      contains(r'OutputBaseFilename=venera-lean-{#MyAppVersion}-windows-x64-setup'),
+      contains(
+        r'OutputBaseFilename=venera-lean-{#MyAppVersion}-windows-x64-setup',
+      ),
     );
     expect(File('windows/build_installer.ps1').existsSync(), isTrue);
     expect(File('windows/ChineseSimplified.isl').existsSync(), isTrue);

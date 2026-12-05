@@ -86,6 +86,21 @@ void main() {
     expect(matches.first.right, TranslationType.reclass);
   });
 
+  test('a location namespace searches its own table', () {
+    final matches = findTagSuggestions('location:bea');
+    expect(matches, isNotEmpty);
+    expect(matches.first.left, 'beach');
+    expect(matches.first.right, TranslationType.location);
+  });
+
+  test('location tags translate', () {
+    expect(
+      TagsTranslation.translationTagWithNamespace('beach', 'location'),
+      '沙滩',
+    );
+    expect('beach'.translateTagsToCN, '沙滩');
+  });
+
   test('a multi-word prefix narrows the candidates', () {
     final matches = findTagSuggestions('big b');
     expect(matches, isNotEmpty);

@@ -71,6 +71,7 @@ extension TagsTranslation on String{
       "male" => maleTags[text] ?? text,
       "female" => femaleTags[text] ?? text,
       "mixed" => mixedTags[text] ?? text,
+      "location" => locationTags[text] ?? text,
       "other" => otherTags[text] ?? text,
       "parody" => parodyTags[text] ?? text,
       "character" => characterTranslations[text] ?? text,
@@ -107,6 +108,7 @@ extension TagsTranslation on String{
     "male": "男性",
     "female": "女性",
     "mixed": "混合",
+    "location": "地点",
     "other": "其它",
     "parody": "原作",
     "character": "角色",
@@ -129,6 +131,7 @@ extension TagsTranslation on String{
     "male": "男性",
     "female": "女性",
     "mixed": "混合",
+    "location": "地點",
     "other": "其他",
     "parody": "原作",
     "character": "角色",
@@ -159,6 +162,8 @@ extension TagsTranslation on String{
 
   static Map<String, String> get mixedTags => _data["mixed"] ?? const {};
 
+  static Map<String, String> get locationTags => _data["location"] ?? const {};
+
   static Map<String, String> get characterTags => _data["character"] ?? const {};
 
   static Map<String, String> get artistTags => _data["artist"] ?? const {};
@@ -171,13 +176,13 @@ extension TagsTranslation on String{
 
   static MultipleMap<String, String> get enTagsTranslations => MultipleMap([
     maleTags, femaleTags, languageTranslations, parodyTags, characterTranslations,
-    otherTags, mixedTags
+    otherTags, mixedTags, locationTags
   ]);
 }
 
 enum TranslationType{
-  female, male, mixed, language, other, group, artist, cosplayer, parody,
-  character, reclass
+  female, male, mixed, location, language, other, group, artist, cosplayer,
+  parody, character, reclass
 }
 
 class MultipleMap<S, T>{

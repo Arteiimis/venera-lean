@@ -71,6 +71,7 @@ List<Pair<String, TranslationType>> _findTagMatches(
   find(TagsTranslation.characterTranslations, TranslationType.character);
   find(TagsTranslation.otherTags, TranslationType.other);
   find(TagsTranslation.mixedTags, TranslationType.mixed);
+  find(TagsTranslation.locationTags, TranslationType.location);
   find(TagsTranslation.languageTranslations, TranslationType.language);
   find(TagsTranslation.artistTags, TranslationType.artist);
   find(TagsTranslation.groupTags, TranslationType.group);

@@ -86,11 +86,17 @@ void main() {
     expect(matches.first.right, TranslationType.reclass);
   });
 
-  test('a namespace typed before a space stays in the query', () {
-    expect(tagSuggestionQuery('female:big b'), 'female:big b');
-    expect(tagSuggestionQuery('female:big'), 'female:big');
-    expect(tagSuggestionQuery('big bre'), 'bre');
-    expect(tagSuggestionQuery('language:chinese big bre'), 'bre');
+  test('a multi-word prefix narrows the candidates', () {
+    final matches = findTagSuggestions('big b');
+    expect(matches, isNotEmpty);
+    expect(matches.any((match) => match.left == 'big breasts'), isTrue);
+    expect(matches.every((match) => match.left.startsWith('big b')), isTrue);
+  });
+
+  test('a span without matches falls back to its last word', () {
+    final matches = findTagSuggestions('zzz b');
+    expect(matches, isNotEmpty);
+    expect(matches.any((match) => match.left == 'big breasts'), isTrue);
   });
 
   test('a typed namespace replaces the word instead of nesting', () {
@@ -114,6 +120,30 @@ void main() {
         source: null,
       ),
       'female:"big breasts" ',
+    );
+  });
+
+  test('a multi-word candidate replaces the whole typed span', () {
+    expect(
+      insertTagSuggestion(
+        text: 'big b',
+        tag: 'big breasts',
+        type: TranslationType.female,
+        source: null,
+      ),
+      'female:"big breasts" ',
+    );
+  });
+
+  test('a three-word candidate replaces the whole typed span', () {
+    expect(
+      insertTagSuggestion(
+        text: 'fate grand o',
+        tag: 'fate grand order',
+        type: TranslationType.parody,
+        source: null,
+      ),
+      'parody:"fate grand order" ',
     );
   });
 }

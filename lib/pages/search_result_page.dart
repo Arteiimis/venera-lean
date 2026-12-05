@@ -292,7 +292,7 @@ class _SuggestionsController {
   void findSuggestions() {
     suggestions
       ..clear()
-      ..addAll(findTagSuggestions(tagSuggestionQuery(controller.text)));
+      ..addAll(findTagSuggestions(controller.text));
   }
 
   _SuggestionsController(this.controller, this.sourceKey);

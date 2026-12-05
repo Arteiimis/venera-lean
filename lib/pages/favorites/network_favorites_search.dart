@@ -151,7 +151,7 @@ class _NetworkFavoritesSearchPageState
     setState(() {
       suggestions.clear();
       if (supportsSuggestions) {
-        suggestions.addAll(findTagSuggestions(tagSuggestionQuery(value)));
+        suggestions.addAll(findTagSuggestions(value));
       }
     });
   }

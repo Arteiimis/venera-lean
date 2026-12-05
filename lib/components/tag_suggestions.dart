@@ -1,22 +1,52 @@
 part of 'components.dart';
 
+/// The longest names in the dictionary run to 15 words, but a user picks a
+/// candidate long before that; capping the span keeps one keystroke from
+/// scanning every table once per typed word.
+const _maxTagSuggestionWords = 8;
+
 /// Matches against the in-memory [TagsTranslation] tables, so suggestions never
 /// wait on the network and every search surface offers the same candidates.
 ///
-/// [query] is the word being typed, not the whole input. A leading namespace
-/// such as `female:` restricts the search to that table instead of hiding
-/// every candidate.
+/// [text] is the whole input, not one word: the longest trailing span that
+/// matches something wins, so `big b` narrows to `big breasts` instead of
+/// listing every tag that starts with `b`. A leading namespace such as
+/// `female:` restricts the search to that table.
 List<Pair<String, TranslationType>> findTagSuggestions(
-  String query, {
+  String text, {
   int limit = 100,
 }) {
-  final result = <Pair<String, TranslationType>>[];
-  final split = _splitTagNamespace(query);
-  final namespace = split.left;
-  final text = split.right;
-  if (text.removeAllBlank.isEmpty) {
-    return result;
+  for (final span in _trailingSpans(text)) {
+    final split = _splitTagNamespace(span);
+    if (split.right.removeAllBlank.isEmpty) {
+      continue;
+    }
+    final matches = _findTagMatches(split.left, split.right, limit);
+    if (matches.isNotEmpty) {
+      return matches;
+    }
   }
+  return const [];
+}
+
+/// Trailing word spans of [text], longest first.
+Iterable<String> _trailingSpans(String text) sync* {
+  final words = text.split(' ');
+  final longest = words.length < _maxTagSuggestionWords
+      ? words.length
+      : _maxTagSuggestionWords;
+  for (var count = longest; count >= 1; count--) {
+    yield words.sublist(words.length - count).join(' ');
+  }
+}
+
+List<Pair<String, TranslationType>> _findTagMatches(
+  String? namespace,
+  String text,
+  int limit,
+) {
+  final result = <Pair<String, TranslationType>>[];
+  final seen = <String>{};
 
   void find(Map<String, String> tags, TranslationType type) {
     if (namespace != null && namespace != type.name) {
@@ -26,9 +56,12 @@ List<Pair<String, TranslationType>> findTagSuggestions(
       if (result.length >= limit) {
         return;
       }
-      if (_tagSuggestionMatches(text, entry.key, entry.value)) {
-        result.add(Pair(entry.key, type));
+      if (seen.contains(entry.key) ||
+          !_tagSuggestionMatches(text, entry.key, entry.value)) {
+        continue;
       }
+      seen.add(entry.key);
+      result.add(Pair(entry.key, type));
     }
   }
 
@@ -47,17 +80,16 @@ List<Pair<String, TranslationType>> findTagSuggestions(
 }
 
 bool _tagSuggestionMatches(String query, String tag, String translation) {
-  if (tag.length >= query.length && tag.substring(0, query.length) == query) {
+  if (tag.startsWith(query)) {
     return true;
   }
   if (tag.contains(' ')) {
-    final lastWord = tag.split(' ').last;
-    if (lastWord.length >= query.length &&
-        lastWord.substring(0, query.length) == query) {
+    final lastWord = tag.substring(tag.lastIndexOf(' ') + 1);
+    if (lastWord.startsWith(query)) {
       return true;
     }
   }
-  return translation.length >= query.length && translation.contains(query);
+  return translation.contains(query);
 }
 
 /// Only full names from [TranslationType] are recognised; site-specific short
@@ -74,23 +106,8 @@ Pair<String?, String> _splitTagNamespace(String text) {
   return Pair(null, text);
 }
 
-/// The span a suggestion should match. Usually the word being typed, but a
-/// namespace typed before a space stays attached: `female:big b` keeps its
-/// prefix instead of degrading to `b` and searching every table.
-String tagSuggestionQuery(String text) {
-  final words = text.split(' ');
-  final last = words.last;
-  if (words.length >= 2 && _splitTagNamespace(last).left == null) {
-    final previous = words[words.length - 2];
-    if (_splitTagNamespace(previous).left != null) {
-      return '$previous $last';
-    }
-  }
-  return last;
-}
-
-/// Replaces the word(s) the user is typing with [tag], keeping a trailing space
-/// so the next tag can be suggested without typing a separator first.
+/// Replaces the matched trailing span with [tag], keeping a trailing space so
+/// the next tag can be suggested without typing a separator first.
 ///
 /// A namespace the user typed by hand wins over [type]: `female:big` becomes
 /// `female:"big breasts"`, not `female:female:"big breasts"`.
@@ -100,26 +117,23 @@ String insertTagSuggestion({
   required TranslationType? type,
   required ComicSource? source,
 }) {
-  final words = text.split(' ');
-  final lastWord = words.last;
-  final typedNamespace = _splitTagNamespace(lastWord).left;
-
-  String replaced;
-  if (words.length >= 2) {
-    final lastTwo = '${words[words.length - 2]} $lastWord';
-    if (_tagSuggestionMatches(
-      _splitTagNamespace(lastTwo).right,
-      tag,
-      tag.translateTagsToCN,
-    )) {
-      replaced = text.replaceLast(lastTwo, '');
-    } else {
-      replaced = text.replaceLast(lastWord, '');
+  String? replacedSpan;
+  String? typedNamespace;
+  for (final span in _trailingSpans(text)) {
+    final split = _splitTagNamespace(span);
+    if (split.right.removeAllBlank.isEmpty) {
+      continue;
     }
-  } else {
-    replaced = text.replaceLast(lastWord, '');
+    if (_tagSuggestionMatches(split.right, tag, tag.translateTagsToCN)) {
+      replacedSpan = span;
+      typedNamespace = split.left;
+      break;
+    }
   }
 
+  final replaced = replacedSpan == null
+      ? text
+      : text.replaceLast(replacedSpan, '');
   final namespace = typedNamespace ?? type?.name;
   String insert;
   if (source?.onTagSuggestionSelected != null) {

@@ -1,9 +1,4 @@
 #!/usr/bin/env pwsh
-# Builds the Windows installer from an existing release build.
-#
-# Inno Setup is not part of the Flutter toolchain: install it first
-# (winget install JRSoftware.InnoSetup, or choco install innosetup) and make
-# sure ISCC.exe is on PATH or passed with -Iscc.
 
 param(
   [string]$Iscc = ''

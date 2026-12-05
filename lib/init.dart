@@ -207,7 +207,6 @@ void _checkOldConfigs() {
   if (appdata.settings['comicSourceListUrl'].toString().contains(
     "git.nyne.dev",
   )) {
-    // migrate to jsdelivr cdn
     const migratedUrl =
         "https://cdn.jsdelivr.net/gh/venera-app/venera-configs@main/index.json";
     final oldUrl = appdata.settings['comicSourceListUrl'].toString();
@@ -242,8 +241,6 @@ void checkUpdates() {
   checkSourceUpdates();
 }
 
-/// Source checks have their own completion-based daily gate. Initialization
-/// failures and failed script application use the shorter retry interval.
 void checkSourceUpdates({bool automatic = false}) {
   final optedIn = appdata.settings['autoUpdateComicSources'] == true;
   if (automatic && !optedIn && _comicSourcesInitialization.isInitialized) {

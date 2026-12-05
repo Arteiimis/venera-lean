@@ -236,7 +236,6 @@ void main() {
             mode.isContinuous ? inInclusiveRange(1, 2) : 2,
             reason: '${mode.key}, reverse=$reversed, max=${state.maxPage}',
           );
-          // Swipes use the same reading order irrespective of reversed taps.
           state.toChapter(1);
           await settle();
           state.toPage(2, animate: false);
@@ -262,7 +261,6 @@ void main() {
             reason: 'backward swipe ${mode.key}, reverse=$reversed',
           );
           if (mode == ReaderMode.continuousTopToBottom && !reversed) {
-            // At the bottom of short pages, page 1 may still be partly visible.
             tester.view.physicalSize = const Size(1000, 1800);
             await settle();
             state.toPage(2, animate: false);
@@ -281,8 +279,6 @@ void main() {
             await settle();
           }
           if (mode.isContinuous) {
-            // All images fit: there is no elastic scroll extent to trigger
-            // the old 160px overscroll chapter transition.
             state.toChapter(1);
             tester.view.physicalSize = vertical
                 ? const Size(1000, 3000)
@@ -442,7 +438,6 @@ void main() {
             tester.view.physicalSize = const Size(1000, 1000);
             await settle();
           }
-          // Directory display order must never reverse chapter navigation.
           for (final displayOrder in [
             'source',
             'reverse',
@@ -672,8 +667,6 @@ void main() {
                     .first,
               )
               .position;
-          // A page action advances 90% of a viewport inside the first long
-          // image, rather than jumping to the next image.
           final beforeStep = position().pixels;
           final viewportStep = position().viewportDimension * .9;
           state.turnPage(forward: true);
@@ -683,7 +676,6 @@ void main() {
           expect(position().pixels - beforeStep, closeTo(viewportStep, 1));
           state.toPage(1, animate: false);
           await settle();
-          // A real drag puts the first long image partway through the viewport.
           final drag = await tester.startGesture(rect.center);
           await drag.moveBy(
             vertical ? const Offset(0, -250) : Offset(rtl ? 250 : -250, 0),
@@ -729,10 +721,8 @@ void main() {
           ) {
             await settle();
           }
-          // Wait for restored image extents before explicitly selecting page 2.
           await _waitForContinuousImages(tester);
           await settle();
-          // Test the forward case from the start of the decoded final image.
           state.toPage(2, animate: false);
           await settle();
           expect(state.page, 2);

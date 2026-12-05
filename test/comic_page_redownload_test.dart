@@ -24,7 +24,6 @@ void main() {
       details: (id) async => Res(
         ComicDetails.fromJson({
           'title': 'Sample comic',
-          // A local cover keeps the test off the mocked network stack.
           'cover': 'file://${local.path}/comic/cover.png',
           'tags': <String, dynamic>{},
           'chapters': {'ep': 'Chapter'},
@@ -70,7 +69,6 @@ void main() {
     await tester.tap(find.text('Re-download'));
     await tester.pumpAndSettle();
     expect(find.text('Download Selected'), findsOneWidget);
-    // The downloaded chapter is selectable and pre-selected for replacement.
     final tile = tester.widget<CheckboxListTile>(
       find.byType(CheckboxListTile).first,
     );

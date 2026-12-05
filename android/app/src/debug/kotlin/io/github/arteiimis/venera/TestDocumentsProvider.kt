@@ -11,7 +11,6 @@ import android.util.Base64
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Disposable integration fixture: opaque IDs, unknown dates and pipe reads. */
 class TestDocumentsProvider : DocumentsProvider() {
     private val storage get() = File(context!!.filesDir, "provider-fixture").apply { mkdirs() }
     override fun onCreate() = true

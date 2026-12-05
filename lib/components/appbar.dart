@@ -55,7 +55,6 @@ class _AppbarState extends State<Appbar> {
       final ScrollMetrics metrics = notification.metrics;
       switch (metrics.axisDirection) {
         case AxisDirection.up:
-          // Scroll view is reversed
           _scrolledUnder = metrics.extentAfter > 0;
         case AxisDirection.down:
           _scrolledUnder = metrics.extentBefore > 0;
@@ -69,7 +68,6 @@ class _AppbarState extends State<Appbar> {
 
       if (_scrolledUnder != oldScrolledUnder) {
         setState(() {
-          // React to a change in MaterialState.scrolledUnder
         });
       }
     }
@@ -416,7 +414,6 @@ class _AppTabBarState extends State<AppTabBar> {
   }
 
   void updateScrollOffset(int i) {
-    // try to scroll to center the tab
     final RenderBox tabBarBox =
         tabBarKey.currentContext!.findRenderObject() as RenderBox;
     final double tabLeft = offsets[i];
@@ -596,7 +593,6 @@ class _IndicatorPainter extends CustomPainter {
 }
 
 class TabViewBody extends StatefulWidget {
-  /// Create a tab view body, which will show the child at the current tab index.
   const TabViewBody({super.key, required this.children, this.controller});
 
   final List<Widget> children;

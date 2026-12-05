@@ -197,8 +197,6 @@ class JsEngine with _JSEngineApi, JsUiApi, Init {
             return null;
           case "isLogged":
             return ComicSource.find(message["key"])!.isLogged;
-          // temporary solution for [setTimeout] function
-          // TODO: implement [setTimeout] in quickjs project
           case "delay":
             return Future.delayed(Duration(milliseconds: message["time"]));
           case "UI":
@@ -735,7 +733,6 @@ class DocumentWrapper {
 class JSAutoFreeFunction {
   final JSInvokable func;
 
-  /// Automatically free the function when it's not used anymore
   JSAutoFreeFunction(this.func) {
     func.dup();
     finalizer.attach(this, func);

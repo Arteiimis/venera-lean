@@ -114,8 +114,6 @@ class SliverListLoadingIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // SliverToBoxAdapter can not been lazy loaded.
-    // Use SliverList to make sure the animation can be lazy loaded.
     return SliverList.list(
       children: const [SizedBox(), ListLoadingIndicator()],
     );

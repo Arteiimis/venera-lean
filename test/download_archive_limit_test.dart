@@ -136,7 +136,6 @@ void main() {
           .where((file) => file.path.endsWith('0.png'));
       expect(extracted, isNotEmpty);
       expect(archiveFile.existsSync(), isFalse);
-      // Approval reuses the downloaded archive instead of downloading again.
       expect(methods.where((method) => method == 'GET').length, 1);
       expect(parked.actionLabel, isNull);
       expect(parked.onAction, isNull);

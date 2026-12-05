@@ -180,7 +180,6 @@ void main() {
       await source.saveData();
       expect(jsonDecode(await file.readAsString())['accessToken'], 'new');
       expect(sync.uploads, 2);
-      // No stale in-memory deduplication after disk replacement/deletion.
       await file.writeAsString('{"accessToken":"remote"}');
       await source.saveData();
       await file.delete();

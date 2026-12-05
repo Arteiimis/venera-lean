@@ -82,7 +82,6 @@ print(
     f"changelog=CHANGELOG.md{release_suffix}"
 )
 
-# Share validated metadata with downstream release jobs.
 output_path = os.environ.get("GITHUB_OUTPUT")
 if output_path:
     with open(output_path, "a", encoding="utf-8") as output:

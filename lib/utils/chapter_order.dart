@@ -48,7 +48,6 @@ enum ChapterOrder {
   }
 }
 
-/// Source-declared chronology, independent of every directory display option.
 class ChapterSequence {
   const ChapterSequence({this.descending = false});
   final bool descending;
@@ -69,7 +68,6 @@ class ChapterSequence {
     return last;
   }
 
-  /// Resolve a neighbour within the same group, using 1-based raw indexes.
   int? adjacent(ComicChapters? chapters, int current, {required bool forward}) {
     if (chapters == null) return null;
     var start = 0;

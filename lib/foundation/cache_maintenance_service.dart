@@ -19,8 +19,6 @@ class CacheMaintenanceService with WidgetsBindingObserver {
   Future<void>? _running;
   bool _rerun = false;
 
-  /// Optional integration point for the app's background task center.
-  /// The runner should await work and may supply an onProgress callback.
   Future<void> Function(
     String reason,
     Future<CacheCleanupProgress> Function({

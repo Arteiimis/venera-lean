@@ -54,8 +54,6 @@ void main() {
       const Size(300, 600),
       const Size(900, 600),
     ]);
-    // The portrait page is height-bound at 300x600; the landscape page takes
-    // the remaining 700px of width and is 466.67 tall instead of 500.
     expect(rects[0].width, closeTo(300, 1e-8));
     expect(rects[0].height, closeTo(600, 1e-8));
     expect(rects[1].width, closeTo(700, 1e-8));
@@ -74,8 +72,6 @@ void main() {
       const Size(400, 600),
       const Size(400, 600),
     ]);
-    // Both pages already fit at full height, so they keep a shared height and
-    // the row stays narrower than the viewport instead of being enlarged.
     expect(rects[0].height, closeTo(rects[1].height, 1e-8));
     expect(rects[0].top, closeTo(rects[1].top, 1e-8));
     expect(rects[0].height, closeTo(viewport.height, 1e-8));
@@ -89,7 +85,6 @@ void main() {
       const Size(600, 300),
       const Size(600, 900),
     ], axis: Axis.vertical);
-    // The wide image is width-bound at 600x300; the tall one takes the rest.
     expect(rects[0].width, closeTo(600, 1e-8));
     expect(rects[0].height, closeTo(300, 1e-8));
     expect(rects[1].width, closeTo(700 * 2 / 3, 1e-8));
@@ -118,11 +113,8 @@ void main() {
             final union = rects[0].expandToInclude(rects[1]);
             expect(union.width, lessThanOrEqualTo(viewport.width + 1e-8));
             expect(union.height, lessThanOrEqualTo(viewport.height + 1e-8));
-            // Aspect ratios are preserved.
             expect(rects[0].width / rects[0].height, closeTo(ratios[i], 1e-6));
             expect(rects[1].width / rects[1].height, closeTo(ratios[j], 1e-6));
-            // The group fills the main axis, unless every image already uses
-            // the full cross size.
             final fillsMain = axis == Axis.horizontal
                 ? (union.width - viewport.width).abs() < 1e-6
                 : (union.height - viewport.height).abs() < 1e-6;

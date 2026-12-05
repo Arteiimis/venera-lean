@@ -3,15 +3,12 @@ import 'dart:ui';
 
 import 'package:flutter/painting.dart' show Axis;
 
-/// Wide artwork benefits from the full viewport regardless of its semantics.
 bool isWideReaderImage(Size size) =>
     size.width.isFinite &&
     size.height.isFinite &&
     size.height > 0 &&
     size.width / size.height >= 1.2;
 
-/// A spread has one page height. Images retain their own aspect ratios.
-/// Null slots reserve a matching paper-sized blank for the cover or last page.
 List<Rect> readerSpreadRects(Size viewport, List<Size?> pages) {
   if (pages.isEmpty ||
       viewport.isEmpty ||
@@ -55,7 +52,6 @@ List<Rect> readerRowRects(
   final cross = horizontal ? viewport.height : viewport.width;
   final main = horizontal ? viewport.width : viewport.height;
   final aspects = _aspectRatios(pages);
-  // Cross size per unit of main size for each image.
   final ratios = [
     for (final aspect in aspects) horizontal ? aspect : 1 / aspect,
   ];
@@ -77,7 +73,6 @@ List<Rect> readerRowRects(
   return rects;
 }
 
-/// Total extent of a row along its main axis.
 double sumMainExtents(List<double> ratios, List<double> crossSizes) {
   var total = 0.0;
   for (var i = 0; i < ratios.length; i++) {
@@ -86,11 +81,6 @@ double sumMainExtents(List<double> ratios, List<double> crossSizes) {
   return total;
 }
 
-/// Maximises the smallest displayed area of the group.
-///
-/// Equal areas give `crossSize_i = sqrt(area / ratio_i)`, capped by the viewport
-/// cross size. The area is bisected until the row exactly fills the main axis,
-/// or every image already sits at the full cross size.
 List<double> _balancedCrossSizes(
   List<double> ratios,
   double cross,

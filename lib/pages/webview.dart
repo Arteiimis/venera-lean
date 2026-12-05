@@ -115,8 +115,6 @@ class _AppWebviewState extends State<AppWebview> {
         }
       }
     }
-    // Follow the target platform, like the Android check above, so tests can
-    // exercise this branch on any host.
     if (defaultTargetPlatform != TargetPlatform.windows) {
       return true;
     }

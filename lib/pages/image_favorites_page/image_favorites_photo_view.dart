@@ -58,9 +58,7 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
   PhotoViewGalleryPageOptions _buildItem(BuildContext context, int index) {
     var image = images[index];
     return PhotoViewGalleryPageOptions(
-      // 图片加载器 支持本地、网络
       imageProvider: ImageFavoritesProvider(image),
-      // 初始化大小 全部展示
       minScale: PhotoViewComputedScale.contained * 1.0,
       maxScale: PhotoViewComputedScale.covered * 10.0,
       onTapUp: (context, details, controllerValue) {

@@ -69,7 +69,6 @@ class ComicPage extends StatefulWidget {
 
   final int? heroID;
 
-  /// One-based page from an external gallery page URL.
   final int? initialReaderPage;
 
   @override
@@ -214,7 +213,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
           SliverPadding(
             padding: EdgeInsets.only(
               bottom: context.padding.bottom + 80,
-            ), // Add additional padding for FAB
+            ),
           ),
         ],
       ),
@@ -273,8 +272,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   Future<void> onDataLoaded() async {
     isLiked = comic.isLiked ?? false;
     isFavorite = comic.isFavorite ?? false;
-    // For sources with multi-folder favorites, prefer querying folders to get accurate favorite status
-    // Some sources may not set isFavorite reliably when multi-folder is enabled
     if (comicSource.favoriteData?.loadFolders != null && comicSource.isLogged) {
       var res = await comicSource.favoriteData!.loadFolders!(comic.id);
       if (!res.error) {
@@ -903,7 +900,6 @@ class _SelectDownloadChapter extends StatefulWidget {
   final void Function(List<int>) finishSelect;
   final List<int> downloadedEps;
 
-  /// Whether already downloaded chapters can be selected again and replaced.
   final bool replace;
 
   @override

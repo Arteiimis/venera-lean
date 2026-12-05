@@ -27,7 +27,6 @@ class _ReaderImagesState extends State<_ReaderImages> {
     ImageDownloader.cancelAllLoadingImages();
   }
 
-  /// Handle jumping to last page when _jumpToLastPageOnLoad is true
   void _handleJumpToLastPage() {
     if (reader._jumpToLastPageOnLoad) {
       reader._page = reader.maxPage;
@@ -281,13 +280,10 @@ class _GalleryModeState extends State<_GalleryMode>
     super.initState();
   }
 
-  /// Get the range of images for the given page. [page] is 1-based.
   (int start, int end) getPageImagesRange(int page) {
     return reader.imageLayout.range(page);
   }
 
-  /// Get the image indices for current page. Returns null if no images.
-  /// Returns a single index if only one image, or a range if multiple images.
   (int, int)? getCurrentPageImageRange() {
     if (reader.images == null || reader.images!.isEmpty) {
       return null;
@@ -344,7 +340,6 @@ class _GalleryModeState extends State<_GalleryMode>
         index,
         Size(info.image.width.toDouble(), info.image.height.toDouble()),
       );
-      // Match precacheImage's ownership and keep it alive through this frame.
       SchedulerBinding.instance.addPostFrameCallback((_) {
         info.dispose();
         release();
@@ -510,12 +505,10 @@ class _GalleryModeState extends State<_GalleryMode>
               } else {
                 reader.setPage(i);
                 context.readerScaffold.update();
-                // Auto close toolbar when entering chapter comments page
                 if (isChapterCommentsPage(i) && context.readerScaffold.isOpen) {
                   context.readerScaffold.openOrClose();
                 }
               }
-              // Remove other pages' controllers to reset their state.
               var keys = photoViewControllers.keys.toList();
               for (var key in keys) {
                 if (key != i) {
@@ -752,7 +745,6 @@ class _GalleryModeState extends State<_GalleryMode>
 
   Timer? keyRepeatTimer;
 
-  /// Ctrl turns the page-turn arrow keys into one-image steps.
   void _advance(bool forward) {
     if (HardwareKeyboard.instance.isControlPressed) {
       reader.stepImage(forward: forward);
@@ -868,8 +860,6 @@ const Set<PointerDeviceKind> _kTouchLikeDeviceTypes = <PointerDeviceKind>{
 
 const double _kChangeChapterOffset = 160;
 
-// Use finger travel for a new swipe at the boundary. Elastic overscroll is
-// damped and may be unavailable when a short chapter fits in the viewport.
 const double _kChapterSwipeDistance = 64;
 
 class _ContinuousMode extends StatefulWidget {
@@ -1077,8 +1067,6 @@ class _ContinuousModeState extends State<_ContinuousMode>
           _scrollController?.hasClients != true) {
         return;
       }
-      // Initial placeholder extents can move the list away from its end when
-      // uncached images decode. Enter the previous chapter at the decoded end.
       final position = scrollController.position;
       position.jumpTo(position.maxScrollExtent);
       _openingAtChapterEnd = false;
@@ -1143,8 +1131,6 @@ class _ContinuousModeState extends State<_ContinuousMode>
     if (_futurePosition == old) return;
     var target = _futurePosition!;
     if (!animationEnabled) {
-      // Respect the reader setting for drag/trackpad scrolling as well as
-      // discrete page transitions (important for e-ink devices).
       scrollController.jumpTo(target);
       _futurePosition = null;
       return;
@@ -1711,7 +1697,7 @@ ImageProvider _createImageProviderFromKey(
     page,
     enableResize: reader
         .mode
-        .isContinuous, // For continuous mode, we need to resize the image to improve performance
+        .isContinuous,
   );
 }
 
@@ -1721,9 +1707,6 @@ ImageProvider _createImageProvider(int page, BuildContext context) {
   return _createImageProviderFromKey(imageKey, context, page);
 }
 
-/// [_precacheImage] is used to precache the image for the given page.
-/// The image is cached using the flutter's [precacheImage] method.
-/// The image will be downloaded and decoded into memory.
 void _precacheImage(int page, BuildContext context) {
   if (page <= 0 || page > context.reader.images!.length) {
     return;
@@ -1731,8 +1714,6 @@ void _precacheImage(int page, BuildContext context) {
   precacheImage(_createImageProvider(page, context), context);
 }
 
-/// [_preDownloadImage] is used to download the image for the given page.
-/// The image is downloaded using the [CacheManager] and saved to the local storage.
 void _preDownloadImage(int page, BuildContext context) {
   if (page <= 0 || page > context.reader.images!.length) {
     return;

@@ -53,7 +53,6 @@ void main() {
     final before = tester.widget<RotationTransition>(turn).turns.value;
     await tester.pump(const Duration(milliseconds: 600));
     final after = tester.widget<RotationTransition>(turn).turns.value;
-    // Counter-clockwise: the turns value decreases between frames.
     expect(after, lessThan(before));
 
     task.finish();

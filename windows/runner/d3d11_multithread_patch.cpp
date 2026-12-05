@@ -152,7 +152,6 @@ void PatchGetProcAddressImport(HMODULE module) {
     bool const is_kernel32 = _stricmp(dll_name, "kernel32.dll") == 0;
     bool const is_kernelbase = _stricmp(dll_name, "kernelbase.dll") == 0;
     if (!is_kernel32 && !is_kernelbase) { continue; }
-    // Walk the lookup table for names and the address table for the slots.
     DWORD names_rva = descriptor->OriginalFirstThunk;
     if (names_rva == 0) { names_rva = descriptor->FirstThunk; }
     auto* lookup = reinterpret_cast<IMAGE_THUNK_DATA*>(base + names_rva);
@@ -176,14 +175,12 @@ void PatchGetProcAddressImport(HMODULE module) {
   }
 }
 
-}  // namespace
+}
 
 void InstallD3D11MultithreadPatch() {
   if (g_installed) { return; }
   g_real_get_proc_address = &GetProcAddress;
   if (g_real_get_proc_address == nullptr) { return; }
-  // The engine library sits next to the executable and will be loaded for the
-  // window anyway; loading it here guarantees the import table exists.
   HMODULE engine = LoadLibraryW(L"flutter_windows.dll");
   if (engine == nullptr) { engine = GetModuleHandleW(L"flutter_windows.dll"); }
   if (engine == nullptr) { return; }
@@ -191,4 +188,4 @@ void InstallD3D11MultithreadPatch() {
   g_installed = true;
 }
 
-}  // namespace venera
+}

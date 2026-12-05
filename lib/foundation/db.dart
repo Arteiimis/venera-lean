@@ -25,12 +25,6 @@ Database openAppDatabase(String path) {
   return db;
 }
 
-/// Verifies the structure of a database once per file state.
-///
-/// A full `integrity_check` scans the whole file on every launch, which delays
-/// startup by seconds on a busy disk. The marker records the size and mtime
-/// that were already verified, so a healthy database is checked once and a
-/// restored or damaged one is checked again.
 bool verifyAppDatabase(Database db, String path) {
   final marker = File('$path.verified');
   final stamp = _fileStamp(path);
@@ -38,7 +32,7 @@ bool verifyAppDatabase(Database db, String path) {
     try {
       if (marker.readAsStringSync() == stamp) return true;
     } on FileSystemException {
-      // No marker yet: fall through to the structural check.
+      // ignore: empty_catches
     }
   }
   final result = db.select('PRAGMA quick_check;');

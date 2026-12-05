@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:rhttp/rhttp.dart' as rhttp;
-// Exercise the real bridge, including delayed Dart acknowledgements. Mocking
-// RhttpClient cannot reproduce a panic in frb_dart_fn_deliver_output.
 import 'package:rhttp/src/rust/api/client.dart' as native_client;
 import 'package:rhttp/src/rust/api/http.dart' as native_http;
 import 'package:rhttp/src/rust/lib.dart' as native_lib;

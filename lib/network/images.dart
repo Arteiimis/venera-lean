@@ -112,7 +112,6 @@ abstract class ImageDownloader {
   static final _loadingImages =
       <String, _StreamWrapper<ImageDownloadProgress>>{};
 
-  /// Cancel all loading images.
   static void cancelAllLoadingImages() {
     for (var wrapper in _loadingImages.values) {
       wrapper.cancel();
@@ -120,7 +119,6 @@ abstract class ImageDownloader {
     _loadingImages.clear();
   }
 
-  /// Invalidate both an in-flight download and its processed disk cache.
   static Future<void> invalidateComicImage(
     String imageKey,
     String? sourceKey,
@@ -132,8 +130,6 @@ abstract class ImageDownloader {
     await CacheManager().delete(key);
   }
 
-  /// Load a comic image from the network or cache.
-  /// The function will prevent multiple requests for the same image.
   static Stream<ImageDownloadProgress> loadComicImage(
     String imageKey,
     String? sourceKey,
@@ -330,8 +326,6 @@ abstract class ImageDownloader {
   }
 }
 
-/// A wrapper class for a stream that
-/// allows multiple listeners to listen to the same stream.
 class _StreamWrapper<T> {
   final Stream<T> _stream;
 

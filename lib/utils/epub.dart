@@ -34,10 +34,8 @@ Future<File> createEpubComic(
   try {
     String xml(String text) => const HtmlEscape().convert(text);
 
-    // mimetype
     workingDir.joinFile('mimetype').writeAsStringSync('application/epub+zip');
 
-    // META-INF
     Directory(FilePath.join(workingDir.path, 'META-INF')).createSync();
     File(
       FilePath.join(workingDir.path, 'META-INF', 'container.xml'),
@@ -52,7 +50,6 @@ Future<File> createEpubComic(
 
     Directory(FilePath.join(workingDir.path, 'OEBPS')).createSync();
 
-    // copy images, create html files
     final imageDir = Directory(
       FilePath.join(workingDir.path, 'OEBPS', 'images'),
     );
@@ -119,7 +116,6 @@ ${images.map((e) => '        <img src="$e" alt="$e"/>').join('\n')}
       chapterIndex++;
     }
 
-    // content.opf
     final contentOpf = File(FilePath.join(workingDir.path, 'content.opf'));
     final uuid = const Uuid().v4();
     var spineStrBuilder = StringBuffer();
@@ -147,7 +143,6 @@ ${spineStrBuilder.toString()}
 </package>
   ''');
 
-    // toc.ncx
     final tocNcx = File(FilePath.join(workingDir.path, 'toc.ncx'));
     var navMapStrBuilder = StringBuffer();
     var playOrder = 2;

@@ -46,13 +46,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   /// are also stored in the database, so the next opening shows them at once.
   final _sizes = <String, Future<int>>{};
 
-  /// Sizes measured while a size sort is active, keyed by base directory. A
-  /// comic measured just now has not been reloaded from the database into
-  /// [_all], so ranking reads the number from here first.
   final _measuredSizes = <String, int>{};
 
-  /// Whether the background pass that fills in the numbers a size sort needs
-  /// is running, with its progress for the row above the grid.
   bool _measuringSizes = false;
   int _measuredCount = 0;
   int _measureTotal = 0;
@@ -83,9 +78,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   bool get _sortsBySize =>
       sortType == LocalSortType.sizeAsc || sortType == LocalSortType.sizeDesc;
 
-  /// The number that ranks a comic: one measured this session, or the stored
-  /// one even if it is past the TTL. A stale number still ranks better than
-  /// none, and the background pass is already en route to replace it.
   int? _sizeOf(LocalComic comic) =>
       _measuredSizes[comic.baseDir] ?? comic.sizeBytes;
 
@@ -175,7 +167,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
       ]);
       items = [for (final i in index.filter(keyword)) _all[i]];
       if (!customOrder) {
-        // The old SQL search always returned the newest comics first.
         items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       }
     }
@@ -203,9 +194,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         (c, _) => !items.any((v) => v.id == c.id && v.comicType == c.comicType),
       );
     });
-    // A size sort needs a number for every comic on screen, so a new filter or
-    // keyword can bring in comics the running pass has not seen. The pass
-    // ignores this call while it runs and picks them up on its next round.
     unawaited(_measureSizes());
   }
 
@@ -275,7 +263,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         ),
       ),
     );
-    // Dialog transition may still hold its text field until the next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
   }
 
@@ -770,7 +757,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                   }
                 });
               } else {
-                // prevent dirty data
                 var comic = LocalManager().find(
                   c.id,
                   (c as LocalComic).comicType,
@@ -924,8 +910,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     ];
   }
 
-  /// Export using a private staging directory so minimized exports cannot
-  /// delete each other's work when a second export is started.
   void exportComics(
     List<LocalComic> comics,
     ExportComicFunc export,
@@ -983,7 +967,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 typedef ExportComicFunc =
     Future<File> Function(LocalComic comic, String outFilePath);
 
-/// Opens the folder containing the comic in the system file explorer
 Future<void> openComicFolder(LocalComic comic) async {
   try {
     final folderPath = comic.baseDir;
@@ -993,11 +976,9 @@ Future<void> openComicFolder(LocalComic comic) async {
     } else if (App.isMacOS) {
       await Process.run('open', [folderPath]);
     } else if (App.isLinux) {
-      // Try different file managers commonly found on Linux
       try {
         await Process.run('xdg-open', [folderPath]);
       } catch (e) {
-        // Fallback to other common file managers
         try {
           await Process.run('nautilus', [folderPath]);
         } catch (e) {
@@ -1007,19 +988,16 @@ Future<void> openComicFolder(LocalComic comic) async {
             try {
               await Process.run('thunar', [folderPath]);
             } catch (e) {
-              // Last resort: use the URL launcher with file:// protocol
               await launchUrlString('file://$folderPath');
             }
           }
         }
       }
     } else {
-      // For mobile platforms, use the URL launcher with file:// protocol
       await launchUrlString('file://$folderPath');
     }
   } catch (e, s) {
     Log.error("Open Folder", "Failed to open comic folder: $e", s);
-    // Show error message to user
     if (App.rootContext.mounted) {
       App.rootContext.showMessage(message: "Failed to open folder: $e");
     }

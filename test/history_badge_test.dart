@@ -49,14 +49,11 @@ void main() {
     final unknown = HistoryManager().badge('unknown-length', ComicType.local)!;
     expect((unknown.page, unknown.maxPage), (2, null));
     expect(HistoryManager().badge('missing', ComicType.local), isNull);
-    // The same id on another source is a different history entry.
     expect(HistoryManager().badge('reading', const ComicType(42)), isNull);
 
-    // Reading further replaces the cached badge instead of serving the old one.
     add('reading', 7, 9);
     expect(HistoryManager().badge('reading', ComicType.local)!.page, 7);
 
-    // Removing the row drops the badge.
     HistoryManager().remove('reading', ComicType.local);
     expect(HistoryManager().badge('reading', ComicType.local), isNull);
   });

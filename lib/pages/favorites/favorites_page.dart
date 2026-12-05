@@ -57,7 +57,6 @@ class _FavoritesPageState extends State<FavoritesPage> {
 
   FolderList? folderList;
 
-  // Home shortcuts are pushed routes, not the persistent Favorites tab.
   bool get isFolderShortcut => widget.initialLocalFolder != null;
 
   Widget buildLeading(BuildContext context) {

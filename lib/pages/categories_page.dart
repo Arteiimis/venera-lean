@@ -113,7 +113,7 @@ class _CategoriesPageState extends State<CategoriesPage>
               try {
                 title = getCategoryDataWithKey(e).title;
               } catch (e) {
-                //
+                // ignore: empty_catches
               }
               return Tab(text: title, key: Key(e));
             }).toList(),

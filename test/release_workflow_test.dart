@@ -50,7 +50,6 @@ void main() {
       reason: 'the released version needs a dated CHANGELOG section',
     );
 
-    // One changelog for the whole project: no per-release documents.
     final releaseDocs = Directory('doc')
         .listSync()
         .whereType<File>()
@@ -92,8 +91,6 @@ void main() {
     expect(source, contains('tool/changelog_notes.py'));
     expect(source, isNot(contains('--notes-file doc/release-')));
 
-    // The installer ships the native decoder and the setup binary name that the
-    // release notes promise.
     final installerScript = File('windows/build.iss').readAsStringSync();
     expect(installerScript, contains('avif_native.dll'));
     expect(
@@ -106,7 +103,6 @@ void main() {
     expect(File('windows/ChineseSimplified.isl').existsSync(), isTrue);
     expect(File('windows/build.py').existsSync(), isFalse);
 
-    // Only the two-platform release workflow exists.
     final workflows =
         Directory('.github/workflows')
             .listSync()

@@ -106,9 +106,9 @@ void main() {
   test('only aligned brands inside the first ftyp box count', () {
     final cases = [
       'not a file: avif and avis'.codeUnits,
-      _ftyp('mif1', minor: 0x61766966), // minor_version is not a brand.
+      _ftyp('mif1', minor: 0x61766966),
       _ftyp('mif1', compatible: ['xavi', 'fxxx']),
-      _box('mdat', _ftyp('avif')), // Nested data is not a top-level box.
+      _box('mdat', _ftyp('avif')),
       [..._ftyp('mif1'), ..._box('mdat', 'avif'.codeUnits)],
       [..._ftyp('mif1'), ..._ftyp('avif')],
       [..._u32(7), ...'free'.codeUnits, ..._ftyp('avif')],

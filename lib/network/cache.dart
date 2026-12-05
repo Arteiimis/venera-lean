@@ -138,7 +138,6 @@ class NetworkCacheManager implements Interceptor {
           );
         }
       } catch (_) {
-        // A failed freshness check should fall back to the original GET.
       }
     }
     removeCache(options.uri);

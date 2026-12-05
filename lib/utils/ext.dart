@@ -1,5 +1,4 @@
 extension ListExt<T> on List<T>{
-  /// Remove all blank value and return the list.
   List<T> getNoBlankList(){
     List<T> newList = [];
     for(var value in this){
@@ -25,8 +24,6 @@ extension ListExt<T> on List<T>{
     }
   }
 
-  /// Compare every element of this list with another list.
-  /// Return true if all elements are equal.
   bool isEqualTo(List<T> list){
     if(length != list.length){
       return false;
@@ -41,10 +38,8 @@ extension ListExt<T> on List<T>{
 }
 
 extension StringExt on String{
-  ///Remove all value that would display blank on the screen.
   String get removeAllBlank => replaceAll("\n", "").replaceAll(" ", "").replaceAll("\t", "");
 
-  /// convert this to a one-element list.
   List<String> toList() => [this];
 
   String _nums(){
@@ -110,7 +105,6 @@ abstract class MapOrNull{
 }
 
 extension FutureExt<T> on Future<T>{
-  /// Wrap the future to make sure it will return at least the duration.
   Future<T> minTime(Duration duration) async {
     var res = await Future.wait([
       this,

@@ -96,20 +96,17 @@ void main() {
         local.library.placements[(comic.id, 0)]?.folder,
         local.library.folders.single.id,
       );
-      // Exit selection and filter the category.
       await tester.tap(find.byIcon(Icons.close).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Offline'));
       await fixture.settle(tester);
 
-      // A plain tap opens the reader immediately, without a choice dialog.
       await tester.tap(find.text('Reader fixture'));
       await fixture.settle(tester);
       expect(tester.widget<Reader>(find.byType(Reader)).initialChapter, 1);
       expect(find.byType(SimpleDialog), findsNothing);
       expect(tester.takeException(), isNull);
 
-      // Details and its chapters stay in the right-click menu.
       await tester.pumpWidget(const SizedBox());
       await fixture.settle(tester);
       await tester.pumpWidget(
@@ -122,7 +119,6 @@ void main() {
       await fixture.settle(tester);
       await tester.tap(find.text('Offline'));
       await fixture.settle(tester);
-      // Reopened: the stored size renders at once, with nothing to measure.
       expect(find.text(expected), findsOneWidget);
       await tester.tap(find.text('Reader fixture'), buttons: kSecondaryButton);
       await tester.pumpAndSettle();

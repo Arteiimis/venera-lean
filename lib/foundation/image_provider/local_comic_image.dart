@@ -8,9 +8,6 @@ import 'local_comic_image.dart' as image_provider;
 
 class LocalComicImageProvider
     extends BaseImageProvider<image_provider.LocalComicImageProvider> {
-  /// Image provider for normal image.
-  ///
-  /// [url] is the url of the image. Local file path is also supported.
   const LocalComicImageProvider(this.comic);
 
   final LocalComic comic;
@@ -34,7 +31,6 @@ class LocalComicImageProvider
     File? file = comic.coverFile;
     if (!await file.exists()) {
       file = null;
-      // Stored comic directories are relative to the configured local root.
       var dir = Directory(comic.baseDir);
       if (!await dir.exists()) {
         throw "Error: Comic not found.";

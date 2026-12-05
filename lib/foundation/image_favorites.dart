@@ -2,7 +2,7 @@ part of "history.dart";
 
 class ImageFavorite {
   final String eid;
-  final String id; // 漫画id
+  final String id;
   final int ep;
   final String epName;
   final String sourceKey;
@@ -81,7 +81,6 @@ class ImageFavorite {
 }
 
 class ImageFavoritesEp {
-  // 小心拷贝等多章节的可能更新章节顺序
   String eid;
   final int ep;
   int maxPage;
@@ -91,12 +90,10 @@ class ImageFavoritesEp {
   ImageFavoritesEp(
       this.eid, this.ep, this.imageFavorites, this.epName, this.maxPage);
 
-  // 是否有封面
   bool get isHasFirstPage {
     return imageFavorites[0].page == firstPage;
   }
 
-  // 是否都有imageKey
   bool get isHasImageKey {
     return imageFavorites.every((e) => e.imageKey != "");
   }
@@ -119,7 +116,6 @@ class ImageFavoritesComic {
   String author;
   final String sourceKey;
 
-  // 不一定是真的这本漫画的所有页数, 如果是多章节的时候
   int maxPage;
   List<String> tags;
   List<String> translatedTags;
@@ -141,7 +137,6 @@ class ImageFavoritesComic {
     this.maxPage,
   );
 
-  // 是否都有imageKey
   bool get isAllHasImageKey {
     return imageFavoritesEp
         .every((e) => e.imageFavorites.every((j) => j.imageKey != ""));
@@ -155,7 +150,6 @@ class ImageFavoritesComic {
     return temp;
   }
 
-  // 是否都有封面
   bool get isAllHasFirstPage {
     return imageFavoritesEp.every((e) => e.isHasFirstPage);
   }
@@ -223,7 +217,6 @@ class ImageFavoriteManager with ChangeNotifier {
 
   factory ImageFavoriteManager() => (_cache ??= ImageFavoriteManager._());
 
-  /// 检查表image_favorites是否存在, 不存在则创建
   void init() {
     _db.execute("CREATE TABLE IF NOT EXISTS image_favorites ("
         "id TEXT,"
@@ -241,16 +234,13 @@ class ImageFavoriteManager with ChangeNotifier {
         ");");
   }
 
-  // 做排序和去重的操作
   void addOrUpdateOrDelete(ImageFavoritesComic favorite, [bool notify = true]) {
-    // 没有章节了就删掉
     if (favorite.imageFavoritesEp.isEmpty) {
       _db.execute("""
       delete from image_favorites
       where id == ? and source_key == ?;
     """, [favorite.id, favorite.sourceKey]);
     } else {
-      // 去重章节
       List<ImageFavoritesEp> tempImageFavoritesEp = [];
       for (var e in favorite.imageFavoritesEp) {
         int index = tempImageFavoritesEp.indexWhere((i) {
@@ -415,7 +405,6 @@ class ImageFavoriteManager with ChangeNotifier {
     const maxLength = 20;
 
     var comics = ImageFavoriteManager().getAll();
-    // 去掉这些没有意义的标签
     const List<String> exceptTags = [
       '連載中',
       '',
@@ -452,7 +441,6 @@ class ImageFavoriteManager with ChangeNotifier {
         authorCount[finalAuthor] =
             (authorCount[finalAuthor] ?? 0) + comic.images.length;
       }
-      // 小于10页的漫画不统计
       if (comic.maxPageFromEp < 10) {
         continue;
       }
@@ -461,15 +449,12 @@ class ImageFavoriteManager with ChangeNotifier {
       comicMaxPages[comic] = (comicMaxPages[comic] ?? 0) + comic.maxPageFromEp;
     }
 
-    // 按数量排序标签
     List<String> sortedTags = tagCount.keys.toList()
       ..sort((a, b) => tagCount[b]!.compareTo(tagCount[a]!));
 
-    // 按数量排序作者
     List<String> sortedAuthors = authorCount.keys.toList()
       ..sort((a, b) => authorCount[b]!.compareTo(authorCount[a]!));
 
-    // 按收藏数量排序漫画
     List<MapEntry<ImageFavoritesComic, int>> sortedComicsByNum =
         comicImageCount.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
@@ -520,18 +505,14 @@ class TextWithCount {
 }
 
 class ImageFavoritesComputed {
-  /// 基于收藏的标签数排序
   final List<TextWithCount> tags;
 
-  /// 基于收藏的作者数排序
   final List<TextWithCount> authors;
 
-  /// 基于喜欢的图片数排序
   final List<TextWithCount> comics;
 
   final int count;
 
-  /// 计算后的图片收藏数据
   const ImageFavoritesComputed(
     this.tags,
     this.authors,

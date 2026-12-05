@@ -141,7 +141,6 @@ void registerReaderSpreadTests({bool device = false}) {
       expect(find.byType(CustomSlider), findsOneWidget);
       expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).max, 3);
       final dynamic state = tester.state(find.byType(Reader));
-      // A long press can arrive before PhotoView has decoded an image.
       final dynamic gallery = tester.state(
         find.byWidgetPredicate(
           (widget) => widget.runtimeType.toString() == '_GalleryMode',
@@ -201,7 +200,6 @@ void registerReaderSpreadTests({bool device = false}) {
         await settle();
       }
 
-      // Volume presses arriving during an animation must advance from its target.
       state.onDown();
       state.onDown();
       await settle();
@@ -238,7 +236,6 @@ void registerReaderSpreadTests({bool device = false}) {
         ),
       );
 
-      // Switching to single-page and back keeps the same underlying image.
       appdata.settings['readerTwoPageSpread'] = false;
       state.update();
       await settle();

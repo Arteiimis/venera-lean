@@ -35,7 +35,6 @@ class UpstreamBackupException implements Exception {
   String toString() => 'This backup was not created by this app';
 }
 
-/// Settings owned by features this build no longer ships.
 const _removedFeatureSettings = [
   'followUpdatesFolder',
   'followUpdatesCheckOnStart',
@@ -105,7 +104,6 @@ Future<File> exportAppData([bool sync = true]) async {
           final db = sqlite3.open(path, mode: OpenMode.readOnly);
           try {
             db.execute('PRAGMA busy_timeout = 5000;');
-            // Copying the main file alone omits committed rows still in WAL.
             db.execute('VACUUM main INTO ?;', [snapshotPath]);
             addStableFile(name, snapshotPath);
           } finally {
@@ -253,7 +251,6 @@ Future<List<String>> importAppData(
   }
 }
 
-/// Returns true when the backup carries this app's manifest marker.
 bool _validateBackupManifest(Directory staging, {required bool allowUpstream}) {
   final manifest = staging.joinFile('manifest.json');
   if (!manifest.existsSync()) {
@@ -270,7 +267,6 @@ bool _validateBackupManifest(Directory staging, {required bool allowUpstream}) {
       decoded['product'] == backupManifestProduct;
   if (!isOwnBackup) {
     if (!allowUpstream) throw const UpstreamBackupException();
-    // Venera Prime writes format 1 without a product marker.
     if (decoded['format'] != 1) {
       throw const FormatException('Backup manifest has an invalid structure');
     }
@@ -296,8 +292,6 @@ bool _validateBackupManifest(Directory staging, {required bool allowUpstream}) {
   return isOwnBackup;
 }
 
-/// Drops settings of removed features so a migrated Prime backup does not
-/// leave dead keys behind, and normalizes the home layout to known modules.
 void _dropRemovedFeatureState() {
   for (final key in _removedFeatureSettings) {
     appdata.settings.remove(key);
@@ -331,7 +325,6 @@ Future<List<String>> _validateBackupSources(Directory staging) async {
       try {
         decoded = jsonDecode(await entity.readAsString());
       } on FormatException {
-        // Parser exceptions may include snippets containing credentials.
         throw const FormatException('Source data is not valid JSON');
       }
       if (decoded is! Map) {
@@ -395,7 +388,6 @@ Future<void> _commitBackup(
   final rollback = Directory(FilePath.join(App.cachePath, 'restore_$stamp'));
   await rollback.create(recursive: true);
   final names = <String>['history.db', 'local_favorite.db', 'appdata.json'];
-  // saveData also rewrites syncdata; include it in the same rollback scope.
   await File(FilePath.join(staging.path, 'syncdata.json')).writeAsString('{}');
   names.add('syncdata.json');
   if (readLaterFile.existsSync()) names.add('read_later.db');
@@ -537,7 +529,6 @@ Future<void> importPicaData(File file) async {
           sourceKey = sourceKey.toLowerCase() == "htmanga"
               ? "wnacg"
               : sourceKey;
-          // 有值就跳过
           if (LocalFavoritesManager().findLinked(folderName).$1 != null) {
             continue;
           }
@@ -617,7 +608,6 @@ Future<void> importPicaData(File file) async {
             ImageFavoriteManager().comics;
         for (var comic in db.select("SELECT * FROM image_favorites;")) {
           String sourceKey = comic["id"].split("-")[0];
-          // 换名字了, 绅士漫画
           if (sourceKey.toLowerCase() == "htmanga") {
             sourceKey = "wnacg";
           }
@@ -626,7 +616,6 @@ Future<void> importPicaData(File file) async {
           }
           String id = comic["id"].split("-")[1];
           int page = comic["page"];
-          // 章节和page是从1开始的, pica 可能有从 0 开始的, 得转一下
           int ep = comic["ep"] == 0 ? 1 : comic["ep"];
           String title = comic["title"];
           String epName = "";
@@ -668,7 +657,6 @@ Future<void> importPicaData(File file) async {
                 ImageFavoritesEp("", ep, [curImageFavorite], epName, 1),
               );
             } else {
-              // 如果已经有这个page了, 就不添加了
               if (tempEp.imageFavorites.firstWhereOrNull(
                     (e) => e.page == page,
                   ) ==

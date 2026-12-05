@@ -14,7 +14,6 @@ int main() {
     std::thread producer([&] {
         size_t offset = 0;
         while (offset < expected.size()) {
-            // Force many short reads, even though the consumer asks for 64K.
             const size_t amount = std::min(size_t(997), expected.size() - offset);
             const auto count = write(handles[1], expected.data() + offset, amount);
             assert(count > 0);

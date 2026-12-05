@@ -19,7 +19,6 @@ Future<void> runHeadlessMode(List<String> args) async {
   if (Platform.isLinux || Platform.isMacOS) {
     Directory.current = Platform.environment['HOME']!;
   }
-  // The first arg is '--headless', so we look at the next ones.
   var commandIndex = args.indexOf('--headless') + 1;
   if (commandIndex >= args.length) {
     cliPrint({
@@ -29,7 +28,6 @@ Future<void> runHeadlessMode(List<String> args) async {
     exit(1);
   }
 
-  // Need to initialize the app for some features to work
   await init();
 
   var command = args[commandIndex];
@@ -129,6 +127,5 @@ Future<void> runHeadlessMode(List<String> args) async {
       exit(1);
   }
 
-  // Exit after command execution
   exit(0);
 }

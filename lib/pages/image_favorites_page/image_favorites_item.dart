@@ -132,7 +132,6 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
               widget.addSelected(ele);
             }
           } else {
-            // 单击跳转漫画详情
             goComicInfo(widget.imageFavoritesComic);
           }
         },
@@ -176,7 +175,6 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
 
     return InkWell(
       onTap: () {
-        // 单击去阅读页面, 跳转到当前点击的page
         if (widget.multiSelectMode) {
           widget.addSelected(image);
         } else {

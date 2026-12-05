@@ -146,7 +146,6 @@ void registerDataSyncTransportTests({bool device = false}) {
       appdata.implicitData['webdavAutoSync'] = false;
       final sync = DataSync();
       try {
-        // Startup, settings writes and JS save_data must remain local when off.
         final source = ComicSource(
           'Fixture',
           'sync-fixture',
@@ -204,7 +203,6 @@ void registerDataSyncTransportTests({bool device = false}) {
           )['popunder_state'],
           11,
         );
-        // The settings action must transfer even when automatic sync is off.
         await tester.tap(find.text('Configure backup'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(find.text('Continue'));
@@ -273,8 +271,6 @@ void registerDataSyncTransportTests({bool device = false}) {
         expect(sync.isUploading, isFalse);
         expect(sync.uploadQueued, isFalse);
 
-        // Changing source tokens throughout overlapping checks uploads once,
-        // after the outer batch finishes, including an exceptional exit.
         operations.clear();
         await tester.runAsync(() async {
           await sync.batchAutomaticUploads(() async {
@@ -303,7 +299,6 @@ void registerDataSyncTransportTests({bool device = false}) {
         expect(operations.where((op) => op.startsWith('PUT ')), hasLength(1));
         expect(sync.lastError, isNull);
 
-        // Hold the network transfer so overlapping saves are deterministic.
         Future<void> uploadBurst({
           required bool disable,
           required bool manual,
@@ -461,9 +456,6 @@ void registerDataSyncTransportTests({bool device = false}) {
           expect(operations, contains('GET $legacyName'));
           provideEtags = true;
 
-          // Simultaneous devices can still allocate the same counter. Their
-          // unique filenames retain both snapshots and allow the later one
-          // to be restored even though the numeric versions are equal.
           remote.clear();
           final concurrentA =
               '$day-3689-00000000000000000001-'
@@ -486,7 +478,6 @@ void registerDataSyncTransportTests({bool device = false}) {
           expect((await sync.downloadData()).success, isTrue);
           expect(operations.where((op) => op.startsWith('GET ')), isEmpty);
 
-          // The last-snapshot marker is scoped to a particular WebDAV target.
           appdata.settings['webdav'] = [
             'http://127.0.0.1:${server.port}',
             'fixture-other-user',
@@ -498,7 +489,6 @@ void registerDataSyncTransportTests({bool device = false}) {
           expect(appdata.settings['webdav'][1], 'fixture-other-user');
           expect(sync.uploadQueued, isFalse);
 
-          // A higher revision must win even when its device clock moved back.
           remote.clear();
           final futureName = '${day + 1}-3689.venera';
           final newerName = '${day - 1}-3690.venera';
@@ -515,8 +505,6 @@ void registerDataSyncTransportTests({bool device = false}) {
           expect(appdata.searchHistory, ['device-c']);
           expect(sync.uploadQueued, isFalse);
         });
-        // Exercise feature operations, not direct uploadData calls. Every
-        // mutation must upload when enabled, and remain local when disabled.
         await tester.runAsync(() async {
           const comic = Comic(
             'Sync item',

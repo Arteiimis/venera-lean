@@ -766,7 +766,6 @@ class _SearchHistoryState extends State<_SearchHistory> {
           },
           child: Container(
             decoration: BoxDecoration(
-              // color: context.colorScheme.surfaceContainer,
               border: Border(
                 left: BorderSide(
                   color: context.colorScheme.outlineVariant,

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 
-/// Retains launch intents until both startup and source initialization finish.
 class PendingAppLinks {
   PendingAppLinks(this.open, this.onError);
   final Future<void> Function(Uri) open;

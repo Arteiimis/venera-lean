@@ -83,8 +83,6 @@ android {
         manifestPlaceholders["primeTestDocumentsEnabled"] = integrationTestBuild ? "true" : "false"
         manifestPlaceholders["appLabel"] = integrationTestBuild ? "Venera Lean Test" : "Venera Lean"
         applicationId = integrationTestBuild ? "io.github.arteiimis.venera.integrationtest" : "io.github.arteiimis.venera"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutterVersionCode.toInteger()
@@ -131,9 +129,7 @@ android {
     }
 
     dependenciesInfo {
-        // Disables dependency metadata when building APKs.
         includeInApk = false
-        // Disables dependency metadata when building Android App Bundles.
         includeInBundle = false
     }
 }

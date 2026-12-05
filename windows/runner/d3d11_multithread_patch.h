@@ -13,6 +13,6 @@ namespace venera {
 // applies it for itself until we upgrade to a Flutter that contains it.
 void InstallD3D11MultithreadPatch();
 
-}  // namespace venera
+}
 
-#endif  // RUNNER_D3D11_MULTITHREAD_PATCH_H_
+#endif

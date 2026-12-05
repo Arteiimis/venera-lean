@@ -10,9 +10,6 @@ import 'cached_image.dart' as image_provider;
 
 class CachedImageProvider
     extends BaseImageProvider<image_provider.CachedImageProvider> {
-  /// Image provider for normal image.
-  ///
-  /// [url] is the url of the image. Local file path is also supported.
   const CachedImageProvider(this.url, {
     this.headers,
     this.sourceKey,
@@ -28,7 +25,6 @@ class CachedImageProvider
 
   final String? cid;
 
-  // Use local cover if network image fails to load.
   final bool fallbackToLocalCover;
 
   static int loadingCount = 0;

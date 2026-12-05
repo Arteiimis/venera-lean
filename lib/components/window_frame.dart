@@ -11,17 +11,12 @@ import 'package:window_manager/window_manager.dart';
 const _kTitleBarHeight = 36.0;
 
 class WindowFrameController extends InheritedWidget {
-  /// Whether the window frame is hidden.
   final bool isWindowFrameHidden;
 
-  /// Sets the visibility of the window frame.
   final void Function(bool) setWindowFrame;
 
-  /// Adds a listener that will be called when close button is clicked.
-  /// The listener should return `true` to allow the window to be closed.
   final void Function(WindowCloseListener listener) addCloseListener;
 
-  /// Removes a close listener.
   final void Function(WindowCloseListener listener) removeCloseListener;
 
   const WindowFrameController._create({
@@ -58,20 +53,16 @@ class _WindowFrameState extends State<WindowFrame> {
   bool useDarkTheme = false;
   var closeListeners = <WindowCloseListener>[];
 
-  /// Sets the visibility of the window frame.
   void setWindowFrame(bool show) {
     setState(() {
       isWindowFrameHidden = !show;
     });
   }
 
-  /// Adds a listener that will be called when close button is clicked.
-  /// The listener should return `true` to allow the window to be closed.
   void addCloseListener(WindowCloseListener listener) {
     closeListeners.add(listener);
   }
 
-  /// Removes a close listener.
   void removeCloseListener(WindowCloseListener listener) {
     closeListeners.remove(listener);
   }
@@ -327,7 +318,6 @@ class _WindowButtonState extends State<WindowButton> {
   }
 }
 
-/// Close
 class CloseIcon extends StatelessWidget {
   final Color color;
 
@@ -348,7 +338,6 @@ class _ClosePainter extends _IconPainter {
   }
 }
 
-/// Maximize
 class MaximizeIcon extends StatelessWidget {
   final Color color;
 
@@ -368,7 +357,6 @@ class _MaximizePainter extends _IconPainter {
   }
 }
 
-/// Restore
 class RestoreIcon extends StatelessWidget {
   final Color color;
 
@@ -397,7 +385,6 @@ class _RestorePainter extends _IconPainter {
   }
 }
 
-/// Minimize
 class MinimizeIcon extends StatelessWidget {
   final Color color;
 
@@ -418,7 +405,6 @@ class _MinimizePainter extends _IconPainter {
   }
 }
 
-/// Helpers
 abstract class _IconPainter extends CustomPainter {
   _IconPainter(this.color);
 
@@ -534,7 +520,6 @@ class VirtualWindowFrame extends StatefulWidget {
     required this.child,
   });
 
-  /// The [child] contained by the VirtualWindowFrame.
   final Widget child;
 
   @override

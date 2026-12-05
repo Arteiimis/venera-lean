@@ -1,6 +1,5 @@
 part of 'favorites_page.dart';
 
-/// Opens the server-side search page for a source that implements it.
 void _openNetworkFavoritesSearch(
   BuildContext context,
   FavoriteData data,
@@ -48,7 +47,6 @@ Future<bool> _deleteComic(
                   favId,
                 );
                 if (res.success) {
-                  // Invalidate network cache so next loads fetch fresh data
                   NetworkCacheManager().clear();
                   context.showMessage(message: "Deleted".tl);
                   result = true;
@@ -123,7 +121,6 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
             child: IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () {
-                // Force refresh bypassing cache
                 NetworkCacheManager().clear();
                 comicListKey.currentState!.refresh();
               },

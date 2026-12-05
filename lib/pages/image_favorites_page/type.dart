@@ -4,8 +4,8 @@ enum ImageFavoriteSortType {
   title("Title"),
   timeAsc("Time Asc"),
   timeDesc("Time Desc"),
-  maxFavorites("Favorite Num"), // 单本收藏数最多排序
-  favoritesCompareComicPages("Favorite Num Compare Comic Pages"); // 单本收藏数比上总页数
+  maxFavorites("Favorite Num"),
+  favoritesCompareComicPages("Favorite Num Compare Comic Pages");
 
   final String value;
 
@@ -15,13 +15,10 @@ enum ImageFavoriteSortType {
 const numFilterList = [0, 1, 2, 5, 10, 20, 50, 100];
 
 class TimeRange {
-  /// End of the range, null means now
   final DateTime? end;
 
-  /// Duration of the range
   final Duration duration;
 
-  /// Create a time range
   const TimeRange({this.end, required this.duration});
 
   static const all = TimeRange(end: null, duration: Duration.zero);
@@ -40,7 +37,6 @@ class TimeRange {
     return "${end?.millisecond}:${duration.inMilliseconds}";
   }
 
-  /// Parse a time range from a string, return [TimeRange.all] if failed
   factory TimeRange.fromString(String? str) {
     if (str == null) {
       return TimeRange.all;
@@ -56,7 +52,6 @@ class TimeRange {
     return TimeRange(end: end, duration: duration);
   }
 
-  /// Check if a time is in the range
   bool contains(DateTime time) {
     if (end != null && time.isAfter(end!)) {
       return false;

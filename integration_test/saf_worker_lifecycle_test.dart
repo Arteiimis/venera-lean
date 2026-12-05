@@ -13,7 +13,6 @@ void main() {
         List.generate(
           12,
           (_) => Isolate.run(() {
-            // Resolving an unavailable path still crosses JNI, with no storage grant.
             AndroidDirectory.fromPathSync(
               'android://primary:prime-saf-missing',
             );

@@ -47,7 +47,6 @@ class _ProxySettingViewState extends State<_ProxySettingView> {
   String username = '';
   String password = '';
 
-  // USERNAME:PASSWORD@HOST:PORT
   String toProxyStr() {
     if (type == 'direct') {
       return 'direct';

@@ -226,9 +226,6 @@ class MainActivity : FlutterFragmentActivity() {
         require(candidateVersion > installedVersion) { "Update is not newer than this app" }
         val signaturesMatch = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val signers = candidate.signingInfo?.apkContentsSigners
-            // hasSigningCertificate also accepts historical certificates and
-            // does not establish equality for a multi-signer installation.
-            // This updater supports the exact current signing identity.
             !signers.isNullOrEmpty() &&
                 signers.toSet() == installed.signingInfo?.apkContentsSigners?.toSet()
         } else {
@@ -327,7 +324,6 @@ class MainActivity : FlutterFragmentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    /// Ensure that the directory is accessible by dart:io
     private fun onPickedDirectory(uri: Uri, result: MethodChannel.Result) {
         if (hasStoragePermission()) {
             var plain = uri.toString()
@@ -340,7 +336,6 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(Environment.getExternalStorageDirectory().absolutePath + "/" + path)
                 return
             }
-            // The uri cannot be parsed to plain path, use copy method
         }
         // dart:io cannot access the directory without permission.
         // so we need to copy the directory to cache directory
@@ -506,10 +501,8 @@ class MainActivity : FlutterFragmentActivity() {
                     return@startContractForResult
                 }
                 catch (e: Exception) {
-                    // ignore
                 }
             }
-            // use copy method
             val tmp = File(cacheDir, fileName)
             if(tmp.exists()) {
                 tmp.delete()

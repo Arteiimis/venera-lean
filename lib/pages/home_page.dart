@@ -31,7 +31,6 @@ import 'read_later_page.dart';
 bool _compactHome(BuildContext context) =>
     HomeLayout.fromJson(appdata.settings['homeLayout']).compact;
 
-// Each preview tile has two pixels of padding above and below its cover.
 double _homeCoverHeight(BuildContext context) =>
     _compactHome(context) ? 108 : 132;
 
@@ -64,7 +63,6 @@ class HomePage extends StatelessWidget {
             SliverVisibility(
               key: ValueKey(id),
               visible: !layout.hidden.contains(id),
-              // The sync module also observes lifecycle resume events.
               maintainState: id == 'sync',
               sliver:
                   modules[id] ??

@@ -123,7 +123,6 @@ void main() {
       expect(appdata.searchRecords.single.page, 2);
       appdata.restoreMemorySnapshot({...saved, 'searchRecords': null});
       expect(appdata.searchHistoryEntries.every((e) => e.isLegacy), isTrue);
-      // Many source/filter variants must not evict unrelated keyword history.
       for (var i = 0; i < 50; i++) {
         appdata.rememberSearch(
           SearchHistoryEntry(

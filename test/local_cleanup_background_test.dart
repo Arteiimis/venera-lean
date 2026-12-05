@@ -93,7 +93,6 @@ void main() {
       final sentinel = File('${outside.path}/keep.txt')
         ..writeAsStringSync('keep');
       manager.batchDeleteComics([comic], true, false);
-      // Substitute the checked directory before the scheduled worker starts.
       Directory(comic.baseDir).renameSync('${root.path}/original');
       Link(comic.baseDir).createSync(outside.path);
       final task = BackgroundTasks.instance.tasks.single;

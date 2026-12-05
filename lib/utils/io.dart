@@ -15,10 +15,6 @@ export 'dart:io';
 export 'dart:typed_data';
 
 class IO {
-  /// A global flag used to indicate whether the app is selecting files.
-  ///
-  /// Select file and other similar file operations will launch external programs,
-  /// causing the app to lose focus. AppLifecycleState will be set to paused.
   static bool get isSelectingFiles => _isSelectingFiles;
 
   static bool _isSelectingFiles = false;
@@ -49,12 +45,10 @@ bool _isCacheChild(String candidate) {
 }
 
 extension FileSystemEntityExt on FileSystemEntity {
-  /// Get the base name of the file or directory.
   String get name {
     return p.basename(path);
   }
 
-  /// Delete the file or directory and ignore errors.
   Future<void> deleteIgnoreError({bool recursive = false}) async {
     try {
       await delete(recursive: recursive);
@@ -63,14 +57,12 @@ extension FileSystemEntityExt on FileSystemEntity {
     }
   }
 
-  /// Delete the file or directory if it exists.
   Future<void> deleteIfExists({bool recursive = false}) async {
     if (existsSync()) {
       await delete(recursive: recursive);
     }
   }
 
-  /// Delete the file or directory if it exists.
   void deleteIfExistsSync({bool recursive = false}) {
     if (existsSync()) {
       deleteSync(recursive: recursive);
@@ -79,26 +71,19 @@ extension FileSystemEntityExt on FileSystemEntity {
 }
 
 extension FileExtension on File {
-  /// Get the file extension, not including the dot.
   String get extension => path.split('.').last;
 
-  /// Copy the file to the specified path using memory.
-  ///
-  /// This method prevents errors caused by files from different file systems.
   Future<void> copyMem(String newPath) async {
     var newFile = File(newPath);
-    // Stream is not usable since [AndroidFile] does not support [openRead].
     await newFile.writeAsBytes(await readAsBytes());
   }
 
-  /// Get the base name of the file without the extension.
   String get basenameWithoutExt {
     return p.basenameWithoutExtension(path);
   }
 }
 
 extension DirectoryExtension on Directory {
-  /// Calculate the size of the directory.
   Future<int> get size async {
     if (!existsSync()) return 0;
     int total = 0;
@@ -110,7 +95,6 @@ extension DirectoryExtension on Directory {
     return total;
   }
 
-  /// Change the base name of the directory.
   Directory renameX(String newName) {
     newName = sanitizeFileName(newName);
     return renameSync(path.replaceLast(name, newName));
@@ -120,7 +104,6 @@ extension DirectoryExtension on Directory {
     return File(FilePath.join(path, name));
   }
 
-  /// Delete the contents of the directory.
   void deleteContentsSync({recursive = true}) {
     if (!existsSync()) return;
     for (var f in listSync()) {
@@ -128,7 +111,6 @@ extension DirectoryExtension on Directory {
     }
   }
 
-  /// Delete the contents of the directory.
   Future<void> deleteContents({recursive = true}) async {
     if (!existsSync()) return;
     for (var f in listSync()) {
@@ -136,7 +118,6 @@ extension DirectoryExtension on Directory {
     }
   }
 
-  /// Create the directory. If the directory already exists, delete it first.
   void forceCreateSync() {
     if (existsSync()) {
       deleteSync(recursive: true);
@@ -145,7 +126,6 @@ extension DirectoryExtension on Directory {
   }
 }
 
-/// Sanitize the file name. Remove invalid characters and trim the file name.
 String sanitizeFileName(String fileName, {String? dir, int? maxLength}) {
   while (fileName.endsWith('.')) {
     fileName = fileName.substring(0, fileName.length - 1);
@@ -172,7 +152,6 @@ String sanitizeFileName(String fileName, {String? dir, int? maxLength}) {
   return trimmedFileName;
 }
 
-/// Copy the **contents** of the source directory to the destination directory.
 Future<void> copyDirectory(Directory source, Directory destination) async {
   List<FileSystemEntity> contents = source.listSync();
   for (FileSystemEntity content in contents) {
@@ -212,8 +191,6 @@ Future<void> copyDirectory(Directory source, Directory destination) async {
   }
 }
 
-/// Copy the **contents** of the source directory to the destination directory.
-/// This function is executed in an isolate to prevent the UI from freezing.
 Future<void> copyDirectoryIsolate(
   Directory source,
   Directory destination,
@@ -248,7 +225,7 @@ int _directorySizeSync(String directory) {
         try {
           bytes += entity.lengthSync();
         } on FileSystemException {
-          // Vanished or locked since the listing; skip it.
+          // ignore: empty_catches
         }
       }
     }
@@ -294,7 +271,6 @@ class DirectoryPicker {
       } else if (App.isAndroid) {
         directory = (await AndroidDirectory.pickDirectory())?.path;
         if (directory != null && directAccess) {
-          // Native library does not have access to the directory. Copy it to cache.
           var cache = FilePath.join(App.cachePath, "selected_directory");
           if (Directory(cache).existsSync()) {
             Directory(cache).deleteSync(recursive: true);
@@ -304,7 +280,6 @@ class DirectoryPicker {
           directory = cache;
         }
       } else {
-        // ios, macos
         directory = await _methodChannel.invokeMethod<String?>(
           "getDirectoryPath",
         );
@@ -323,14 +298,12 @@ class DirectoryPicker {
 class IOSDirectoryPicker {
   static const MethodChannel _channel = MethodChannel("venera/method_channel");
 
-  // 调用 iOS 目录选择方法
   static Future<String?> selectDirectory() async {
     IO._isSelectingFiles = true;
     try {
       final String? path = await _channel.invokeMethod('selectDirectory');
       return path;
     } catch (e) {
-      // 返回报错信息
       return e.toString();
     } finally {
       Future.delayed(const Duration(milliseconds: 100), () {
@@ -397,7 +370,6 @@ Future<String?> selectDirectory() async {
   }
 }
 
-// selectDirectoryIOS
 Future<String?> selectDirectoryIOS() async {
   return IOSDirectoryPicker.selectDirectory();
 }
@@ -440,7 +412,6 @@ Future<void> saveFile({
 }
 
 final class _IOOverrides extends IOOverrides {
-  // Dart's base IOOverrides omits the native path terminator for type checks.
   @override
   Future<FileSystemEntityType> fseGetType(String path, bool followLinks) =>
       App.isAndroid && path.startsWith('android://')
@@ -512,7 +483,6 @@ class Share {
         ),
       );
     } else {
-      // write to cache
       var file = File(FilePath.join(App.cachePath, filename));
       file.writeAsBytesSync(data);
       s.SharePlus.instance.share(s.ShareParams(files: [s.XFile(file.path)]));

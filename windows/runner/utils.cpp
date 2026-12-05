@@ -18,14 +18,12 @@ void CreateAndAttachConsole() {
 }
 
 std::vector<std::string> GetCommandLineArguments() {
-  // Convert the UTF-16 command line arguments to UTF-8 for the Engine to use.
   int argc;
   wchar_t** argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
   if (argv == nullptr) { return std::vector<std::string>(); }
 
   std::vector<std::string> command_line_arguments;
 
-  // Skip the first argument as it's the binary name.
   for (int i = 1; i < argc; i++) { command_line_arguments.push_back(Utf8FromUtf16(argv[i])); }
 
   ::LocalFree(argv);
@@ -45,7 +43,7 @@ std::string Utf8FromUtf16(wchar_t const* utf16_string) {
                                  nullptr,
                                  nullptr
                                )
-    - 1;  // remove the trailing null character
+    - 1;
   int input_length = (int)wcslen(utf16_string);
   std::string utf8_string;
   if (target_length == 0 || target_length > utf8_string.max_size()) { return utf8_string; }

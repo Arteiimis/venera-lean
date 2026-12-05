@@ -39,7 +39,6 @@ void registerListPerformanceTests({bool device = false}) {
       try {
         previousDataPath = App.dataPath;
       } catch (_) {
-        // A standalone integration-test entrypoint has no app paths yet.
       }
       final manager = HistoryManager.create();
       Database? seedDatabase;
@@ -85,8 +84,6 @@ void registerListPerformanceTests({bool device = false}) {
       var refreshes = 0;
       refreshListener = () {
         refreshes++;
-        // Match the HistoryPage listener's full-list read. This intentionally
-        // excludes widget layout and therefore is not a frame-time measurement.
         manager.getAll();
       };
       manager.addListener(refreshListener);

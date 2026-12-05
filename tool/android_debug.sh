@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Deterministic Android smoke runner. It does not depend on translated UI
-# labels or coordinate taps; artifacts are always written to OUT_DIR.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ADB="${ADB:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}/platform-tools/adb}"
 PACKAGE="${PACKAGE:-io.github.arteiimis.venera}"

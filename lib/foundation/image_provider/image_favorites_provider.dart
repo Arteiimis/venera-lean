@@ -14,7 +14,6 @@ import 'image_favorites_provider.dart' as image_provider;
 
 class ImageFavoritesProvider
     extends BaseImageProvider<image_provider.ImageFavoritesProvider> {
-  /// Image provider for imageFavorites
   const ImageFavoritesProvider(this.imageFavorite);
 
   final ImageFavorite imageFavorite;
@@ -82,7 +81,6 @@ class ImageFavoritesProvider
     return await file.readAsBytes();
   }
 
-  /// Delete a image favorite cache
   static Future<void> deleteFromCache(ImageFavorite imageFavorite) async {
     // Current cache keys include chapter identity; also remove the legacy
     // image-only key created by older versions.

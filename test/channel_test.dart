@@ -12,7 +12,6 @@ void main() {
   test("1-3-1", () async {
     var channel = Channel<int>(1);
 
-    // producer
     () async {
       await channel.push(1);
     }();
@@ -23,7 +22,6 @@ void main() {
       await channel.push(3);
     }();
 
-    // consumer
     var results = <int>[];
     for (var i = 0; i < 3; i++) {
       var item = await channel.pop();
@@ -37,7 +35,6 @@ void main() {
   test("2-3-1", () async {
     var channel = Channel<int>(2);
 
-    // producer
     () async {
       await channel.push(1);
     }();
@@ -48,7 +45,6 @@ void main() {
       await channel.push(3);
     }();
 
-    // consumer
     var results = <int>[];
     for (var i = 0; i < 3; i++) {
       var item = await channel.pop();
@@ -62,7 +58,6 @@ void main() {
   test("1-1-3", () async {
     var channel = Channel<int>(1);
 
-    // producer
     () async {
       print("push 1");
       await channel.push(1);
@@ -74,7 +69,6 @@ void main() {
       channel.close();
     }();
 
-    // consumer
     var consumers = <Future>[];
     var results = <int>[];
     for (var i = 0; i < 3; i++) {
@@ -97,7 +91,6 @@ void main() {
   test("close", () async {
     var channel = Channel<int>(2);
 
-    // producer
     () async {
       await channel.push(1);
       await channel.push(2);
@@ -105,7 +98,6 @@ void main() {
       channel.close();
     }();
 
-    // consumer
     await channel.pop();
     await channel.pop();
     await channel.pop();

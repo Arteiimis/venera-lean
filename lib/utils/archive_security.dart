@@ -23,8 +23,6 @@ enum ArchiveLimitKind {
       this == singleFile || this == totalExpanded || this == archiveFile;
 }
 
-/// A violated bound. Callers can tell a user-confirmable size limit apart from
-/// a structural rejection without parsing the message.
 class ArchiveLimitException extends FormatException {
   const ArchiveLimitException(
     this.kind, {
@@ -35,10 +33,8 @@ class ArchiveLimitException extends FormatException {
 
   final ArchiveLimitKind kind;
 
-  /// Measured value in bytes, or the entry count for [ArchiveLimitKind.entries].
   final int actual;
 
-  /// The bound that [actual] exceeded.
   final int limit;
 }
 
@@ -53,11 +49,9 @@ class ArchiveInspection {
 
   final int entries;
 
-  /// Sum of the uncompressed sizes recorded for every entry.
   final int totalBytes;
   final int largestEntryBytes;
 
-  /// Size of the archive file itself.
   final int archiveBytes;
 
   ArchiveLimitKind? violation(ArchiveLimits limits) {
@@ -109,7 +103,6 @@ class ArchiveLimits {
 
   static const defaults = ArchiveLimits();
 
-  /// User-tunable bound on the total expanded size, stored in MiB.
   static const expandedLimitSettingKey = Appdata.archiveLimitSettingKey;
   static const defaultExpandedLimitMB = 1024;
   static const minExpandedLimitMB = 256;
@@ -143,8 +136,6 @@ class ArchiveLimits {
     );
   }
 
-  /// Raises the size bounds just enough for one inspected archive. Structural
-  /// bounds stay untouched.
   ArchiveLimits allowing(ArchiveInspection inspection) => ArchiveLimits(
     maxEntries: maxEntries,
     maxSingleFileBytes: math.max(
@@ -402,13 +393,9 @@ abstract final class ArchiveSecurity {
           } catch (_) {
             content = null;
           }
-          // zip_flutter creates valid archives whose entries may not be readable
-          // through archive's lazy FileContent implementation on Android.
           if (content == null || content.length != expectedSize) {
             await zip_flutter.loadLibrary();
             nativeArchive ??= zip_flutter.ZipFile.openRead(input.path);
-            // Do not couple two ZIP readers by their entry indexes. Readers
-            // may represent directory or duplicate entries differently.
             final nativeEntry = nativeArchive.getEntryByName(entry.name);
             final targetFile = File(target);
             await targetFile.parent.create(recursive: true);

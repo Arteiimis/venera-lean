@@ -33,8 +33,6 @@ void handleLinks(Future<void> sourcesReady) {
   _sourcesReady = sourcesReady;
   _sourcesInitialized = false;
   _pending.setReady(false);
-  // app_links delivers the initial Android intent through this stream too.
-  // Subscribe once, including when initialization is retried.
   _subscription ??= AppLinks().uriLinkStream.listen(
     _pending.add,
     onError: (Object error, StackTrace stack) =>

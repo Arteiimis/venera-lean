@@ -232,8 +232,6 @@ class LocalFavoritesManager with ChangeNotifier {
 
   var _hashedIds = <String, int>{};
 
-  /// True once [_hashedIds] was read from every folder; until then [isExist]
-  /// has to fall back to the database.
   bool _hashedIdsReady = false;
 
   /// Folder names sorted by their stored order. Rebuilding this re-reads the
@@ -538,7 +536,6 @@ class LocalFavoritesManager with ChangeNotifier {
     });
   }
 
-  /// Start a new isolate to get the comics in the folder
   Future<List<FavoriteItem>> getFolderComicsAsync(String folder) {
     _favoriteTable(folder);
     return _getFolderComicsAsync(folder, "${App.dataPath}/local_favorite.db");
@@ -575,7 +572,6 @@ class LocalFavoritesManager with ChangeNotifier {
     });
   }
 
-  /// Start a new isolate to get all the comics
   Future<List<FavoriteItem>> getAllComicsAsync() {
     return _getAllComicsAsync(folderNames, "${App.dataPath}/local_favorite.db");
   }
@@ -613,7 +609,6 @@ class LocalFavoritesManager with ChangeNotifier {
     return folderNames.contains(name);
   }
 
-  /// create a folder
   String createFolder(String name, [bool renameWhenInvalidName = false]) {
     if (name.isEmpty) {
       if (renameWhenInvalidName) {
@@ -744,8 +739,6 @@ class LocalFavoritesManager with ChangeNotifier {
     return res.join(",");
   }
 
-  /// add comic to a folder.
-  /// return true if success, false if already exists
   bool addComic(String folder, FavoriteItem comic, [int? order]) {
     if (!existsFolder(folder)) {
       throw Exception("Folder does not exists");
@@ -1030,14 +1023,12 @@ class LocalFavoritesManager with ChangeNotifier {
 
     _db.execute("COMMIT");
 
-    // Update counts
     counts[targetFolder] = count(targetFolder);
     refreshHashedIds();
 
     notifyListeners();
   }
 
-  /// delete a folder
   void deleteFolder(String name) {
     final table = _favoriteTable(name);
     _db.execute("""
@@ -1366,8 +1357,6 @@ class LocalFavoritesManager with ChangeNotifier {
 
   bool isExist(String id, ComicType type) {
     if (_hashedIdsReady) {
-      // The identity index is maintained on every add/remove, so a tile build
-      // does not need to query the folder tables at all.
       return _hashedIds.containsKey(_identityKey(id, type.value));
     }
     for (final folder in folderNames) {

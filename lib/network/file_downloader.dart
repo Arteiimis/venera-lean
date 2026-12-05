@@ -89,7 +89,6 @@ class FileDownloader {
     }
   }
 
-  /// create file and write empty bytes
   Future<void> _prepareFile() async {
     var file = File(savePath);
     if (await file.exists()) {
@@ -166,7 +165,6 @@ class FileDownloader {
         createHttpClient: () => createProxyHttpClient(proxy),
       );
 
-      // get file size
       await _createTasks();
 
       if (_canceled) {
@@ -190,7 +188,6 @@ class FileDownloader {
         return;
       }
 
-      // check if file is downloaded
       if (_currentBytes >= _fileSize) {
         await _file!.close();
         _file = null;
@@ -216,7 +213,6 @@ class FileDownloader {
         _lastBytes = _currentBytes;
       });
 
-      // start downloading
       await _scheduleDownload();
       if (_canceled) {
         await _file?.close();
@@ -233,7 +229,6 @@ class FileDownloader {
       _file = null;
       final actualLength = await File(savePath).length();
 
-      // check if download is finished
       if (!complete || _currentBytes < _fileSize || actualLength != _fileSize) {
         resultStream.addError(
           Exception(
@@ -426,16 +421,12 @@ class FileDownloader {
 }
 
 class DownloadingStatus {
-  /// The current downloaded bytes
   final int downloadedBytes;
 
-  /// The total bytes of the file
   final int totalBytes;
 
-  /// Whether the download is finished
   final bool isFinished;
 
-  /// The download speed in bytes per second
   final int bytesPerSecond;
 
   const DownloadingStatus(

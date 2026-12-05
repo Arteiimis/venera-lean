@@ -1,7 +1,6 @@
 part of 'components.dart';
 
 class AnimatedImage extends StatefulWidget {
-  /// show animation when loading is complete.
   AnimatedImage({
     required ImageProvider image,
     super.key,
@@ -174,7 +173,6 @@ class _AnimatedImageState extends State<AnimatedImage>
         _handleImageFrame,
         onChunk: _handleImageChunk,
         onError: (Object error, StackTrace? stackTrace) {
-          // 图片加错错误回调
           widget.onError?.call(error, stackTrace);
           setState(() {
             _lastException = error;
@@ -196,8 +194,6 @@ class _AnimatedImageState extends State<AnimatedImage>
   }
 
   void _handleImageChunk(ImageChunkEvent event) {
-    // AnimatedImage does not render byte progress. Avoid rebuilding scrolling
-    // cover lists for every network chunk; the completed frame still rebuilds.
     _loadingProgress = event;
     _lastException = null;
   }
@@ -210,9 +206,6 @@ class _AnimatedImageState extends State<AnimatedImage>
     _imageInfo = info;
   }
 
-  // Updates _imageStream to newStream, and moves the stream listener
-  // registration from the old stream to the new stream (if a listener was
-  // registered).
   void _updateSourceStream(ImageStream newStream) {
     if (_imageStream?.key == newStream.key) {
       return;
@@ -365,7 +358,6 @@ class ImagePainter extends CustomPainter {
 
   final BoxFit fit;
 
-  /// Render a part of the image.
   const ImagePainter({
     required this.image,
     this.part = const ImagePart(),

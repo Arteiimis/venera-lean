@@ -4,9 +4,6 @@ import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/utils/translations.dart';
 
-/// Task-center entry icon. The shape carries the state, so the navigation pane
-/// needs no second ornament: it spins while jobs run, becomes an upgrade arrow
-/// while a result waits, and turns red when that result got stuck.
 class BackgroundTaskEntryIcon extends StatefulWidget {
   const BackgroundTaskEntryIcon({super.key});
 

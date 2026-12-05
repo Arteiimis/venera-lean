@@ -10,9 +10,6 @@ import 'history_image_provider.dart' as image_provider;
 
 class HistoryImageProvider
     extends BaseImageProvider<image_provider.HistoryImageProvider> {
-  /// Image provider for normal image.
-  ///
-  /// [url] is the url of the image. Local file path is also supported.
   HistoryImageProvider(this.history)
     : _key = "history${history.id}${history.type.value}${history.cover}";
 
@@ -32,8 +29,6 @@ class HistoryImageProvider
   @override
   bool get resizeExtremeRatios => true;
 
-  // Refreshing every visible history item on every rebuild would create a
-  // burst of source requests. Keep a process-local refresh timestamp instead.
   static final _sourceRefreshAt = <String, DateTime>{};
   static const _sourceRefreshInterval = Duration(hours: 6);
 
@@ -151,9 +146,6 @@ class HistoryImageProvider
     if (url.contains('/')) {
       var data = await tryLoad(url);
       if (data != null) {
-        // The stored URL is still usable, but it may be an old cover. Return
-        // it immediately and refresh metadata in the background so a changed
-        // source cover is persisted and the history page rebuilds.
         _scheduleSourceRefresh();
         return data;
       }

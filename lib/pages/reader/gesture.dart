@@ -216,7 +216,6 @@ class _ReaderGestureDetectorState extends AutomaticGlobalState<_ReaderGestureDet
     } else if (context.readerScaffold.isOpen) {
       context.readerScaffold.openOrClose();
     } else {
-      // Don't open toolbar on chapter comments page
       if (reader.isOnChapterCommentsPage) {
         return;
       }

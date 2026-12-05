@@ -179,7 +179,6 @@ class LoadingDialogController extends ChangeNotifier {
   double? get progress => _progress;
   String? get message => _message;
 
-  /// Finish the operation, independently of whether its view is still open.
   void close() {
     if (closed) return;
     closed = true;
@@ -188,14 +187,12 @@ class LoadingDialogController extends ChangeNotifier {
     _dismissView();
   }
 
-  /// Preserve a failure in the task center, then dismiss this progress view.
   void fail(Object error) {
     if (closed) return;
     task?.fail(error);
     close();
   }
 
-  /// Record one failure while a batch continues processing other items.
   void addError(Object error) {
     if (!closed) task?.addError(error.toString());
   }
@@ -215,8 +212,6 @@ class LoadingDialogController extends ChangeNotifier {
     try {
       _onCancel?.call();
     } finally {
-      // The owner may still be awaiting an in-flight operation. Its finally
-      // block calls close() when cancellation has actually drained the work.
       _dismissView();
     }
   }
@@ -334,7 +329,7 @@ LoadingDialogController showLoadingDialog(
 class ContentDialog extends StatelessWidget {
   const ContentDialog({
     super.key,
-    this.title, // 如果不传 title 将不会展示
+    this.title,
     required this.content,
     this.dismissible = true,
     this.actions = const [],

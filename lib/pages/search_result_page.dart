@@ -126,7 +126,6 @@ class _SearchResultPageState extends State<SearchResultPage> {
       return text;
     }
     var searchSource = sourceKey;
-    // TODO: Move it to a better place
     const enabledSources = ['nhentai', 'ehentai'];
     if (!enabledSources.contains(searchSource)) {
       return text;

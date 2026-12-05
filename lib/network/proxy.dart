@@ -50,7 +50,6 @@ Future<String?> _getProxy() async {
   return normalizeSystemProxy(res);
 }
 
-/// WinHTTP may return either HOST:PORT or a per-protocol assignment list.
 String? normalizeSystemProxy(String value) {
   if (value == 'No Proxy' || value.trim().isEmpty) return null;
   final entries = value.split(';').map((e) => e.trim()).toList();

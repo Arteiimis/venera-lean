@@ -54,7 +54,6 @@ void main() {
 
     tester.view.physicalSize = const Size(400, 800);
     await tester.pumpAndSettle();
-    // The off-screen side bar keeps its own copies of the same actions.
     final narrowTasks = tester
         .getCenter(find.byIcon(Icons.task_alt).hitTestable())
         .dx;

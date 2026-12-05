@@ -107,7 +107,6 @@ class CookieJarSql {
   }
 
   List<Cookie> loadForRequest(Uri uri) {
-    // if uri.host is example.example.com, acceptedDomains will be [".example.example.com", ".example.com", "example.com"]
     var acceptedDomains = _getAcceptedDomains(uri.host);
 
     var cookies = <Cookie>[];
@@ -115,7 +114,6 @@ class CookieJarSql {
       cookies.addAll(_loadWithDomain(domain));
     }
 
-    // check expires
     var expires = cookies.where(
       (cookie) =>
           cookie.expires != null && cookie.expires!.isBefore(DateTime.now()),

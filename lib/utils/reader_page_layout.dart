@@ -1,4 +1,3 @@
-/// Maps 1-based image numbers to screens. Ranges use 0-based, exclusive ends.
 class ReaderPageLayout {
   ReaderPageLayout({
     required this.imageCount,
@@ -15,7 +14,6 @@ class ReaderPageLayout {
   final bool singleCover;
   final int offset;
 
-  /// Wide images occupy a complete spread. Explicit pairs take precedence.
   final Set<int> standaloneImages;
   final Set<int> joinedPairs;
 
@@ -79,7 +77,6 @@ class ReaderPageLayout {
           ? 1
           : 2 + (image - firstPageCount - 1) ~/ imagesPerPage;
     }
-    // Binary search keeps slider/history lookups cheap in long chapters.
     var low = 0;
     var high = _spreads.length;
     while (low < high) {

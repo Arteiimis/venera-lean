@@ -103,7 +103,6 @@ void main() {
         App.rootPop();
         await tester.pumpAndSettle();
 
-        // Return through the page state to inspect a regular folder as well.
         final dynamic state = tester.state(find.byType(FavoritesPage));
         state.setFolder(false, 'Fixture folder');
         await settle();

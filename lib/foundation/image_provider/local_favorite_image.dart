@@ -10,7 +10,6 @@ import 'local_favorite_image.dart' as image_provider;
 
 class LocalFavoriteImageProvider
     extends BaseImageProvider<image_provider.LocalFavoriteImageProvider> {
-  /// Image provider for normal image.
   const LocalFavoriteImageProvider(this.url, this.id, this.intKey);
 
   final String url;

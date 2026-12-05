@@ -57,7 +57,7 @@ void main() {
       try {
         link = Link('${comic.path}/linked')..createSync(outside.path);
       } on FileSystemException {
-        // Creating links needs a privilege this machine does not grant.
+        // ignore: empty_catches
       }
 
       expect(await directorySizeIsolate(comic.path), 357);
@@ -105,13 +105,11 @@ void main() {
         isFalse,
       );
 
-      // Any write may have changed the files, so the size is forgotten.
       await manager.add(_comic('1', 'a'));
       final rewritten = manager.find('1', ComicType.local)!;
       expect(rewritten.sizeBytes, isNull);
       expect(LocalManager.hasFreshSize(rewritten, now: checkedAt), isFalse);
 
-      // A vanished directory reports an error instead of a plausible zero.
       await comic.delete(recursive: true);
       await expectLater(
         manager.measureSize(rewritten),
@@ -137,8 +135,6 @@ void main() {
       expect(ids(LocalSortType.sizeDesc), ['1', '2', '3']);
       expect(ids(LocalSortType.sizeAsc), ['2', '1', '3']);
 
-      // A write clears the stored size, so the comic loses its rank until it
-      // is measured again.
       await manager.add(_comic('1', '1'));
       expect(ids(LocalSortType.sizeDesc), ['2', '1', '3']);
       expect(ids(LocalSortType.sizeAsc), ['2', '1', '3']);

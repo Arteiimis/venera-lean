@@ -3,10 +3,6 @@ import 'package:flutter/foundation.dart';
 
 enum BackgroundTaskStatus { running, waiting, completed, failed, cancelled }
 
-/// Aggregate attention state of the task registry.
-///
-/// [result] means a finished task offers something to open, [failed] means the
-/// task that wants attention also recorded an error.
 enum BackgroundTaskAttention { result, failed }
 
 class BackgroundTask extends ChangeNotifier {
@@ -35,8 +31,6 @@ class BackgroundTask extends ChangeNotifier {
   VoidCallback? onOpenResult;
   String? resultLabel;
 
-  /// One explicit user action this task offers, for example confirming an
-  /// archive size limit for a single download.
   String? actionLabel;
   VoidCallback? onAction;
   bool _pinned;

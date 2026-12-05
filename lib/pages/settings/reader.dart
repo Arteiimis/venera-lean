@@ -44,7 +44,6 @@ class _ReaderSettingsState extends State<ReaderSettings> {
       showChapterComments = appdata.settings['showChapterComments'] as bool?;
     }
 
-    // Must have showChapterComments enabled and be in gallery mode
     if (showChapterComments != true) return false;
 
     return readerMode == 'galleryLeftToRight' ||
@@ -52,7 +51,6 @@ class _ReaderSettingsState extends State<ReaderSettings> {
   }
 
   void _onShowChapterCommentsChanged() {
-    // When showChapterComments is turned off, also turn off showChapterCommentsAtEnd
     bool? showChapterComments;
 
     if (widget.comicId != null &&

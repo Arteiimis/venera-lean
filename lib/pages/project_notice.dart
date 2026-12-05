@@ -4,7 +4,6 @@ import 'package:venera/utils/atomic_file.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/translations.dart';
 
-/// Separate from appdata and backups: acknowledgement belongs to this install.
 class ProjectNoticeReceipt {
   static const version = '1';
   static File get _file => File('${App.dataPath}/project-notice-receipt');

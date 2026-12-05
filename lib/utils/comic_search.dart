@@ -2,7 +2,6 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/utils/opencc.dart';
 import 'package:venera/utils/tags_translation.dart';
 
-/// The text of one comic that the search indexes need.
 class ComicSearchText {
   const ComicSearchText({
     required this.title,
@@ -17,10 +16,6 @@ class ComicSearchText {
 
   final List<String> tags;
 
-  /// Tag translations parallel to [tags].
-  ///
-  /// When null, [FavoriteSearchIndex] translates tags with [TagsTranslation]
-  /// on non-English locales. An empty list disables translation matching.
   final List<String>? translatedTags;
 }
 
@@ -166,8 +161,6 @@ class _FavoriteEntry {
   }
 }
 
-/// The tag vocabulary is shared by many comics, so translating each distinct
-/// tag once keeps index builds and capitalized queries cheap.
 final Map<String, String> _tagTranslations = {};
 
 String _translateTag(String tag) =>

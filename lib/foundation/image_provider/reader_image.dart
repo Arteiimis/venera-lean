@@ -12,7 +12,6 @@ import 'package:venera/foundation/appdata.dart';
 
 class ReaderImageProvider
     extends BaseImageProvider<image_provider.ReaderImageProvider> {
-  /// Image provider for normal image.
   const ReaderImageProvider(
     this.imageKey,
     this.sourceKey,
@@ -39,7 +38,6 @@ class ReaderImageProvider
   Future<Uint8List> load(chunkEvents, checkStop) async {
     Uint8List? imageBytes;
     if (imageKey.startsWith('file://')) {
-      // Local image keys are URI-shaped; dart:io expects a filesystem path.
       var file = File(imageKey.substring('file://'.length));
       if (await file.exists()) {
         imageBytes = await file.readAsBytes();

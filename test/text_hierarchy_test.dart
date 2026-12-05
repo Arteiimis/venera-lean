@@ -78,8 +78,6 @@ void main() {
         tones: FlexTones.vividBackground(brightness),
       );
       double contrast(Color color) {
-        // Text colors carry alpha, so measure what is actually composited on
-        // top of the surface.
         final blended = Color.alphaBlend(color, scheme.surface);
         final light = blended.computeLuminance() + 0.05;
         final dark = scheme.surface.computeLuminance() + 0.05;
@@ -91,7 +89,6 @@ void main() {
       final tertiary = contrast(scheme.textTertiary);
       expect(secondary, lessThan(primary), reason: '${brightness.name} secondary');
       expect(tertiary, lessThan(secondary), reason: '${brightness.name} tertiary');
-      // Supporting text must still be readable, not decorative.
       expect(secondary, greaterThan(4.5), reason: '${brightness.name} secondary');
       expect(tertiary, greaterThan(3), reason: '${brightness.name} tertiary');
     }
@@ -107,8 +104,6 @@ void main() {
     final subtitle = _styleOf(tester, 'Some Author');
     final description = _styleOf(tester, 'A short summary');
 
-    // The title keeps the default onSurface color: the supporting lines must
-    // not compete with it.
     expect(title?.color, isNull);
     expect(title?.fontWeight, FontWeight.w500);
     expect(subtitle?.color, isNot(title?.color));

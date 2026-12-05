@@ -4,11 +4,6 @@ import 'dart:io';
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-// Guards the quickjs-ng API surface the comic-source engine relies on: value
-// round trips, exception propagation, the interrupt handler behind
-// `FlutterQjs(timeout:)` and promise job dispatch. Needs the built native
-// library on the search path, so it follows the PRIME_NATIVE_ZIP_TEST=1
-// convention used by the other native-library tests.
 void main() {
   final skip = Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1'
       ? 'Set PRIME_NATIVE_ZIP_TEST=1 with the built flutter_qjs library on the library search path.'

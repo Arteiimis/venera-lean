@@ -64,7 +64,6 @@ void main() {
             createdAt: DateTime.now(),
           ),
         );
-        // Reload the persisted library, as on a subsequent launch.
         local.close();
         await local.init();
         final comic = local.find('saf-regression', ComicType.local)!;
@@ -84,7 +83,6 @@ void main() {
       });
     },
     timeout: const Timeout(Duration(minutes: 8)),
-    // Requires granting a disposable folder in Android's document picker.
     skip:
         !Platform.isAndroid ||
         !const bool.fromEnvironment('PRIME_SAF_DEVICE_TEST'),

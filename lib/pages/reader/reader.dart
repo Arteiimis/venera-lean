@@ -106,13 +106,10 @@ class Reader extends StatefulWidget {
 
   final ComicChapters? chapters;
 
-  /// Starts from 1, invalid values equal to 1
   final int? initialPage;
 
-  /// Starts from 1, invalid values equal to 1
   final int? initialChapter;
 
-  /// Starts from 1, invalid values equal to 1
   final int? initialChapterGroup;
 
   final History history;
@@ -137,7 +134,6 @@ class _ReaderState extends State<Reader>
           ) ==
           true;
 
-  /// Map input to reading order before resolving page and chapter boundaries.
   @override
   bool turnPage({required bool forward}) {
     if (isLoading) return false;
@@ -146,15 +142,12 @@ class _ReaderState extends State<Reader>
       return controller.scrollWithinPage(forward: forward);
     }
     if (controller is _ContinuousModeState) {
-      // Several short images can remain visible at the end. The first visible
-      // image number alone does not identify the actual chapter boundary.
       if (forward && controller.isAtChapterEnd) {
         return !isLastChapterOfGroup && toNextChapter();
       }
       if (!forward && controller.isAtChapterStart) {
         return !isFirstChapterOfGroup && toPrevChapter(toLastPage: true);
       }
-      // Step through long images by viewport, regardless of their page number.
       return controller.scrollWithinPage(forward: forward);
     }
     if (forward) {
@@ -203,8 +196,6 @@ class _ReaderState extends State<Reader>
     }
   }
 
-  /// Moves the visible window by [delta] images. Returns true if the screen
-  /// changed, which also makes the shift usable as a page-turn fallback.
   bool shiftImage(int delta) {
     if (!canShiftImages) return false;
     final start = imageLayout.range(page).$1;
@@ -254,7 +245,6 @@ class _ReaderState extends State<Reader>
     return turnPage(forward: forward);
   }
 
-  /// Total pages including chapter comments page (used for internal page control).
   @override
   int get totalPages {
     var pages = maxPage;
@@ -262,7 +252,6 @@ class _ReaderState extends State<Reader>
     return pages;
   }
 
-  /// Whether the current page is the chapter comments page.
   @override
   bool get isOnChapterCommentsPage {
     return _shouldShowChapterCommentsAtEnd && _page > maxPage;
@@ -353,8 +342,6 @@ class _ReaderState extends State<Reader>
     _initialSpreadImage = null;
   }
 
-  /// Decoding supplies dimensions without downloading the image a second time.
-  /// Preserve the source image, including when the comments screen is open.
   bool applySpreadImageSizes(Map<int, Size> sizes) {
     final oldStandalone = standaloneSpreadImages;
     final wasComments = isOnChapterCommentsPage;
@@ -363,7 +350,6 @@ class _ReaderState extends State<Reader>
     if (setEquals(oldStandalone, standaloneSpreadImages)) return false;
     spreadLayoutRevision++;
     _page = wasComments ? maxPage + 1 : imageLayout.pageForImage(image);
-    // Invalidate an animation whose screen numbers belonged to the old layout.
     _navigationId++;
     _animationCount = 0;
     _pendingPage = null;
@@ -371,7 +357,6 @@ class _ReaderState extends State<Reader>
     return true;
   }
 
-  /// Overrides are per comic/chapter, independent of reader setting scopes.
   void setSpreadOverride(String? kind, {int? imageIndex}) {
     if (!twoPageSpread || !canShiftImages) return;
     final (start, end) = imageLayout.range(page);
@@ -382,7 +367,6 @@ class _ReaderState extends State<Reader>
       return;
     }
     if (kind == null) {
-      // A forced single-page override may now be the second image of a pair.
       for (var index = start; index < end; index++) {
         _spreadOverrides.remove(index);
       }
@@ -496,7 +480,6 @@ class _ReaderState extends State<Reader>
       initImagesPerPage(widget.initialPage ?? 1);
       _isInitialized = true;
     } else {
-      // For orientation changed
       _checkImagesPerPageChange();
     }
     initReaderWindow();
@@ -634,7 +617,6 @@ class _ReaderState extends State<Reader>
   }
 
   void onKeyEvent(KeyEvent event) {
-    // A focused text input, such as a chapter comment field, owns the keyboard.
     if (isTextInputFocused()) return;
     if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.space) {
       toggleAutoPageTurning();
@@ -646,7 +628,6 @@ class _ReaderState extends State<Reader>
     _imageViewController?.handleKeyEvent(event);
   }
 
-  /// Starts or stops automatic page turning and flashes the state icon.
   void toggleAutoPageTurning() {
     autoPageTurning(cid, type);
     _autoPageTurnIndicatorTimer?.cancel();
@@ -706,12 +687,9 @@ class _ReaderState extends State<Reader>
 
   void updateHistory() {
     if (history != null) {
-      // page >= maxPage handles both last image page and chapter comments page
       if (page >= maxPage) {
-        /// Record the last image of chapter
         history!.page = images?.length ?? 1;
       } else {
-        /// Record the first image of the page
         history!.page = imageLayout.range(page).$1 + 1;
       }
       history!.maxPage = images?.length ?? 1;
@@ -804,8 +782,6 @@ class _ReaderState extends State<Reader>
     return target != null && toChapter(target, toLastPage: toLastPage);
   }
 
-  /// Get the size of the reader.
-  /// The size is not always the same as the size of the screen.
   Size get size {
     var renderBox = context.findRenderObject() as RenderBox;
     return renderBox.size;
@@ -867,7 +843,6 @@ abstract mixin class _ImagePerPageHandler {
   late bool _lastSingleImageOnFirstPage;
   late bool _lastTwoPageSpread;
 
-  /// Track if we were on the chapter comments page before orientation change
   bool _wasOnCommentsPage = false;
 
   bool get isPortrait;
@@ -882,13 +857,10 @@ abstract mixin class _ImagePerPageHandler {
 
   ComicType get type;
 
-  /// Whether the current page is the chapter comments page
   bool get isOnChapterCommentsPage;
 
-  /// Get the max page (excluding comments page)
   int get maxPage;
 
-  /// Get images list for calculating maxPage
   List<String>? get images;
 
   void initImagesPerPage(int initialPage) {
@@ -922,7 +894,6 @@ abstract mixin class _ImagePerPageHandler {
           ) ==
           true;
 
-  /// The number of images displayed on one screen
   int get imagesPerPage {
     if (mode.isContinuous) return 1;
     if (twoPageSpread) return 2;
@@ -943,7 +914,6 @@ abstract mixin class _ImagePerPageHandler {
     }
   }
 
-  /// Calculate maxPage with a specific imagesPerPage value
   int _calcMaxPage(int imagesPerPageValue, bool singleImageOnFirstPage) {
     return _layoutFor(
       imagesPerPageValue,
@@ -952,7 +922,6 @@ abstract mixin class _ImagePerPageHandler {
     ).pageCount;
   }
 
-  /// Check if the number of images per page has changed
   void _checkImagesPerPageChange() {
     int currentImagesPerPage = imagesPerPage;
     bool currentOrientation = isPortrait;
@@ -980,7 +949,6 @@ abstract mixin class _ImagePerPageHandler {
     }
   }
 
-  /// Adjust the page number when the number of images per page changes
   void _adjustPageForImagesPerPageChange(
     int oldImagesPerPage,
     int newImagesPerPage,
@@ -999,10 +967,8 @@ abstract mixin class _ImagePerPageHandler {
     }
     int newPage = imageLayout.pageForImage(previousImageIndex);
 
-    // Clamp to valid range (1 to maxPage)
     newPage = newPage.clamp(1, maxPage);
 
-    // If we were on the comments page, stay on the comments page
     if (_wasOnCommentsPage) {
       page = maxPage + 1;
     } else {
@@ -1026,7 +992,6 @@ abstract mixin class _VolumeListener {
 
   void handleVolumeEvent() {
     if (!App.isAndroid) {
-      // Currently only support Android
       return;
     }
     if (volumeListener != null) {
@@ -1048,7 +1013,6 @@ abstract mixin class _ReaderLocation {
   int _page = 1;
   int? _pendingPage;
 
-  /// Flag to indicate that the page should jump to the last page after images are loaded.
   bool _jumpToLastPageOnLoad = false;
   bool _alignContinuousChapterEnd = false;
 
@@ -1064,7 +1028,6 @@ abstract mixin class _ReaderLocation {
 
   int get maxPage;
 
-  /// Total pages including chapter comments page (for internal page control).
   int get totalPages;
 
   int get maxChapter;
@@ -1085,7 +1048,6 @@ abstract mixin class _ReaderLocation {
   void onPageChanged();
 
   void setPage(int page) {
-    // Prevent page change during animation
     if (_animationCount > 0 && _pendingPage != null && page != _pendingPage) {
       return;
     }
@@ -1096,12 +1058,10 @@ abstract mixin class _ReaderLocation {
     return page >= 1 && page <= totalPages;
   }
 
-  /// Returns true if the page is changed
   bool toNextPage() {
     return toPage((_pendingPage ?? page) + 1);
   }
 
-  /// Returns true if the page is changed
   bool toPrevPage() {
     return toPage((_pendingPage ?? page) - 1);
   }
@@ -1160,13 +1120,10 @@ abstract mixin class _ReaderLocation {
     return chapter >= 1 && chapter <= maxChapter;
   }
 
-  /// Returns true if the chapter is changed
   bool toNextChapter() {
     return toChapter(chapter + 1);
   }
 
-  /// Returns true if the chapter is changed
-  /// If [toLastPage] is true, the page will be set to the last page of the previous chapter.
   bool toPrevChapter({bool toLastPage = false}) {
     return toChapter(chapter - 1, toLastPage: toLastPage);
   }
@@ -1293,7 +1250,6 @@ abstract interface class _ImageViewController {
 
   void handleKeyEvent(KeyEvent event);
 
-  /// Returns true if the event is handled.
   bool handleOnTap(Offset location);
 
   Future<Uint8List?> getImageByOffset(Offset offset);

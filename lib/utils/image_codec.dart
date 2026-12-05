@@ -19,7 +19,6 @@ Future<ui.Codec> decodeImageBytes(
 }) async {
   if (detectFileType(bytes).mime != 'image/avif') {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    // The Flutter callback owns and disposes this encoded buffer.
     return decode(buffer, getTargetSize: getTargetSize);
   }
 
@@ -150,7 +149,6 @@ class _AvifWorker {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    // Let an in-flight native decode finish and free its resources normally.
     commands.send(('dispose', null));
   }
 }
@@ -179,7 +177,6 @@ void _decodeAvif((TransferableTypedData, SendPort, bool) request) async {
         }
         final frame = decoder.getNextFrame();
         index++;
-        // libavif returns straight RGBA; Flutter raw rgba8888 is premultiplied.
         final rgba = frame.rgba;
         for (var i = 0; !request.$3 && i < rgba.length; i += 4) {
           final alpha = rgba[i + 3];

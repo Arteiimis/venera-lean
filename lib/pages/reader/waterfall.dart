@@ -13,7 +13,6 @@ class _WaterfallChapter {
   final List<String> images;
 }
 
-/// Retains chapter metadata while image widgets remain lazily built by the list.
 class _WaterfallModeState extends _ContinuousModeState {
   final chapters = <_WaterfallChapter>[];
   final loading = <bool>{};
@@ -212,7 +211,6 @@ class _WaterfallModeState extends _ContinuousModeState {
               .toList()
             ..sort((a, b) => a.index.compareTo(b.index));
       if (visible.isEmpty) return;
-      // Ignore a small tail above the chapter divider when choosing progress.
       final images = visible
           .where((p) => p.itemTrailingEdge > .2)
           .map((p) => row(p.index))

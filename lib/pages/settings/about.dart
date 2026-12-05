@@ -97,7 +97,6 @@ Future<LatestRelease?> checkUpdate() async {
     options: Options(
       headers: {"Accept": "application/vnd.github+json", "cache-time": "no"},
       responseType: ResponseType.json,
-      // A repository without any published release answers 404.
       validateStatus: (status) => status != null && status < 500,
     ),
   );

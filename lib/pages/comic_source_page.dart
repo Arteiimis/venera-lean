@@ -82,7 +82,6 @@ class ComicSourcePage extends StatelessWidget {
     try {
       return await future;
     } catch (_) {
-      // The task retains the failure even when its dialog has been minimized.
       return false;
     }
   }
@@ -131,8 +130,6 @@ class ComicSourcePage extends StatelessWidget {
             },
           )
           .toString();
-      // jsDelivr may serve a stale @main snapshot even with query params.
-      // GitHub Raw reflects the current branch immediately.
       if (sourceUrl.startsWith("https://cdn.jsdelivr.net/gh/")) {
         sourceUrl = sourceUrl
             .replaceFirst(
@@ -369,7 +366,6 @@ class ComicSourcePage extends StatelessWidget {
           catalogs[origin.id]?.containsKey(source.key) == true) {
         updateLibraryId = origin.id;
       } else if (origin != null) {
-        // Keep the source bound to its maintainer during a transient outage.
         updateLibraryId = null;
       } else {
         updateLibraryId = offeredBy[source.key]?.firstOrNull;
@@ -412,7 +408,6 @@ class ComicSourcePage extends StatelessWidget {
                 selected = candidate;
               }
             } catch (_) {
-              // Keep the first valid catalog entry when versions are invalid.
             }
           }
         }
@@ -442,7 +437,6 @@ class ComicSourcePage extends StatelessWidget {
     return updates.length;
   }
 
-  /// Startup checks share the same jobs as the manual controls.
   static Future<void> runStartupUpdates() async {
     try {
       await checkComicSourceUpdate();
@@ -479,7 +473,6 @@ class ComicSourcePage extends StatelessWidget {
     return runSourceUpdates(
       keys: keys,
       name: (key) => ComicSource.find(key)?.name ?? key,
-      // The installer attaches cancellation once it owns the source lock.
       cancel: (_) {},
       update: (key) async {
         // Re-evaluate bindings because catalogs/settings may change while a
@@ -686,7 +679,7 @@ class _BodyState extends State<_Body> {
         );
         return;
       } catch (e) {
-        //
+        // ignore: empty_catches
       }
     }
     context.to(
@@ -1761,7 +1754,6 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
   }
 
   Iterable<Widget> buildSourceSettings() sync* {
-    // Try to get dynamic settings first (for getters), fall back to cached settings
     var settingsMap = source.getSettingsDynamic() ?? source.settings;
 
     if (settingsMap == null) {
@@ -2161,7 +2153,6 @@ class _LoginPageState extends State<_LoginPage> {
     }
   }
 
-  // for linux
   void loginWithWebview2() async {
     if (!await DesktopWebview.isAvailable()) {
       context.showMessage(message: "Webview is not available".tl);

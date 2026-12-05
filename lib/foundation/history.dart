@@ -53,23 +53,15 @@ class History implements Comic {
   @override
   String cover;
 
-  /// index of chapters. 1-based.
   int ep;
 
-  /// index of pages. 1-based.
   int page;
 
-  /// index of chapter groups. 1-based.
-  /// If [group] is not null, [ep] is the index of chapter in the group.
   int? group;
 
   @override
   String id;
 
-  /// readEpisode is a set of episode numbers that have been read.
-  /// For normal chapters, it is a set of chapter numbers.
-  /// For grouped chapters, it is a set of strings in the format of "group_number-chapter_number".
-  /// 1-based.
   Set<String> readEpisode;
 
   @override
@@ -197,10 +189,6 @@ class History implements Comic {
   }
 }
 
-/// Snapshot of the comics that have been read to their last page.
-///
-/// The favorites read filter needs this for every listed comic. Building the
-/// snapshot once avoids one database query per comic.
 class ReadCompletion {
   ReadCompletion(this._completed);
 
@@ -209,7 +197,6 @@ class ReadCompletion {
   bool isCompleted(String id, ComicType type) =>
       _completed.contains("${type.value}:$id");
 
-  /// Whether [other] holds the same comics, so callers can skip rebuilds.
   bool sameAs(ReadCompletion? other) {
     if (other == null || other._completed.length != _completed.length) {
       return false;
@@ -218,7 +205,6 @@ class ReadCompletion {
   }
 }
 
-/// The part of a history row a tile badge draws.
 class HistoryBadge {
   const HistoryBadge(this.page, this.maxPage);
 
@@ -239,10 +225,8 @@ class HistoryManager with ChangeNotifier {
 
   int get length => _db.select("select count(*) from history;").first[0] as int;
 
-  /// Cache of history ids. Improve the performance of find operation.
   Map<String, bool>? _cachedHistoryIds;
 
-  /// Cache records recently modified by the app. Improve the performance of listeners.
   final cachedHistories = <String, History>{};
 
   /// Page numbers for the tile badge. Tiles rebuild often (scroll, selection,
@@ -377,9 +361,6 @@ class HistoryManager with ChangeNotifier {
     addHistory(newItem);
   }
 
-  /// add history. if exists, update time.
-  ///
-  /// This function would be called when user start reading.
   void addHistory(History newItem) {
     _db.execute(_insertHistorySql, [
       newItem.id,
@@ -506,7 +487,6 @@ class HistoryManager with ChangeNotifier {
     return History.fromRow(res.first);
   }
 
-  /// Page numbers for the tile badge, without decoding the whole row.
   HistoryBadge? badge(String id, ComicType type) {
     if (_cachedHistoryIds == null) {
       updateCache();
@@ -566,7 +546,6 @@ class HistoryManager with ChangeNotifier {
     return res.map((element) => History.fromRow(element)).toList();
   }
 
-  /// 获取最近阅读的漫画
   List<History> getRecent() {
     var res = _db.select("""
       select * from history
@@ -576,7 +555,6 @@ class HistoryManager with ChangeNotifier {
     return res.map((element) => History.fromRow(element)).toList();
   }
 
-  /// 获取历史记录的数量
   int count() {
     var res = _db.select("""
       select count(*) from history;
@@ -617,9 +595,6 @@ class HistoryManager with ChangeNotifier {
     DataSync.instance?.onDataChanged();
   }
 
-  /// Refresh history info from comic source.
-  /// Fetches the latest cover, title and subtitle from the source.
-  /// Keeps the reading progress (ep, page, etc.).
   Future<bool> refreshHistoryInfo(
     History history, {
     bool Function()? isCancelled,
@@ -685,8 +660,6 @@ class HistoryManager with ChangeNotifier {
     return false;
   }
 
-  /// The producer and its workers observe cancellation, independently of the
-  /// view displaying progress. Cancelling the stream also stops new requests.
   Stream<RefreshProgress> refreshAllHistoriesStream({
     bool Function()? isCancelled,
     void Function(History history, String reason)? onError,
@@ -737,8 +710,6 @@ class HistoryManager with ChangeNotifier {
           await channel.push(history);
           count++;
           if (count % 5 == 0 && count < remote.length && !isCancelled()) {
-            // Retain the existing source rate limit: five submissions at a
-            // time, then a delay capped at ten seconds.
             final delay = (count % 100 + 1).clamp(1, 10);
             await Future<void>.delayed(Duration(seconds: delay));
           }

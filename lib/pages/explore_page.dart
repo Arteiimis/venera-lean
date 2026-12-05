@@ -60,8 +60,6 @@ class _ExplorePageState extends State<ExplorePage>
       });
     } else if (pages.isEmpty ||
         pages.any((title) => pageDefinitions[title] != definitions[title])) {
-      // An installed source may have no enabled explore pages. Refresh the
-      // empty-state action as well when the source list finishes loading.
       setState(() => pageDefinitions = definitions);
     }
   }
@@ -135,8 +133,6 @@ class _ExplorePageState extends State<ExplorePage>
   }
 
   Widget buildBody(String i) => Material(
-        // A source update can retain the title but replace its loaders. Give
-        // the replacement fresh state and a separate PageStorage namespace.
         child: _SingleExplorePage(i, key: PageStorageKey(pageDefinitions[i])),
       );
 

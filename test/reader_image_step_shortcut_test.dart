@@ -5,7 +5,6 @@ import 'package:venera/pages/reader/reader.dart';
 
 import 'support/reader_fixture.dart' as fixture;
 
-/// The reader opens at page 10, so a two-image screen starts at image 9.
 (int, int) visibleRange(dynamic state) =>
     state.imageLayout.range(state.page) as (int, int);
 
@@ -20,13 +19,10 @@ void main() {
 
     expect(visibleRange(state), (8, 10));
 
-    // The plain arrow key turns a whole screen.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await fixture.settle(tester);
     expect(visibleRange(state), (10, 12));
 
-    // Ctrl slides the window by one image instead: the first image of the
-    // previous screen is still visible.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -54,8 +50,6 @@ void main() {
 
     expect(visibleRange(state), (8, 10));
 
-    // In right-to-left mode the left arrow advances, so Ctrl+Left steps one
-    // image forward and Ctrl+Right steps back.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -109,7 +103,6 @@ void main() {
     await fixture.settle(tester);
     expect(visibleRange(state), (8, 10));
 
-    // Start an animated screen turn and press Ctrl before it lands.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 16));
@@ -122,11 +115,8 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await fixture.settle(tester);
 
-    // The pending turn is dropped and the window steps back one image from the
-    // screen that was on display, instead of being ignored.
     expect(visibleRange(state), (beforeStart - 1, beforeEnd - 1));
     expect(state.isPageAnimating, isFalse);
-    // The dropped turn must not land afterwards and undo the step.
     expect(
       find.byKey(ValueKey('reader-spread-image-$beforeStart')),
       findsOneWidget,

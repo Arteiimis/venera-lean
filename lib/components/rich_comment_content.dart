@@ -8,10 +8,6 @@ import 'package:venera/foundation/image_provider/cached_image.dart';
 import 'package:venera/utils/app_links.dart';
 import 'package:venera/utils/ext.dart';
 
-/// A widget that displays comment content with support for rich text formatting.
-///
-/// This widget intelligently decides whether to use simple text or rich formatting
-/// based on the content. It supports HTML tags and auto-linking of URLs.
 class CommentContent extends StatelessWidget {
   const CommentContent({super.key, required this.text});
 
@@ -53,7 +49,6 @@ class _Tag {
               var value = kv[1].trim();
               switch (key) {
                 case 'color':
-                  // Color is not supported, we should make text display well in light and dark mode.
                   break;
                 case 'font-weight':
                   if (value == 'bold') {
@@ -75,7 +70,6 @@ class _Tag {
                   }
                   break;
                 case 'font-size':
-                  // Font size is not supported.
                   break;
               }
             }
@@ -174,7 +168,6 @@ class _RichCommentContentState extends State<RichCommentContent> {
     while (i < text.length) {
       if (text[i] == '<' && i != text.length - 1) {
         if (text[i + 1] != '/') {
-          // start tag
           var j = text.indexOf('>', i);
           if (j != -1) {
             var tagContent = text.substring(i + 1, j);
@@ -224,7 +217,6 @@ class _RichCommentContentState extends State<RichCommentContent> {
             }
           }
         } else {
-          // end tag
           var j = text.indexOf('>', i);
           if (j != -1) {
             var tagContent = text.substring(i + 2, j);
@@ -247,7 +239,6 @@ class _RichCommentContentState extends State<RichCommentContent> {
       } else if (text.length - i > 8 &&
           text.substring(i, i + 4) == 'http' &&
           !s.any((e) => e.name == 'a')) {
-        // auto link
         int j = i;
         for (; j < text.length; j++) {
           if (!isValidUrlChar(text[j])) {

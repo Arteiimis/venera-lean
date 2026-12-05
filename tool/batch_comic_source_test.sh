@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -u
 
-# Batch smoke checks for configured comic sources and an attached Android device.
-# Usage: tool/batch_comic_source_test.sh [source-dir] [apk]
-
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SOURCE_DIR="${1:-${VENERA_SOURCE_DIR:-$HOME/.local/share/io.github.arteiimis.venera/comic_source}}"
 APK="${2:-${VENERA_APK:-$ROOT_DIR/build/app/outputs/flutter-apk/app-debug.apk}}"

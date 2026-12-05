@@ -198,7 +198,6 @@ class _SearchResultsListState extends State<SearchResultsList> {
         ],
       ),
     );
-    // The route may still be animating out with its text field mounted.
     WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
     if (mounted && page != null) _go(page);
   }
@@ -363,7 +362,6 @@ class _SearchResultsListState extends State<SearchResultsList> {
   }
 }
 
-/// A quiet boundary between source pages in continuous search results.
 class _SearchPageDivider extends StatelessWidget {
   const _SearchPageDivider({required this.page});
 

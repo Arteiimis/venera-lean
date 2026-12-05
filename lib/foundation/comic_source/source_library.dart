@@ -10,7 +10,6 @@ T? _firstOrNull<T>(Iterable<T> values) {
   return iterator.moveNext() ? iterator.current : null;
 }
 
-/// A remote catalog of comic-source scripts.
 class ComicSourceLibrary {
   ComicSourceLibrary({
     required this.id,
@@ -52,7 +51,6 @@ class ComicSourceLibrary {
   }
 }
 
-/// Records where an installed source was obtained and which catalogs offer it.
 class SourceProvenance {
   SourceProvenance({
     List<String>? libraryIds,
@@ -167,7 +165,6 @@ ComicSourceLibrary? findLibraryByUrl(
   );
 }
 
-/// Persists source catalogs and source-to-catalog provenance in appdata.
 class ComicSourceLibraryManager {
   static bool isUnbound(String sourceKey) {
     final origin = provenanceFor(sourceKey)?.originId;
@@ -362,7 +359,6 @@ class ComicSourceLibraryManager {
     }
   }
 
-  /// Creates a library for the old single-catalog setting without changing it.
   static void migrateLegacy() {
     if (appdata.settings['comicSourceLibrariesMigrated'] == true) return;
     appdata.settings['comicSourceLibrariesMigrated'] = true;

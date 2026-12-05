@@ -2,6 +2,13 @@
 
 本仓库是 Windows 与 Android 上的本地漫画阅读器，`master` 即产品线，只维护 `android/` 与 `windows/`。
 
+## 代码风格
+
+- 注释只写代码里读不出来的东西：外部约束、平台/驱动/版本怪癖、实测数字、顺序与生命周期前提、以及“为什么必须这样”。描述“这段代码做了什么”的注释一律不写——命名、类型和结构负责那部分。
+- 只保留工具指令类注释（`// ignore_for_file:`、`// ignore:`、`// dart format off`、`# shellcheck`、`# noqa`、`#Requires`、`yaml-language-server:`）：它们是分析器、格式化器和 CI 的输入，删掉会改变行为。
+- 故意吞异常的空 `catch` 标上 `// ignore: empty_catches`，不写解释文字。
+- 留下来的注释跟着代码一起维护：改了行为就同步改，过时就删，不留半真的说明。
+
 ## 工具链与测试
 
 - 一律 `fvm flutter` / `fvm dart`（`.fvmrc` 固定 3.50.1，与 CI 一致）。系统 Flutter 会改写 `pubspec.lock` 和 `analysis_options.yaml`。

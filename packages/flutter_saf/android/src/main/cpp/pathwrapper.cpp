@@ -86,7 +86,6 @@ JNIEXPORT void JNICALL JNI_OnUnload(JavaVM* vm, void* reserved)
     __android_log_print(ANDROID_LOG_DEBUG, "PathWrapper", "JNI_OnUnLoad");
 }
 
-//Flutter <-> cpp <-> kotlin
 extern "C" JNIEXPORT void JNICALL
 Java_org_pkuism_flutter_1saf_SAFPathWrapper_setupNativeProxy(JNIEnv* env, jobject instance) {
     s_instance._clsInst = env->NewGlobalRef(instance);
@@ -278,7 +277,6 @@ int32_t getFileSize(int32_t descriptor) {
     return result;
 }
 
-//get a error code or fd
 FFIEXPORT
 int32_t _fopen(int32_t descriptor, int32_t mode) {
     ScopedJniEnv scope;

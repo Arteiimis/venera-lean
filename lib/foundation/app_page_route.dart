@@ -11,7 +11,6 @@ const int _kMaxPageBackAnimationTime = 300;
 const double _kMinFlingVelocity = 1.0;
 
 class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
-  /// Construct a MaterialPageRoute whose contents are defined by [builder].
   AppPageRoute({
     required this.builder,
     super.settings,
@@ -25,7 +24,6 @@ class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
     assert(opaque);
   }
 
-  /// Builds the primary contents of the route.
   final WidgetBuilder builder;
 
   String? label;
@@ -54,7 +52,6 @@ class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
 }
 
 mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
-  /// Builds the primary contents of the route.
   @protected
   Widget buildContent(BuildContext context);
 
@@ -69,7 +66,6 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
 
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) {
-    // Don't perform outgoing animation if the next route is a fullscreen dialog.
     return nextRoute is PageRoute && !nextRoute.fullscreenDialog;
   }
 
@@ -122,9 +118,6 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // Keep the explicit slide transition on Android as well. The predictive
-    // builder on recent Flutter/Android versions can render forward pushes
-    // without a visible transition, making navigation feel unresponsive.
     return SlidePageTransitionBuilder().buildTransitions(
       this,
       context,
@@ -300,7 +293,7 @@ class _IOSBackGestureDetectorState extends State<IOSBackGestureDetector> {
             return true;
           }
         } catch (e) {
-          // protected
+          // ignore: empty_catches
         }
       } else if (target is RenderEditable) {
         return true;

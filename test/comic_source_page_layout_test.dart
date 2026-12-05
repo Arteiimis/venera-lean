@@ -52,7 +52,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(PopupMenuItem<String>), findsOneWidget);
     expect(tester.takeException(), isNull);
-    // The menu retains the full text even though the closed value is truncated.
     expect(find.text(longOption), findsNWidgets(2));
     await tester.pumpWidget(const SizedBox());
   });

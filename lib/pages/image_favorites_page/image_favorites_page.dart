@@ -39,7 +39,6 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   late TimeRange timeFilterSelect;
   late int numFilterSelect;
 
-  // 所有的图片收藏
   List<ImageFavoritesComic> comics = [];
 
   late var controller = TextEditingController(
@@ -48,12 +47,10 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
 
   String get keyword => controller.text;
 
-  // 进入关键词搜索模式
   bool searchMode = false;
 
   bool multiSelectMode = false;
 
-  // 多选的时候选中的图片
   Map<ImageFavorite, bool> selectedImageFavorites = {};
 
   void update() {
@@ -74,7 +71,6 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
     comics = searchMode
         ? ImageFavoriteManager().search(keyword)
         : ImageFavoriteManager().getAll();
-    // 筛选到最终列表
     comics = comics.where((ele) {
       bool isFilter = true;
       if (timeFilterSelect != TimeRange.all) {
@@ -85,7 +81,6 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
       }
       return isFilter;
     }).toList();
-    // 给列表排序
     switch (sortType) {
       case ImageFavoriteSortType.title:
         comics.sort((a, b) => a.title.compareTo(b.title));

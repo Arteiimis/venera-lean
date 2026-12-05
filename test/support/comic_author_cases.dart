@@ -102,7 +102,6 @@ void registerComicAuthorTests({bool device = false}) {
       expect(page.sourceKey, source.key);
       expect(page.text, query);
       expect(source.query, query);
-      // Alternate real IO and frame pumps to drain atomic search-history writes.
       for (var i = 0; i < 10; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -158,7 +157,6 @@ void registerComicAuthorTests({bool device = false}) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
-      // Leaving search now flushes the final progress before syncing.
       for (var i = 0; i < 10; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),

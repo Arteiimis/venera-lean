@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/app.dart';
 
-/// patched slider.dart with RtL support
 class _SliderDefaultsM3 extends SliderThemeData {
   _SliderDefaultsM3(this.context)
       : super(trackHeight: 4.0);

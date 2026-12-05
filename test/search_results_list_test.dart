@@ -173,8 +173,6 @@ void main() {
       final scroll = tester
           .state<ScrollableState>(find.byType(Scrollable).first)
           .position;
-      // Reach the first page's bottom cache region: the next page is built
-      // before it becomes the top visible page.
       for (var i = 0; i < 30 && !requests.contains(5); i++) {
         scroll.jumpTo((scroll.pixels + 80).clamp(0, scroll.maxScrollExtent));
         await tester.pumpAndSettle();
@@ -196,8 +194,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(visible.last, 2);
       await tester.pumpWidget(const SizedBox());
-      // Covers load through CachedImageProvider's eight-slot concurrency gate;
-      // let the queued file reads finish before the test ends.
       for (var i = 0; i < 50 && CachedImageProvider.loadingCount > 0; i++) {
         await tester.runAsync(() async {
           await Future<void>.delayed(const Duration(milliseconds: 20));

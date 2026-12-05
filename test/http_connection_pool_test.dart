@@ -289,8 +289,6 @@ void registerHttpConnectionPoolTests({bool device = false}) {
         for (final key in ['proxy', 'enableDnsOverrides', 'dnsOverrides'])
           key: appdata.settings[key],
       };
-      // A new effective configuration forces the asynchronous client-creation
-      // path even when another test already initialized the native bridge.
       _setSettings({
         'proxy': 'direct',
         'enableDnsOverrides': true,

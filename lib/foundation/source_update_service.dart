@@ -15,8 +15,6 @@ class SourceUpdateResult {
   final bool cancelled;
 }
 
-/// Runs independently of the page that started an update. Source installation
-/// remains with the existing parser/atomic replacement implementation.
 Future<SourceUpdateResult> runSourceUpdates({
   required Iterable<String> keys,
   required Future<bool> Function(String key) update,

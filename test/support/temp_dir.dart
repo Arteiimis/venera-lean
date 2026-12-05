@@ -2,14 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Removes a temporary data directory once nothing holds a file inside it.
-///
-/// Widget tests start real file reads under the fake clock, and sqlite keeps
-/// its database open until the manager is closed. On Windows either handle
-/// makes the deletion fail with a sharing violation (errno 32) or leaves the
-/// directory non-empty (errno 145), while POSIX simply unlinks open files, so
-/// a test that passes in Linux CI can fail on a Windows desktop. Real time is
-/// pumped between attempts so pending reads complete and closes land.
 Future<void> deleteTempDirectory(WidgetTester tester, Directory root) async {
   for (var attempt = 1; ; attempt++) {
     // runAsync reports a callback's exception on the test instead of
@@ -34,7 +26,6 @@ Future<void> deleteTempDirectory(WidgetTester tester, Directory root) async {
   }
 }
 
-/// The same retries for plain tests that have no widget tester to pump.
 Future<void> deleteEventually(Directory directory) async {
   for (var attempt = 1; ; attempt++) {
     try {

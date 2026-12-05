@@ -1,6 +1,5 @@
 part of 'comic_source.dart';
 
-/// return true if ver1 > ver2
 bool compareSemVer(String ver1, String ver2) {
   ver1 = ver1.replaceFirst("-", ".");
   ver2 = ver2.replaceFirst("-", ".");
@@ -51,7 +50,6 @@ class ComicSourceParseException implements Exception {
 }
 
 class ComicSourceParser {
-  /// comic source key
   String? _key;
 
   String? _registryKey;
@@ -213,8 +211,6 @@ class ComicSourceParser {
       final engine = JsEngine();
       Future.delayed(const Duration(milliseconds: 50), () {
         if (!engine.isRunning || !identical(engine, JsEngine())) return;
-        // Keep one source's optional startup hook from becoming an unhandled
-        // promise rejection that affects the rest of the source registry.
         engine.runCode("""
           (async function() {
             try {
@@ -243,7 +239,6 @@ class ComicSourceParser {
   }
 
   _checkKeyValidation() {
-    // 仅允许数字和字母以及下划线
     if (!_key!.contains(RegExp(r"^[a-zA-Z0-9_]+$"))) {
       throw ComicSourceParseException("key $_key is invalid");
     }
@@ -511,7 +506,6 @@ class ComicSourceParser {
       }
       List? categories = c["categories"];
       if (categories == null || categories[0] is Map) {
-        // new format
         final String name = c["name"];
         final String type = c["type"];
         final cs = categories
@@ -541,7 +535,6 @@ class ComicSourceParser {
           );
         }
       } else {
-        // old format
         final String name = c["name"];
         final String type = c["type"];
         final List<String> tags = List.from(c["categories"]);

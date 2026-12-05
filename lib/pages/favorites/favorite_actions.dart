@@ -44,7 +44,6 @@ Future<void> exportFavoriteFolder([String? folder]) async {
   }
 }
 
-/// Open a dialog to create a new favorite folder.
 Future<void> newFolder() async {
   return showDialog(
       context: App.rootContext,
@@ -264,7 +263,6 @@ Future<List<FavoriteItem>> updateComicsInfo(String? folder) {
       }
       await Future.wait(futures);
     }
-    // A folder view may have changed while the task was minimized.
     if (folder != null) {
       return manager.existsFolder(folder)
           ? manager.getFolderComics(folder)
@@ -274,13 +272,11 @@ Future<List<FavoriteItem>> updateComicsInfo(String? folder) {
   }, cancellable: true);
   showBackgroundTask(App.rootContext, tasks.latest(key)!);
   return result.catchError((Object error, StackTrace stack) {
-    // The registry has retained the failure; no detached route owns this job.
     Log.error('Update Comics Info', error, stack);
     return <FavoriteItem>[];
   });
 }
 
-/// Refresh all folders in one cancellable operation, fetching duplicates once.
 Future<void> updateAllComicsInfo() async {
   await updateComicsInfo(null);
 }
@@ -457,8 +453,6 @@ Future<void> importNetworkFolder(
       if (appdata.settings['newFavoriteAddTo'] == 'start' && !oldToNew) {
         comics = comics.reversed.toList();
       }
-      // Preserve successfully fetched pages on cancellation or later failure,
-      // as before. SQL insertion deduplicates against concurrent local edits.
       final inserted = manager.addComics(resultName, comics);
       task.update(completed: pages, message: progressMessage(inserted));
     }, cancellable: true,

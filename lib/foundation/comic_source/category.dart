@@ -1,10 +1,8 @@
 part of 'comic_source.dart';
 
 class CategoryData {
-  /// The title is displayed in the tab bar.
   final String title;
 
-  /// 当使用中文语言时, 英文的分类标签将在构建页面时被翻译为中文
   final List<BaseCategoryPart> categories;
 
   final bool enableRankingPage;
@@ -13,7 +11,6 @@ class CategoryData {
 
   final List<CategoryButtonData> buttons;
 
-  /// Data class for building category page.
   const CategoryData({
     required this.title,
     required this.categories,
@@ -49,7 +46,6 @@ abstract class BaseCategoryPart {
 
   bool get enableRandom;
 
-  /// Data class for building a part of category page.
   const BaseCategoryPart();
 }
 
@@ -63,7 +59,6 @@ class FixedCategoryPart extends BaseCategoryPart {
   @override
   final String title;
 
-  /// A [BaseCategoryPart] that show fixed tags on category page.
   const FixedCategoryPart(this.title, this.categories);
 }
 
@@ -89,7 +84,6 @@ class RandomCategoryPart extends BaseCategoryPart {
   @override
   List<CategoryItem> get categories => _categories();
 
-  /// A [BaseCategoryPart] that show a part of random tags on category page.
   const RandomCategoryPart(
     this.title,
     this.all,
@@ -129,7 +123,6 @@ class DynamicCategoryPart extends BaseCategoryPart {
   @override
   final String title;
 
-  /// A [BaseCategoryPart] that show dynamic tags on category page.
   const DynamicCategoryPart(this.title, this.loader, this.sourceKey);
 }
 

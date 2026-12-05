@@ -340,7 +340,6 @@ class BackupPreserved extends ComicSource {
           expect(cookies.loadForRequest(uri).single.value, 'fixture-session');
         }
 
-        // Skipping bad scripts cannot bypass manifest or credential validation.
         final missingSource = await _archive(
           '${directory.path}/missing-source.venera',
           {
@@ -449,7 +448,6 @@ class BackupPreserved extends ComicSource {
           ),
         },
       );
-      // Unknown formats stay rejected even on the migration entry.
       await expectLater(
         importAppData(invalidManifestBackup, allowUpstream: true),
         throwsA(isA<FormatException>()),

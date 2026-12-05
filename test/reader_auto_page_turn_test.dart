@@ -32,7 +32,6 @@ void main() {
     expect(opacity(), 1);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);
 
-    // The icon fades out by itself; the toolbar keeps the current state.
     await tester.pump(const Duration(seconds: 1));
     expect(opacity(), 0);
     expect(find.byIcon(Icons.play_arrow), findsOneWidget);

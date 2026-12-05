@@ -506,7 +506,6 @@ class _MultiPagesFilter extends StatefulWidget {
 
   final String settingsIndex;
 
-  // key - name
   final Map<String, String> pages;
 
   @override

@@ -36,7 +36,6 @@ extension AppTranslation on String {
     };
   }
 
-  /// Translate a string using specified comic source
   String ts(String sourceKey) {
     var comicSource = ComicSource.find(sourceKey);
     if (comicSource == null || comicSource.translations == null) {

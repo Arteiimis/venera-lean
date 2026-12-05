@@ -16,7 +16,6 @@ void main() {
           timeoutSettings: TimeoutSettings(timeout: Duration(seconds: 20)),
         ),
       );
-      // Do not print headers, cookies, response body or user credentials.
       // ignore: avoid_print
       print('TLS succeeded; HTTP ${response.statusCode}');
     },

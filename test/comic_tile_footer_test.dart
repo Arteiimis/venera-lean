@@ -55,7 +55,6 @@ void main() {
     expect(calls, 1);
     expect(find.text('Local · 1 MB'), findsOneWidget);
 
-    // The label lives in the description column on the right, not on the cover.
     final tile = tester.getRect(find.byType(ComicTile));
     final footer = tester.getRect(find.text('Local · 1 MB'));
     expect(footer.center.dx, greaterThan(tile.left + tile.width * 0.6));

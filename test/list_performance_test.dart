@@ -91,7 +91,6 @@ void main() {
     history = _HistoryManager();
     HistoryManager.cache = history;
     LocalFavoritesManager.cache = _FavoritesManager();
-    // Keep the test focused on list work, independent of image loading.
     appdata.settings['blockedWords'] = ['blocked-fixture'];
     appdata.implicitData['favoriteFolder'] = {
       'name': 'Test',

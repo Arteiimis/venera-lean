@@ -111,7 +111,6 @@ void main() {
     expect(Directory('${comicDir.path}/.redownload').existsSync(), isFalse);
     final chapter = Directory('${comicDir.path}/1');
     expect(File('${chapter.path}/0.jpg').readAsBytesSync(), [7, 8, 9]);
-    // The old extra page is gone with the directory it lived in.
     expect(File('${chapter.path}/1.jpg').existsSync(), isFalse);
     expect(manager.find('comic', comicType)!.downloadedChapters, ['1']);
     task.dispose();
@@ -147,7 +146,6 @@ void main() {
       ),
     )!;
     task.cancel();
-    // cancel() runs its cleanup without a future; wait for the staging dir.
     for (var i = 0; i < 50; i++) {
       if (!Directory('${comicDir.path}/.redownload').existsSync()) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -190,14 +188,11 @@ void main() {
     await task.settled.timeout(const Duration(seconds: 5));
 
     expect(task.isError, isFalse);
-    // A resume that already published the chapter does not touch the files.
     expect(File('${chapter.path}/0.jpg').readAsBytesSync(), [7]);
     task.dispose();
   });
 
   test('an archive re-download replaces the whole comic directory', () async {
-    // TestWidgetsFlutterBinding replaces HttpClient with a stub that answers
-    // every request with 400; this test needs the local server.
     final previousOverrides = HttpOverrides.current;
     HttpOverrides.global = null;
     App.cachePath = '${root.path}/cache';
@@ -257,7 +252,6 @@ void main() {
       expect(File('${comicDir.path}/0.jpg').existsSync(), isFalse);
       expect(File('${comicDir.path}/old-extra.jpg').existsSync(), isFalse);
       expect(manager.find('comic', comicType)!.cover, 'cover.png');
-      // No swap leftovers in the library.
       final names = Directory(
         '${root.path}/local',
       ).listSync().map((e) => e.path.split(RegExp(r'[\\/]')).last).toList();

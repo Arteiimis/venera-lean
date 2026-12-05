@@ -98,7 +98,7 @@ void main() {
         comic: comic(),
       );
       download.path =
-          root.path; // Outside the configured managed comic storage.
+          root.path;
       Future<BackgroundTask> attempt() async {
         download.resume();
         for (var i = 0; i < 50 && !download.isError; i++) {

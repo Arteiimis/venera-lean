@@ -37,8 +37,6 @@ class _NetworkFavoritesSearchPageState
 
   bool loadedAnyPage = false;
 
-  /// Incremented on every submit so late responses from an old keyword cannot
-  /// change the result count of the current one.
   int request = 0;
 
   @override

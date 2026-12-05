@@ -13,8 +13,6 @@ Future<void> atomicWriteString(File target, String content) async {
   );
 }
 
-/// Replaces [target] with [temporary] while retaining enough state to restore
-/// the previous file if the second rename fails.
 Future<void> atomicReplaceWithBackup({
   required File target,
   required File temporary,
@@ -41,7 +39,6 @@ Future<void> atomicReplaceWithBackup({
       try {
         await renameFile(backup.path, target.path);
       } catch (_) {
-        // Keep the backup in place when rollback itself cannot be completed.
       }
     }
     rethrow;

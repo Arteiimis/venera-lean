@@ -240,10 +240,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       fontFamily: font,
       fontFamilyFallback: fallback,
     );
-    // ListTile's stock subtitle paints `onSurfaceVariant`, which the vivid tone
-    // preset lifts above `onSurface` in dark mode, flattening every settings
-    // row into one block. Pin subtitles to the same supporting level that rows
-    // and cards use by hand.
     return theme.copyWith(
       listTileTheme: ListTileThemeData(
         subtitleTextStyle: theme.textTheme.bodyMedium?.copyWith(
@@ -334,8 +330,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               );
             };
             if (widget != null) {
-              /// 如果无法检测到状态栏高度设定指定高度
-              /// https://github.com/flutter/flutter/issues/161086
               var isPaddingCheckError =
                   MediaQuery.of(context).viewPadding.top <= 0 ||
                   MediaQuery.of(context).viewPadding.top > 200;

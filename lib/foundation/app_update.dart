@@ -7,7 +7,6 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:venera/network/app_dio.dart';
 
-/// GitHub repository that publishes this app's releases.
 const String appUpdateRepoOwner = "Arteiimis";
 const String appUpdateRepoName = "venera-lean";
 const String appUpdateRepoSlug = "$appUpdateRepoOwner/$appUpdateRepoName";
@@ -19,7 +18,6 @@ const String appUpdateLatestReleaseUrl =
 const String appUpdateReleaseDownloadPath =
     "/$appUpdateRepoSlug/releases/download/";
 
-/// Thrown when the release repository has no published release yet.
 class NoPublishedReleaseException implements Exception {
   const NoPublishedReleaseException();
 

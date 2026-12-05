@@ -45,8 +45,6 @@ class CacheManager {
   bool _closed = false;
   int dir = 0;
 
-  /// Access bookkeeping is batched: one write per displayed image would fsync
-  /// the cache database per frame while scrolling.
   final Map<String, List<int>> _pendingTouches = {};
   static const _touchBatchSize = 32;
 
@@ -87,7 +85,6 @@ class CacheManager {
         _db.execute('ALTER TABLE cache ADD COLUMN $name INTEGER');
       }
     }
-    // The old implementation extended expires by seven days on every hit.
     _db.execute(
       'UPDATE cache SET last_access = expires - ? WHERE last_access IS NULL',
       [const Duration(days: 7).inMilliseconds],
@@ -155,8 +152,6 @@ class CacheManager {
           [directory, name],
         );
         if (managed.isNotEmpty || _unmanaged.containsKey(entity.path)) return;
-        // A write holds the same queue through publication. A staging file
-        // observed by list() has either become managed or disappeared now.
         final stat = await entity.stat();
         if (stat.type == FileSystemEntityType.file) {
           _unmanaged[entity.path] = stat.size;
@@ -171,7 +166,6 @@ class CacheManager {
     _limitSize = size * 1024 * 1024;
   }
 
-  /// Zero disables age-based eviction; the separate size limit still applies.
   void setRetentionDays(int days) {
     if (![0, 1, 3, 7, 30].contains(days)) {
       throw ArgumentError.value(days, 'days');
@@ -260,7 +254,6 @@ class CacheManager {
     return _file(row);
   }
 
-  /// Writes the buffered access times in one transaction.
   void _flushTouches() {
     if (_pendingTouches.isEmpty) return;
     final pending = Map.of(_pendingTouches);
@@ -281,7 +274,6 @@ class CacheManager {
     }
   }
 
-  /// Prefer readCache or withCacheFile: their leases include the entire read.
   Future<File?> findCache(String key) => _enqueue(() => _find(key));
 
   Future<T?> withCacheFile<T>(String key, Future<T> Function(File file) read) =>
@@ -304,8 +296,6 @@ class CacheManager {
     }
   }
 
-  /// Always removes expired entries, even below the size limit. Each candidate
-  /// is rechecked under the queue so reads can refresh its last-use timestamp.
   Future<CacheCleanupProgress> checkCache({
     void Function(CacheCleanupProgress progress)? onProgress,
   }) {
@@ -336,8 +326,6 @@ class CacheManager {
     void Function(CacheCleanupProgress)? onProgress, {
     required void Function(Object error) onError,
   }) async {
-    // Wait outside the operation queue: foreground reads/writes remain free
-    // to run while reconciliation discovers files and corrects accounting.
     await _reconciling;
     final rows = await _enqueue(() async {
       _flushTouches();
@@ -378,7 +366,6 @@ class CacheManager {
       await _enqueue(() async {
         final row = _row(candidate['key'] as String);
         if (row == null || row['name'] != candidate['name']) return;
-        // A read during this cleanup refreshed the entry; keep it.
         if (_pendingTouches.containsKey(candidate['key'])) return;
         final expired = _expired(row, _now().millisecondsSinceEpoch);
         final overLimit =
@@ -405,7 +392,6 @@ class CacheManager {
     if (row != null) await _remove(row);
   });
 
-  /// Clear managed cache files without deleting directories or local comics.
   Future<void> clear() async {
     await _reconciling;
     return _enqueue(() async {

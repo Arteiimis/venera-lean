@@ -2,8 +2,6 @@ part of 'favorites_page.dart';
 
 const _localAllFolderLabel = '^_^[%local_all%]^_^';
 
-/// If the number of comics in a folder exceeds this limit, it will be
-/// fetched asynchronously.
 const _asyncDataFetchLimit = 500;
 
 class _LocalFavoritesPage extends StatefulWidget {
@@ -1002,7 +1000,6 @@ class _ReorderComicsPageState extends State<_ReorderComicsPage> {
   @override
   void dispose() {
     if (changed) {
-      // Delay to ensure navigation is completed
       Future.delayed(const Duration(milliseconds: 200), () {
         LocalFavoritesManager().reorder(comics, widget.name);
       });

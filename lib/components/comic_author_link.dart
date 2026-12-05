@@ -14,8 +14,6 @@ bool isAuthorNamespace(String namespace) => const {
   '繪師',
 }.contains(namespace.trim().toLowerCase());
 
-/// Preserve source-specific author queries/category targets. Sources without a
-/// tag callback can still search by the original author name.
 PageJumpTarget? authorTagTarget(
   ComicSource source,
   String namespace,

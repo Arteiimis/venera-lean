@@ -41,8 +41,6 @@ void main() {
       );
       expect(identical(job, duplicate), isTrue);
       expect(tasks.activeCount, 1);
-      // No widget/context is retained; completing work after the initiating
-      // caller has left still processes the rest and stores its result.
       first.complete(true);
       final result = await job;
       expect(called, ['a', 'b', 'c']);

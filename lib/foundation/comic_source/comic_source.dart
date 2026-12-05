@@ -156,7 +156,6 @@ class ComicSourceManager with ChangeNotifier, Init {
 
   bool get isEmpty => _sources.isEmpty;
 
-  /// Key is the source key, value is the version.
   final _availableUpdates = <String, String>{};
 
   final _updateStates = <String, ComicSourceUpdateState>{};
@@ -278,40 +277,30 @@ class ComicSource {
 
   static bool get isEmpty => ComicSourceManager().isEmpty;
 
-  /// Name of this source.
   final String name;
 
-  /// Identifier of this source.
   final String key;
 
   int get intKey {
     return key.hashCode;
   }
 
-  /// Account config.
   final AccountConfig? account;
 
-  /// Category data used to build a static category tags page.
   final CategoryData? categoryData;
 
-  /// Category comics data used to build a comics page with a category tag.
   final CategoryComicsData? categoryComicsData;
 
-  /// Favorite data used to build favorite page.
   final FavoriteData? favoriteData;
 
-  /// Explore pages.
   final List<ExplorePageData> explorePages;
 
-  /// Search page.
   final SearchPageData? searchPageData;
 
-  /// Load comic info.
   final LoadComicFunc? loadComicInfo;
 
   final ComicThumbnailLoader? loadComicThumbnail;
 
-  /// Load comic pages.
   final LoadComicPagesFunc? loadComicPages;
 
   final GetImageLoadingConfigFunc? getImageLoadingConfig;
@@ -351,7 +340,6 @@ class ComicSource {
 
   final HandleClickTagEvent? handleClickTagEvent;
 
-  /// Callback when a tag suggestion is selected in search.
   final TagSuggestionSelectFunc? onTagSuggestionSelected;
 
   final LinkHandler? linkHandler;
@@ -364,8 +352,6 @@ class ComicSource {
 
   final ArchiveDownloader? archiveDownloader;
 
-  // Reloaded source instances share the same file and temporary filenames.
-  // Serialize reads and writes by path, and let a failed save release the queue.
   static final _dataFileOperations = <String, Future<void>>{};
 
   Future<void> _withDataFile(Future<void> Function(File) operation) {
@@ -461,8 +447,6 @@ class ComicSource {
     return !res.error;
   }
 
-  /// Get settings dynamically from JavaScript source.
-  /// This allows sources to use getters for dynamic settings that can change at runtime.
   static Map<String, Map<String, dynamic>> mergeDynamicSettings(
     Map<String, Map<String, dynamic>>? fallback,
     Map<dynamic, dynamic> dynamicSettings,
@@ -609,7 +593,6 @@ class ExplorePageData {
 
   final Future<Res<List<ExplorePagePart>>> Function()? loadMultiPart;
 
-  /// return a `List` contains `List<Comic>` or `ExplorePagePart`
   final Future<Res<List<Object>>> Function(int index)? loadMixed;
 
   ExplorePageData(
@@ -627,13 +610,6 @@ class ExplorePagePart {
 
   final List<Comic> comics;
 
-  /// If this is not null, the [ExplorePagePart] will show a button to jump to new page.
-  ///
-  /// Value of this field should match the following format:
-  ///   - search:keyword
-  ///   - category:categoryName
-  ///
-  /// End with `@`+`param` if the category has a parameter.
   final PageJumpTarget? viewMore;
 
   const ExplorePagePart(this.title, this.comics, this.viewMore);
@@ -661,7 +637,6 @@ typedef SearchNextFunction =
     );
 
 class SearchPageData {
-  /// If this is not null, the default value of search options will be first element.
   final List<SearchOptions>? searchOptions;
 
   final SearchFunction? loadPage;
@@ -700,16 +675,10 @@ typedef CategoryOptionsLoader =
     );
 
 class CategoryComicsData {
-  /// options
   final List<CategoryComicsOptions>? options;
 
   final CategoryOptionsLoader? optionsLoader;
 
-  /// [category] is the one clicked by the user on the category page.
-  ///
-  /// if [BaseCategoryPart.categoryParams] is not null, [param] will be not null.
-  ///
-  /// [Res.subData] should be maxPage or null if there is no limit.
   final CategoryComicsLoader load;
 
   final RankingData? rankingData;
@@ -734,15 +703,10 @@ class RankingData {
 }
 
 class CategoryComicsOptions {
-  // The label will not be displayed if it is empty.
   final String label;
 
-  /// Use a [LinkedHashMap] to describe an option list.
-  /// key is for loading comics, value is the name displayed on screen.
-  /// Default value will be the first of the Map.
   final LinkedHashMap<String, String> options;
 
-  /// If [notShowWhen] contains category's name, the option will not be shown.
   final List<String> notShowWhen;
 
   final List<String>? showWhen;

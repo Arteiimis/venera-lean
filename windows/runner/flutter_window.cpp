@@ -86,7 +86,7 @@ void handleMethodChannelCall(
     return;
   }
 #endif
-  result->Success();  // Default response for unhandled method calls
+  result->Success();
 }
 
 void handleClipboardCall(
@@ -99,7 +99,6 @@ void handleClipboardCall(
     std::int32_t width = std::get<std::int32_t>(arguments["width"]);
     std::int32_t height = std::get<std::int32_t>(arguments["height"]);
 
-    // convert rgba to bgra
     for (int i = 0; i < data.size() / 4; i++) {
       uint8_t temp = data[i * 4];
       data[i * 4] = data[i * 4 + 2];
@@ -152,7 +151,6 @@ bool FlutterWindow::OnCreate() {
     frame.bottom - frame.top,
     project_
   );
-  // Ensure that basic setup of the controller was successful.
   if (!flutter_controller_->engine() || !flutter_controller_->view()) { return false; }
   RegisterPlugins(flutter_controller_->engine());
 
@@ -186,7 +184,6 @@ bool FlutterWindow::OnCreate() {
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    // this->Show();
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -218,7 +215,6 @@ FlutterWindow::MessageHandler(
   WPARAM const wparam,
   LPARAM const lparam
 ) noexcept {
-  // Give Flutter, including plugins, an opportunity to handle window messages.
   UINT button = GET_XBUTTON_WPARAM(wparam);
   if (button == XBUTTON1 && message == 528) {
     mouse_side_button_listener(0);

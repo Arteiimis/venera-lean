@@ -49,7 +49,6 @@ $buildLog = Join-Path $runDir 'build.log'
 Write-Host "Flutter: $pinned"
 Write-Host "Artifacts: $runDir"
 
-# A stale sample file would merge two runs.
 if (Test-Path $jsonlPath) { Remove-Item -Force $jsonlPath }
 
 & $Fvm flutter build windows --profile --target $target `
@@ -68,7 +67,7 @@ Write-Host 'Running the profile build...'
 $process = Start-Process -FilePath $exe -PassThru
 try {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-    $expected = 3 # startup_to_first_frame + list_scroll + large_image_scroll
+    $expected = 3
     while ((Get-Date) -lt $deadline) {
         if (Test-Path $jsonlPath) {
             $count = @(Get-Content $jsonlPath | Where-Object { $_ -match '^WIN_PERF ' }).Count

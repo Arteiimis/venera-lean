@@ -78,7 +78,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     if (!mounted) return;
     var readerMode = context.reader.mode;
 
-    // 横向阅读的时候, 如果纵向滑就触发收藏, 纵向阅读的时候, 如果横向滑动就触发收藏
     if (appdata.settings['quickCollectImage'] == 'Swipe') {
       if (_imageFavoriteDragListener == null) {
         double distance = 0;
@@ -423,7 +422,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
               isAutoFavorite: true,
               imageKey: context.reader.images![0],
             );
-            // 不是第一页的话, 自动塞一个封面进去
             imageFavoritesEp = ImageFavoritesEp(
               eid,
               ep,
@@ -443,7 +441,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
           imageFavoritesComic.imageFavoritesEp.add(imageFavoritesEp);
         } else {
           if (imageFavoritesEp.eid != eid) {
-            // 空字符串说明是从pica导入的, 那我们就手动刷一遍保证一致
             if (imageFavoritesEp.eid == "") {
               imageFavoritesEp.eid = eid;
             } else {
@@ -475,7 +472,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   }
 
   Widget buildBottom() {
-    // Use maxPage for display (excluding chapter comments page)
     final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
     var text = "E${context.reader.chapter} : P$displayPage";
     if (context.reader.widget.chapters == null) {
@@ -752,7 +748,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   var sliderFocus = FocusNode();
 
   Widget buildSlider() {
-    // Clamp page to maxPage (excluding chapter comments page)
     final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
     return CustomSlider(
       focusNode: sliderFocus,
@@ -830,8 +825,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     }
     var (imageIndex, data) = result;
     var fileType = detectFileType(data);
-    // Save file name: ComicName_EP{chapter}_P{page}.{ext} to avoid conflict.
-    // The chapter index of different group is continuous, so we use chapter number is enough.
     var filename =
         "${context.reader.widget.name}_EP${context.reader.chapter}_P${imageIndex + 1}${fileType.ext}";
     saveFile(data: data, filename: filename);
@@ -908,10 +901,8 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   }
 
   bool shouldShowChapterComments() {
-    // Check if chapters exist
     if (context.reader.widget.chapters == null) return false;
 
-    // Check if setting is enabled
     var showChapterComments = appdata.settings.getReaderSetting(
       context.reader.cid,
       context.reader.type.sourceKey,
@@ -919,7 +910,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     );
     if (showChapterComments != true) return false;
 
-    // Check if comic source supports chapter comments
     var source = ComicSource.find(context.reader.type.sourceKey);
     if (source == null || source.chapterCommentsLoader == null) return false;
 
@@ -1060,8 +1050,6 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     }
   }
 
-  /// Same as [selectImage], but return the image data with its index.
-  /// Returns (imageIndex, imageData) or null if cancelled.
   Future<(int, Uint8List)?> selectImageToData() async {
     var i = await selectImage();
     if (i == null) {
@@ -1158,7 +1146,7 @@ class _BatteryWidgetState extends State<_BatteryWidget> {
   @override
   Widget build(BuildContext context) {
     if (!_hasBattery) {
-      return const SizedBox.shrink(); //Empty Widget
+      return const SizedBox.shrink();
     }
     return _batteryInfo(_batteryLevel);
   }
@@ -1202,7 +1190,6 @@ class _BatteryWidgetState extends State<_BatteryWidget> {
           batteryIcon,
           size: 16,
           color: batteryColor,
-          // Stroke
           shadows: List.generate(9, (index) {
             if (index == 4) {
               return null;

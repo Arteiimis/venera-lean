@@ -21,12 +21,7 @@ import io.flutter.plugin.common.PluginRegistry
 import java.io.File
 
 
-/** FlutterSafPlugin */
 class FlutterSafPlugin: FlutterPlugin, MethodCallHandler, PluginRegistry.ActivityResultListener, ActivityAware {
-  /// The MethodChannel that will the communication between Flutter and native Android
-  ///
-  /// This local reference serves to register the plugin with the Flutter Engine and unregister it
-  /// when the Flutter Engine is detached from the Activity
   private lateinit var channel : MethodChannel
   private lateinit var fileMgr : SAFPathWrapper
   private lateinit var result: Result
@@ -157,12 +152,6 @@ class SAFPathWrapper(private val myContext: Context) {
     return null
   }
 
-  //document descriptor:
-  //>0: normal documentfile
-  // 0: root document
-  //-1: invalid document
-  //-2: document cache invalid(need refresh your descriptor)
-  //-3: this file is accessible through direct path
   enum class SpecialDescriptors(val id: Int) {
     DOC_ROOT(0),
     DOC_INVALID(-1),
@@ -348,19 +337,12 @@ class SAFPathWrapper(private val myContext: Context) {
     val id = "tree:" + android.util.Base64.encodeToString(uri.toString().toByteArray(Charsets.UTF_8),
       android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)
     _roots[id] = uri
-    // Retain old local-storage paths; new paths include the authority and tree URI.
     if (uri.authority == "com.android.externalstorage.documents") {
       _roots[DocumentsContract.getTreeDocumentId(uri)] = uri
     }
     return id
   }
 
-  //Handle
-  //Path is like $mediaPrefixprimary:comic/bar/foo/text.png
-  //                        | treedoc.id |  normalPath
-  //root directory's descriptor will be nothing
-  //Cache DocumentFile to gain better performance
-  //both dir and file uses this function
   @Keep
   fun onOpenPath(p: String): Int {
     if (!p.startsWith(mediaTypePrefix)) {
@@ -387,7 +369,7 @@ class SAFPathWrapper(private val myContext: Context) {
       val df = getDocumentUri(descriptor) ?: return SpecialDescriptors.DOC_CACHE_MISS.id
 
       val pf = DocumentFile.fromTreeUri(myContext, df)?.parentFile
-        ?: return SpecialDescriptors.DOC_ROOT.id//root
+        ?: return SpecialDescriptors.DOC_ROOT.id
       return setDocumentUri(pf.uri)
     }
     return SpecialDescriptors.DOC_INVALID.id
@@ -401,7 +383,6 @@ class SAFPathWrapper(private val myContext: Context) {
     isFile: Boolean = false,
     type: String = "application/octet-stream"
   ): Int {
-    //root directory can't create new directory
 
     if (!p.startsWith(mediaTypePrefix)) {
       return SpecialDescriptors.DOC_NORMAL.id
@@ -488,7 +469,6 @@ class SAFPathWrapper(private val myContext: Context) {
   @Keep
   fun listDirectory(descriptor: Int): Pair<Pair<String, IntArray>, Pair<String, IntArray>>? {
     if (descriptor == SpecialDescriptors.DOC_ROOT.id) {
-      //root directory, list all authorized directories
       return Pair(
         Pair(
           java.lang.String.join("|", _roots.keys.map { Uri.encode(it) }),
@@ -511,13 +491,6 @@ class SAFPathWrapper(private val myContext: Context) {
     }
   }
 
-  // 0 root dir(currently can't copy)
-  //-1 invalid source dir
-  //-2 cache miss
-  //-3 success but dest is a normal dir
-  //-4 dest is a file
-  //-5 dest is not an empty folder
-  //-6 copy process was interrupted
   @Keep
   fun renameDirectory(descriptor: Int, newPath: String): Int {
     try {
@@ -547,7 +520,6 @@ class SAFPathWrapper(private val myContext: Context) {
       }
     }
 
-    //no error
     var flag = true
 
     fun copyDir(src: Uri, dst: Uri) {
@@ -583,7 +555,6 @@ class SAFPathWrapper(private val myContext: Context) {
     }
 
     try {
-      //DocumentsContract.copyDocument(myContext.contentResolver, src, dstFile)
       copyDir(src, dstFile)
     } catch (e : Exception) {
       flag = false
@@ -599,12 +570,6 @@ class SAFPathWrapper(private val myContext: Context) {
     } catch (_: Exception) { return -6 }
   }
 
-  // 0 root dir(currently can't copy)
-  //-1 invalid source dir
-  //-2 cache miss
-  //-3 success but dest is a normal file
-  //-4 dest is present
-  //-5 copy process was interrupted
   @Keep
   fun renameFile(descriptor: Int, newPath: String, copy: Boolean): Int {
     try {
@@ -628,7 +593,6 @@ class SAFPathWrapper(private val myContext: Context) {
       return -4
     }
 
-    //no error
     var flag = true
 
     try {
@@ -651,10 +615,6 @@ class SAFPathWrapper(private val myContext: Context) {
     } catch (_: Exception) { return -5 }
   }
 
-  // 0 success
-  //-1 cannot delete root or invalid folder
-  //-2 cache miss(impossible)
-  //-3 directory is not empty but recursive is false
   @Keep
   fun deleteDir(descriptor: Int, recursive: Boolean): Int {
     if(descriptor <= 0) {

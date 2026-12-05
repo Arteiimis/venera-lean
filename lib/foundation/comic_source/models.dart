@@ -9,7 +9,7 @@ class Comment {
   final String? id;
   int? score;
   final bool? isLiked;
-  int? voteStatus; // 1: upvote, -1: downvote, 0: none
+  int? voteStatus;
 
   static String? parseTime(dynamic value) {
     if (value == null) return null;
@@ -60,7 +60,6 @@ class Comic {
 
   final String? favoriteId;
 
-  /// 0-5
   final double? stars;
 
   const Comic(
@@ -150,7 +149,6 @@ class ComicDetails with HistoryMixin {
 
   final Map<String, List<String>> tags;
 
-  /// id-name
   final ComicChapters? chapters;
 
   final List<String>? thumbnails;
@@ -256,7 +254,6 @@ class ComicDetails with HistoryMixin {
 
   ComicType get comicType => ComicType(sourceKey.hashCode);
 
-  /// Convert tags map to plain list
   List<String> get plainTags {
     var res = <String>[];
     tags.forEach((key, value) {
@@ -265,7 +262,6 @@ class ComicDetails with HistoryMixin {
     return res;
   }
 
-  /// Find the first author tag
   String? findAuthor() {
     var authorNamespaces = [
       "author",
@@ -301,11 +297,9 @@ class ComicChapters {
 
   final Map<String, Map<String, String>>? _groupedChapters;
 
-  /// Create a ComicChapters object with a flat map
   const ComicChapters(Map<String, String> this._chapters)
     : _groupedChapters = null;
 
-  /// Create a ComicChapters object with a grouped map
   const ComicChapters.grouped(
     Map<String, Map<String, String>> this._groupedChapters,
   ) : _chapters = null;
@@ -329,7 +323,6 @@ class ComicChapters {
     } else if (groupedChapters.isNotEmpty) {
       return ComicChapters.grouped(groupedChapters);
     } else {
-      // return a empty list.
       return ComicChapters(chapters);
     }
   }
@@ -347,14 +340,10 @@ class ComicChapters {
     }
   }
 
-  /// Whether the chapters are grouped
   bool get isGrouped => _groupedChapters != null;
 
-  /// All group names
   Iterable<String> get groups => _groupedChapters?.keys ?? [];
 
-  /// All chapters.
-  /// If the chapters are grouped, all groups will be merged.
   Map<String, String> get allChapters {
     if (_chapters != null) return _chapters;
     var res = <String, String>{};
@@ -364,27 +353,22 @@ class ComicChapters {
     return res;
   }
 
-  /// Get a group of chapters by name
   Map<String, String> getGroup(String group) {
     return _groupedChapters![group] ?? {};
   }
 
-  /// Get a group of chapters by index(0-based)
   Map<String, String> getGroupByIndex(int index) {
     return _groupedChapters!.values.elementAt(index);
   }
 
-  /// Get total number of chapters
   int get length {
     return isGrouped
         ? _groupedChapters!.values.map((e) => e.length).reduce((a, b) => a + b)
         : _chapters!.length;
   }
 
-  /// Get the number of groups
   int get groupCount => _groupedChapters?.length ?? 0;
 
-  /// Iterate all chapter ids
   Iterable<String> get ids sync* {
     if (isGrouped) {
       for (var entry in _groupedChapters!.values) {
@@ -395,7 +379,6 @@ class ComicChapters {
     }
   }
 
-  /// Iterate all chapter titles
   Iterable<String> get titles sync* {
     if (isGrouped) {
       for (var entry in _groupedChapters!.values) {
@@ -436,7 +419,6 @@ class PageJumpTarget {
           value["attributes"],
         );
       } else if (value["action"] != null) {
-        // old version `onClickTag`
         var page = value["action"];
         if (page == "search") {
           return PageJumpTarget(sourceKey, "search", {
@@ -452,7 +434,6 @@ class PageJumpTarget {
         }
       }
     } else if (value is String) {
-      // old version string encoding. search: `search:keyword`, category: `category:keyword` or `category:keyword@param`
       var segments = value.split(":");
       var page = segments[0];
       if (page == "search") {

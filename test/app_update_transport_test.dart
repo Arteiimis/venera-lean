@@ -11,7 +11,6 @@ import 'package:venera/network/cache.dart';
 import 'package:venera/network/cloudflare.dart';
 
 AppUpdateDownloader nativeDownloader() {
-  // App initialization is intentionally skipped; retain its stream interceptors.
   final dio = AppDio()
     ..interceptors.addAll([
       NetworkCacheManager(),

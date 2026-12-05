@@ -1,11 +1,3 @@
-/*
-数据来自于:
-https://github.com/EhTagTranslation/Database/tree/master/database
-
-繁体中文由 @NeKoOuO (https://github.com/NeKoOuO) 提供
-*/
-
-
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:venera/foundation/app.dart';
@@ -32,7 +24,6 @@ extension TagsTranslation on String{
     return _data.containsKey(key);
   }
 
-  /// 对tag进行处理后进行翻译: 代表'或'的分割符'|', namespace.
   static String _translateTags(String tag){
     if (tag.contains('|')) {
       var splits = tag.split('|');
@@ -51,7 +42,6 @@ extension TagsTranslation on String{
     }
   }
 
-  /// translate tag's text to chinese
   String get translateTagsToCN => _translateTags(this);
 
   String get translateTagIfNeed {
@@ -179,9 +169,6 @@ extension TagsTranslation on String{
 
   static Map<String, String> get reclassTags => _data["reclass"] ?? const {};
 
-  /// English to chinese translations
-  ///
-  /// Not include artists and group
   static MultipleMap<String, String> get enTagsTranslations => MultipleMap([
     maleTags, femaleTags, languageTranslations, parodyTags, characterTranslations,
     otherTags, mixedTags

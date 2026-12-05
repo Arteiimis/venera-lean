@@ -190,7 +190,6 @@ class ImportComic {
             comicDir,
             title: title,
             tags: [
-              //1 >> x
               [
                 "MISC",
                 "DOUJINSHI",
@@ -248,7 +247,6 @@ class ImportComic {
       }
       db.dispose();
       openedDatabase = null;
-      //Android specific
       var cache = FilePath.join(App.cachePath, dbFile.name);
       await File(cache).deleteIgnoreError();
     } catch (e, s) {
@@ -368,7 +366,6 @@ class ImportComic {
     );
   }
 
-  //Automatically search for cover image and chapters
   Future<LocalComic?> _checkSingleComic(
     Directory directory, {
     String? id,
@@ -386,7 +383,7 @@ class ImportComic {
     }
     bool hasChapters = false;
     var chapters = <String>[];
-    var coverPath = ''; // relative path to the cover image
+    var coverPath = '';
     var fileList = <String>[];
     const imageExtensions = {
       'jpg',
@@ -443,7 +440,6 @@ class ImportComic {
       return result == 0 ? naturalCompare(a, b) : result;
     });
     if (hasChapters && coverPath == '') {
-      // use the first image in the first chapter as the cover
       var firstChapter = Directory('${directory.path}/${chapters.first}');
       await for (var entry in firstChapter.list()) {
         if (entry is File &&
@@ -485,8 +481,6 @@ class ImportComic {
         var source = Directory(dir);
         var dest = Directory("$destination/${source.name}");
         if (dest.existsSync()) {
-          // The destination directory already exists, and it is not managed by the app.
-          // Rename the old directory to avoid conflicts.
           Log.info(
             "Import Comic",
             "Directory already exists: ${source.name}\nRenaming the old directory.",
@@ -527,7 +521,6 @@ class ImportComic {
       }
 
       try {
-        // copy the comics to the local directory
         var pathMap = await compute<Map<String, dynamic>, Map<String, String>>(
           _copyDirectories,
           {
@@ -537,7 +530,6 @@ class ImportComic {
             'destination': destPath,
           },
         );
-        //Construct a new object since LocalComic.directory is a final String
         for (var c in comics[favoriteFolder]!) {
           result[favoriteFolder]!.add(
             LocalComic(

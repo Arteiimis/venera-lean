@@ -16,8 +16,6 @@ import 'package:venera/pages/reader/reader.dart';
 
 import 'test_translations.dart';
 
-/// Pumps frames while real filesystem work runs, so reader fixtures settle
-/// deterministically without depending on wall-clock timers.
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 6; i++) {
     await tester.runAsync(
@@ -27,7 +25,6 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-/// Opens a local 30-page reader in [mode] with a temporary data directory.
 Future<dynamic> openReader(
   WidgetTester tester,
   String mode, {
@@ -140,8 +137,6 @@ Future<dynamic> openReader(
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
-    // Drain queued saves in both the fake clock and the real filesystem before
-    // removing the fixture directory.
     await settle(tester);
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 50));

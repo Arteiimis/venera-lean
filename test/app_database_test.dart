@@ -21,7 +21,6 @@ void main() {
     addTearDown(db.dispose);
 
     expect(db.select('PRAGMA journal_mode;').first[0], 'wal');
-    // 1 == NORMAL: commits no longer fsync on every write.
     expect(db.select('PRAGMA synchronous;').first[0], 1);
     expect(db.select('PRAGMA busy_timeout;').first[0], 5000);
 
@@ -41,7 +40,6 @@ void main() {
     final marker = File('$path.verified');
     final expected = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
     expect(marker.readAsStringSync(), expected);
-    // A matching marker short-circuits the structural scan.
     expect(verifyAppDatabase(db, path), isTrue);
   });
 

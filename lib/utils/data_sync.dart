@@ -21,8 +21,6 @@ import 'package:venera/utils/translations.dart';
 
 import 'io.dart';
 
-/// Prefix that keeps this app's backups apart from Prime ones in a
-/// shared WebDAV directory.
 const backupFilePrefix = 'lean';
 
 final _backupNamePattern = RegExp(r'^lean-(\d+)-(\d+)(?:-(.+))?\.venera$');
@@ -30,7 +28,6 @@ final _uniqueBackupNamePattern = RegExp(
   r'^lean-\d+-\d+-\d{20}-[0-9a-f]{32}\.venera$',
 );
 
-/// Whether [name] is a backup written by this app.
 bool isOwnBackupName(String name) => _backupNamePattern.hasMatch(name);
 
 @visibleForTesting
@@ -42,7 +39,6 @@ int compareBackupNames(String a, String b) {
     if (right != null) return -1;
     return a.compareTo(b);
   }
-  // Revisions advance past the remote maximum; device clocks can move back.
   for (final group in [2, 1]) {
     final result = BigInt.parse(
       left[group]!,
@@ -74,8 +70,6 @@ List<String> backupFilesToPrune({
   final uploadedVersion = _backupNamePattern.firstMatch(uploadedFilename)?[2];
   final obsoleteForDay = existingNames.where((name) {
     final match = _backupNamePattern.firstMatch(name);
-    // Keep concurrent snapshots with the same counter and newer backups
-    // that another device may have published while this upload was running.
     return name.startsWith(dayPrefix) &&
         match != null &&
         uploadedVersion != null &&
@@ -155,16 +149,12 @@ class DataSync with ChangeNotifier {
 
   bool _haveWaitingTask = false;
 
-  // At most one trailing upload is retained while another transfer runs.
-  // A manual request promotes that batch and waits for its actual result.
   Future<Res<bool>>? _pendingUpload;
   bool _pendingUploadForced = false;
 
   int _automaticUploadBatches = 0;
   bool _batchChanged = false;
 
-  /// Source requests can persist tokens while a folder is being checked.
-  /// Keep those changes local until all overlapping checks have finished.
   Future<T> batchAutomaticUploads<T>(Future<T> Function() action) async {
     _automaticUploadBatches++;
     try {
@@ -257,12 +247,10 @@ class DataSync with ChangeNotifier {
       final force = _pendingUploadForced;
       _pendingUpload = null;
       _pendingUploadForced = false;
-      // Recheck the switch: it may have been turned off during the transfer.
       final result = uploadData(force: force);
       notifyListeners();
       completion.complete(await result);
     } catch (error, stack) {
-      // A new batch may already have queued behind the transfer we awaited.
       completion.completeError(error, stack);
     }
   }

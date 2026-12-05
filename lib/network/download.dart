@@ -54,7 +54,6 @@ abstract class DownloadTask with ChangeNotifier {
   int get completedUnits => 0;
   int? get totalUnits => null;
 
-  /// Queue restoration and direct resume calls share the same task record.
   void trackBackgroundTask({bool queued = false}) {
     if (_backgroundTask?.isRunning != true) {
       _backgroundTask = BackgroundTasks.instance.start(
@@ -146,14 +145,12 @@ abstract class DownloadTask with ChangeNotifier {
     super.notifyListeners();
   }
 
-  /// 0-1
   double get progress;
 
   bool get isError;
 
   bool get isPaused;
 
-  /// bytes per second
   int get speed;
 
   void cancel();
@@ -174,20 +171,14 @@ abstract class DownloadTask with ChangeNotifier {
 
   ArchiveLimitKind? get pendingArchiveLimitKind => null;
 
-  /// Bytes the pending archive needs, as recorded in its headers.
   int? get pendingArchiveRequiredBytes => null;
 
-  /// The configured bound that stopped the pending archive.
   int? get pendingArchiveLimitBytes => null;
 
-  /// Grants the pending archive once. Implementations ignore the call when
-  /// nothing waits for approval.
   void allowArchiveLimitOnce() {}
 
-  /// root path for the comic. If null, the task is not scheduled.
   String? path;
 
-  /// convert current state to json, which can be used to restore the task
   Map<String, dynamic> toJson();
 
   LocalComic toLocalComic();
@@ -240,15 +231,10 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
 
   final String comicId;
 
-  /// comic details. If null, the comic details will be fetched from the source.
   ComicDetails? comic;
 
-  /// chapters to download. If null, all chapters will be downloaded.
   final List<String>? chapters;
 
-  /// Whether selected chapters are downloaded again and their existing files
-  /// replaced. A normal download skips pages already on disk; a re-download
-  /// stages the new pages and publishes them over the old chapter.
   final bool replace;
 
   /// Chapters whose staging directory has already been published. Persisted so
@@ -394,19 +380,14 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
 
   String? _cover;
 
-  /// All images to download, key is chapter name
   Map<String, List<String>>? _images;
 
-  /// Downloaded image count
   int _downloadedCount = 0;
 
-  /// Total image count
   int _totalCount = 0;
 
-  /// Current downloading image index
   int _index = 0;
 
-  /// Current downloading chapter, index of [_images]
   int _chapter = 0;
 
   int _skippedImageCount = 0;
@@ -710,9 +691,6 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
         }
         var index = int.tryParse(entity.basenameWithoutExt);
         if (index != null && index >= 0 && index < expectedCount) {
-          // Failed downloads leave a placeholder plus an error marker. Treat
-          // those pages as missing so resume retries them and completion does
-          // not persist an incomplete chapter.
           if (File(
             FilePath.join(directory.path, ".$index.error.txt"),
           ).existsSync()) {
@@ -890,8 +868,6 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     await _cancelPendingDownloads();
     if (!_isRunning) return;
     tasks.clear();
-    // Serialized cursors may already be past failed pages (or the last
-    // chapter). Re-scan disk and reuse successful pages on every resume.
     _chapter = 0;
     _index = 0;
     _skippedImageCount = 0;
@@ -1441,8 +1417,6 @@ class ArchiveDownloadTask extends DownloadTask {
 
   final ComicDetails comic;
 
-  /// Whether the downloaded archive replaces an existing local copy instead
-  /// of being merged into its directory.
   final bool replace;
 
   late ComicSource source;
@@ -1511,8 +1485,6 @@ class ArchiveDownloadTask extends DownloadTask {
     // A failed attempt must not reuse the confirmation given to the previous
     // one: the next try asks again.
     _oneOffLimits = null;
-    // notifyListeners routes the failure into the tracked background entry,
-    // including one that is parked on a size approval.
     notifyListeners();
     Log.error("Download", message);
   }
@@ -1525,7 +1497,6 @@ class ArchiveDownloadTask extends DownloadTask {
     _pendingLimitBytes = 0;
   }
 
-  /// Ends a parked background entry; [finish] is a no-op on other states.
   void _finishWaitingBackgroundTask(String message) {
     final task = _backgroundTask;
     if (task == null || !task.isWaiting) return;
@@ -1554,8 +1525,6 @@ class ArchiveDownloadTask extends DownloadTask {
       try {
         await _extracting;
       } catch (_) {
-        // The extraction task reports its own error; cancellation still owns
-        // the cleanup that follows.
       }
       if (_createdDownloadDirectory &&
           path != null &&
@@ -1620,7 +1589,6 @@ class ArchiveDownloadTask extends DownloadTask {
 
   @override
   void pause() {
-    // The task waits for an approval, not for a pause; keep its message.
     if (_awaitingLimitApproval) return;
     _resumeRequested = false;
     _isRunning = false;
@@ -1704,7 +1672,6 @@ class ArchiveDownloadTask extends DownloadTask {
     _isRunning = false;
   }
 
-  /// Creates the target directory once and checks that it is ours to write.
   Future<bool> _prepareDownloadDirectory() async {
     if (path == null) {
       var dir = await LocalManager().findValidDirectory(
@@ -1769,8 +1736,6 @@ class ArchiveDownloadTask extends DownloadTask {
       await extracting;
     } on ArchiveLimitException catch (error) {
       if (!error.kind.isConfirmable) rethrow;
-      // The archive changed between inspection and extraction; measure again
-      // rather than asking for a bound that no longer matches the file.
       final fresh = await ArchiveSecurity.inspect(archiveFile);
       final kind = fresh.violation(limits);
       if (kind == null || !kind.isConfirmable) rethrow;

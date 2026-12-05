@@ -1,7 +1,6 @@
 part of 'reader.dart';
 
 class ComicImage extends StatefulWidget {
-  /// Modified from flutter Image
   ComicImage({
     required ImageProvider image,
     super.key,
@@ -280,9 +279,6 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
     _imageInfo = info;
   }
 
-  // Updates _imageStream to newStream, and moves the stream listener
-  // registration from the old stream to the new stream (if a listener was
-  // registered).
   void _updateSourceStream(ImageStream newStream) {
     if (_imageStream?.key == newStream.key) {
       return;
@@ -351,7 +347,6 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (_lastException != null) {
-      // display error and retry button on screen
       return SizedBox(
         height: widget.height == null ? 300 : null,
         width: widget.width == null ? 300 : null,
@@ -404,7 +399,6 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
         var height = widget.height;
 
         if (_imageInfo != null) {
-          // Record the height and the width of the image
           _cache[widget.image.hashCode] = Size(
             _imageInfo!.image.width.toDouble(),
             _imageInfo!.image.height.toDouble(),
@@ -431,7 +425,6 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
         }
 
         if (_imageInfo != null) {
-          // build image
           Widget result = RawImage(
             // Do not clone the image, because RawImage is a stateless wrapper.
             // The image will be disposed by this state object when it is not needed
@@ -470,7 +463,6 @@ class _ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
           );
           return result;
         } else {
-          // build progress
           return SizedBox(
             width: width,
             height: height,

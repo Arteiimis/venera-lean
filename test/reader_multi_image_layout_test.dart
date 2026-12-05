@@ -24,15 +24,12 @@ void main() {
       final viewport = tester.view.physicalSize / tester.view.devicePixelRatio;
       final union = portrait.expandToInclude(landscape);
 
-      // The portrait page uses the full height of the image area and the
-      // landscape page takes the remaining width, so the pair fills it.
       expect(portrait.height, closeTo(union.height, 0.5));
       expect(portrait.top, closeTo(union.top, 0.5));
       expect(landscape.width, closeTo(union.width - portrait.width, 0.5));
       expect(landscape.left, closeTo(portrait.right, 0.5));
       expect(portrait.width / portrait.height, closeTo(0.5, 0.01));
       expect(landscape.width / landscape.height, closeTo(1.5, 0.01));
-      // The row covers the visible area instead of leaving a letterboxed slot.
       expect(union.width, greaterThan(viewport.width * 0.9));
       expect(union.height, greaterThan(viewport.height * 0.9));
       expect(union.left, greaterThanOrEqualTo(-0.5));
@@ -80,7 +77,6 @@ void main() {
     expect(landscape.width / landscape.height, closeTo(1.5, 0.01));
     expect(portrait.width / portrait.height, closeTo(0.5, 0.01));
     expect(portrait.height, closeTo(union.height, 0.5));
-    // The two pages are not letterboxed inside equal slots.
     expect((landscape.width - portrait.width).abs(), greaterThan(100));
 
     await tester.pumpWidget(const SizedBox());

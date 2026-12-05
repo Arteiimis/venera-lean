@@ -9,8 +9,6 @@ ImageProvider? _findImageProvider(Comic comic) {
   } else if (comic is ReadLaterComic && comic.type == ComicType.local) {
     final local = LocalManager().find(comic.id, ComicType.local);
     if (local == null) return null;
-    // Local covers are tile-sized; the raw FileImage decoded them at the full
-    // source resolution (up to tens of megabytes per tile).
     image = LocalComicImageProvider(local);
   } else if (comic.sourceKey == 'local') {
     var localComic = LocalManager().find(comic.id, ComicType.local);
@@ -48,9 +46,6 @@ class ComicTile extends StatelessWidget {
 
   final String? badge;
 
-  /// Compact label shown at the bottom-right of the description area in
-  /// detailed mode. Brief mode ignores it, and the builder only runs when the
-  /// label is actually rendered.
   final Widget Function()? footer;
 
   final List<MenuEntry>? menuOptions;
@@ -430,7 +425,6 @@ class ComicTile extends StatelessWidget {
   }
 
   List<String> _splitText(String text) {
-    // split text by comma, brackets
     var words = <String>[];
     var buffer = StringBuffer();
     var inBracket = false;
@@ -725,7 +719,6 @@ class _ReadingHistoryPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (maxPage == null) {
-      // 在中央绘制page
       final textPainter = TextPainter(
         text: TextSpan(
           text: "$page",
@@ -742,7 +735,6 @@ class _ReadingHistoryPainter extends CustomPainter {
         ),
       );
     } else if (page == maxPage) {
-      // 在中央绘制勾
       final paint = Paint()
         ..color = Colors.white
         ..strokeWidth = 2
@@ -758,7 +750,6 @@ class _ReadingHistoryPainter extends CustomPainter {
         paint,
       );
     } else {
-      // 在左上角绘制page, 在右下角绘制maxPage
       final textPainter = TextPainter(
         text: TextSpan(
           text: "$page",
@@ -809,8 +800,6 @@ class SliverGridComics extends StatefulWidget {
 
   final List<Comic> comics;
 
-  /// Builds the compact label shown at the bottom-right of the description in
-  /// detailed mode. Brief mode never calls it.
   final Widget Function(Comic comic)? footerBuilder;
 
   final Map<Comic, bool>? selections;
@@ -986,7 +975,6 @@ class _SliverGridComics extends StatelessWidget {
   }
 }
 
-/// return the first blocked keyword, or null if not blocked
 String? isBlocked(Comic item) {
   for (var word in appdata.settings['blockedWords']) {
     if (item.title.contains(word)) {
@@ -1421,7 +1409,7 @@ class StarRating extends StatelessWidget {
     this.size = 20,
   });
 
-  final double value; // 0-5
+  final double value;
 
   final VoidCallback? onTap;
 
@@ -1454,7 +1442,7 @@ class StarRating extends StatelessWidget {
 class _Star extends StatelessWidget {
   const _Star({required this.value, required this.size});
 
-  final double value; // 0-1
+  final double value;
 
   final double size;
 
@@ -1501,25 +1489,18 @@ class _StarClipper extends CustomClipper<Rect> {
 }
 
 class RatingWidget extends StatefulWidget {
-  /// star number
   final int count;
 
-  /// Max score
   final double maxRating;
 
-  /// Current score value
   final double value;
 
-  /// Star size
   final double size;
 
-  /// Space between the stars
   final double padding;
 
-  /// Whether the score can be modified by sliding
   final bool selectable;
 
-  /// Callbacks when ratings change
   final ValueChanged<double> onRatingUpdate;
 
   const RatingWidget({
@@ -1756,8 +1737,6 @@ class SimpleComicTile extends StatelessWidget {
       child: child,
     );
 
-    // Home-page preview tiles use this compact widget too, so expose the
-    // same long-press actions as the full comic tile.
     child = GestureDetector(
       onLongPress: () {
         final renderBox = context.findRenderObject() as RenderBox;

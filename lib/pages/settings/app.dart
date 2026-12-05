@@ -197,7 +197,6 @@ class _AppSettingsState extends State<AppSettings> {
           callback: () async {
             final file = await selectFile(ext: ['venera', 'picadata']);
             if (file == null || !context.mounted) return;
-            // Backup import replaces live databases, so keep its view modal.
             final controller = showLoadingDialog(
               context,
               allowCancel: false,

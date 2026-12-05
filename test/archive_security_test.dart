@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-// The archive package exports its own ArchiveLimitException.
 import 'package:archive/archive.dart' hide ArchiveLimitException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/utils/archive_security.dart';
@@ -84,7 +83,6 @@ void main() {
     expect(inspection.largestEntryBytes, 2048);
     expect(inspection.archiveBytes, archive.lengthSync());
     expect(inspection.violation(ArchiveLimits.defaults), isNull);
-    // Planning an extraction must not touch the output directory.
     expect(Directory('${directory.path}/out').existsSync(), isFalse);
     await directory.delete(recursive: true);
   });
@@ -142,7 +140,6 @@ void main() {
     final allowed = limits.allowing(inspection);
     expect(inspection.violation(allowed), isNull);
 
-    // One byte more is rejected again: approving grants a size, not a bypass.
     const bigger = ArchiveInspection(
       entries: 3,
       totalBytes: 5 * 1024 * 1024 + 1,
@@ -169,8 +166,6 @@ void main() {
     expect(raised.maxTotalBytes, 4 * 1024 * 1024 * 1024);
     expect(raised.maxSingleFileBytes, 4 * 1024 * 1024 * 1024);
     expect(raised.maxArchiveBytes, 4 * 1024 * 1024 * 1024);
-    // The default budget keeps the archive bound, but the per-file bound now
-    // follows the budget instead of staying at the old 256 MiB cap.
     final defaults = ArchiveLimits.fromExpandedLimit(1024);
     expect(defaults.maxSingleFileBytes, 1024 * 1024 * 1024);
     expect(defaults.maxArchiveBytes, 2 * 1024 * 1024 * 1024);

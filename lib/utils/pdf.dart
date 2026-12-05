@@ -22,7 +22,6 @@ Future<void> _createPdfFromComic({
       ? comic.directory
       : FilePath.join(localPath, comic.directory);
 
-  // add cover
   images.add(FilePath.join(baseDir, comic.cover));
 
   bool multiChapters = comic.chapters != null;
@@ -146,14 +145,12 @@ class PdfGenerator {
   final String outputPath;
   final DecodeImage decodeImage;
 
-  // PDF文件的对象ID计数器
   int _objectId = 1;
 
-  // 存储每个对象在PDF中的字节位置
   final Map<int, int> _objectOffsets = {};
 
-  static const double a4Width = 595.0; // points
-  static const double a4Height = 842.0; // points
+  static const double a4Width = 595.0;
+  static const double a4Height = 842.0;
 
   PdfGenerator({
     required this.title,
@@ -184,10 +181,8 @@ class PdfGenerator {
       return length;
     }
 
-    // 1. 写入PDF头部
     write('%PDF-1.7\n%\xFF\xFF\xFF\xFF\n\n');
 
-    // 2. 写入Catalog对象
     _objectOffsets[_objectId] = getCurrentLength();
     write('$_objectId 0 obj\n');
     write('<<\n');
@@ -197,7 +192,6 @@ class PdfGenerator {
 
     final catalogId = _objectId++;
 
-    // 3. 写入Pages对象
     _objectOffsets[_objectId] = getCurrentLength();
     write('$_objectId 0 obj\n');
     write('<<\n');
@@ -214,12 +208,10 @@ class PdfGenerator {
 
     final pagesId = _objectId++;
 
-    // 4. 为每个图片创建Page和Image对象
     for (var i = 0; i < imagePaths.length; i++) {
       final imagePath = imagePaths[i];
       final image = await _getImage(imagePath);
 
-      // 写入Page对象
       _objectOffsets[_objectId] = getCurrentLength();
       write('$_objectId 0 obj\n');
       write('<<\n');
@@ -234,7 +226,6 @@ class PdfGenerator {
 
       _objectId++;
 
-      // 写入Image对象
       _objectOffsets[_objectId] = getCurrentLength();
       write('$_objectId 0 obj\n');
       write('<<\n');
@@ -252,21 +243,17 @@ class PdfGenerator {
 
       _objectId++;
 
-      // 写入Contents对象（绘制图片的指令）
       _objectOffsets[_objectId] = getCurrentLength();
       write('$_objectId 0 obj\n');
       write('<<\n');
       var stream = '';
       stream += 'q\n';
-      // Calculate scaling factors
       var scaleX = a4Width / image.width;
       var scaleY = a4Height / image.height;
       var scale = scaleX < scaleY ? scaleX : scaleY;
-      // Calculate centering offsets
       var offsetX = (a4Width - (image.width * scale)) / 2;
       var offsetY = (a4Height - (image.height * scale)) / 2;
-      // Apply transformation matrix
-      stream += '1 0 0 1 $offsetX $offsetY cm\n'; // Translate
+      stream += '1 0 0 1 $offsetX $offsetY cm\n';
       stream += '${scale * image.width} 0 0 ${scale * image.height} 0 0 cm\n';
       stream += '/Im${i + 1} Do\n';
       stream += 'Q\n';
@@ -279,7 +266,6 @@ class PdfGenerator {
       _objectId++;
     }
 
-    // 5. 写入Info对象（元数据）
     final infoId = _objectId;
     _objectOffsets[_objectId] = getCurrentLength();
     write('$_objectId 0 obj\n');
@@ -296,7 +282,6 @@ class PdfGenerator {
 
     _objectId++;
 
-    // 6. 写入交叉引用表
     final xrefOffset = getCurrentLength();
     write('xref\n');
     write('0 $_objectId\n');
@@ -304,10 +289,9 @@ class PdfGenerator {
 
     for (var i = 1; i < _objectId; i++) {
       final offset = _objectOffsets[i]!;
-      write('${offset.toString().padLeft(10, '0')} 00000 n\r\n'); // 使用\r\n
+      write('${offset.toString().padLeft(10, '0')} 00000 n\r\n');
     }
 
-    // 7. 写入文件尾部
     write('trailer\n');
     write('<<\n');
     write('/Size $_objectId\n');
@@ -376,7 +360,6 @@ class PdfGenerator {
     return encoding;
   }
 
-  // 格式化日期时间
   String _formatDateTime(DateTime dt) {
     return dt
         .toUtc()

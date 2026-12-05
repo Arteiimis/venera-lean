@@ -190,7 +190,6 @@ void main() {
         await tester.pump();
         if (dismiss) {
           await tester.tap(find.byKey(const Key('background-task-continue')));
-          // Complete while the dismissed route is still animating out.
         }
         task
           ..resultLabel = 'View update'
@@ -321,8 +320,6 @@ void main() {
       App.dataPath = root.path;
       appdata.implicitData = {};
       final tasks = BackgroundTasks();
-      // This is the production persistence path used by init.dart's configure
-      // callback. It intentionally avoids appdata.saveData(), which uploads.
       tasks.configure(
         history: {},
         persist: () {

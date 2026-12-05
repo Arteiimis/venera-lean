@@ -44,7 +44,6 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
     if (!resizeExtremeRatios && (imageRatio > 2 || imageRatio < 0.5)) {
       return TargetImageSize(width: width, height: height);
     }
-    // resize if too large
     final limit = maxDecodedPixel;
     if (width * height > limit) {
       final ratio = sqrt(limit / (width * height));
@@ -135,7 +134,6 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
       } catch (e) {
         await CacheManager().delete(diskCacheKey);
         if (data.length < 2 * 1024) {
-          // data is too short, it's likely that the data is text, not image
           try {
             var text = const Utf8Codec(
               allowMalformed: false,

@@ -94,7 +94,6 @@ class ComicMetaData {
       try {
         result.add(ComicChapter.fromJson(Map<String, dynamic>.from(item)));
       } catch (_) {
-        // Ignore one malformed chapter while keeping the rest of the archive usable.
       }
     }
     return result.isEmpty ? null : result;
@@ -138,7 +137,6 @@ class ComicChapter {
   ComicChapter({required this.title, required this.start, required this.end});
 }
 
-/// Comic Book Archive. Currently supports CBZ, ZIP and 7Z formats.
 abstract class CBZ {
   static Future<FileType> checkType(File file) async {
     var header = <int>[];

@@ -154,7 +154,7 @@ void main() {
       expect(
         list.itemCount,
         8,
-      ); // Two chapters, each heading + two images, and two edges.
+      );
       list.itemScrollController!.jumpTo(index: 2);
       await settle();
       expect(reader.chapter, 1);
@@ -163,7 +163,6 @@ void main() {
       await settle();
       expect(reader.chapter, 2);
       expect(reader.page, 1);
-      // Explicit navigation resets the stream and still resolves the correct page.
       reader.toChapter(1);
       await settle();
       expect(reader.chapter, 1);

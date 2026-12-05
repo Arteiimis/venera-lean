@@ -7,8 +7,6 @@ import 'package:venera/foundation/background_tasks.dart';
 
 import 'support/test_translations.dart';
 
-/// The panel is reachable from the navigation pane, so a plain button stands
-/// in for that entry here.
 Widget _opener() => MaterialApp(
   navigatorKey: App.rootNavigatorKey,
   home: Builder(
@@ -175,7 +173,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(approvals, 1);
 
-      // The detail dialog exposes the same single action.
       await tester.tap(find.text('Parked job'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);

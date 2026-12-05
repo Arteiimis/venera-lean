@@ -49,7 +49,6 @@ void main() {
       isFalse,
     );
     expect(completion.isCompleted('missing', ComicType.local), isFalse);
-    // The same comic id on another source is a different history entry.
     expect(completion.isCompleted('finished', const ComicType(42)), isFalse);
     expect(HistoryManager().readCompletion().sameAs(completion), isTrue);
   });

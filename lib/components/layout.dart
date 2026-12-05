@@ -119,8 +119,6 @@ class SliverGridDelegateWithComics extends SliverGridDelegate {
     int crossAxisCount =
         (constraints.crossAxisExtent / (maxCrossAxisExtent + crossAxisSpacing))
             .ceil();
-    // Ensure a minimum count of 1, can be zero and result in an infinite extent
-    // below when the window size is 0.
     crossAxisCount = math.max(1, crossAxisCount);
     final double usableCrossAxisExtent = math.max(
       0.0,
@@ -150,7 +148,6 @@ class SliverGridDelegateWithComics extends SliverGridDelegate {
 }
 
 class SliverLazyToBoxAdapter extends StatelessWidget {
-  /// Creates a sliver that contains a single box widget which can be lazy loaded.
   const SliverLazyToBoxAdapter({super.key, required this.child});
 
   final Widget child;

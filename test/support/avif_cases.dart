@@ -103,8 +103,6 @@ void registerAvifTests({bool device = false}) {
     'unspecified animation repetitions still allow a complete cycle',
     () async {
       final bytes = animatedAvif();
-      // Ignore the optional edit list to create a legal sequence with unknown
-      // repetition count (-2 in libavif, which is not a Flutter loop value).
       final signature = 'edts'.codeUnits;
       var found = false;
       for (var i = 0; i <= bytes.length - 4; i++) {

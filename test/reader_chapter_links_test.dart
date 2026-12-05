@@ -221,7 +221,6 @@ void main() {
                 .settings['detectedChapterReadingOrder']['direction@local@1'],
             isTrue,
           );
-          // Cached links establish chronology; it remains available offline.
           NetworkCacheManager().clear();
           await tester.tapAt(previous);
           await settle();

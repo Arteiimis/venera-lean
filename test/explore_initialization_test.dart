@@ -115,13 +115,11 @@ void main() {
     await tester.pumpAndSettle();
     final state = tester.state(find.byType(ExplorePage));
     expect(find.byType(TabBarView), findsNothing);
-    // Tapping the selected navigation item while sources load must be safe.
     tester.state<NaviPaneState>(find.byType(NaviPane)).updatePage(2);
     expect(tester.takeException(), isNull);
 
     ready.complete();
     await initialization;
-    // The startup path publishes this after initialization and migration.
     manager.notifyStateChange();
     await tester.pumpAndSettle();
     expect(tester.state(find.byType(ExplorePage)), same(state));

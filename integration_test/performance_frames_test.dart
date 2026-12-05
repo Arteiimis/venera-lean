@@ -8,20 +8,6 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-/// Windows frame-time baseline.
-///
-/// Runs the real engine in profile mode through `flutter drive` and prints one
-/// `WIN_PERF {...}` JSON line per measured case. The companion script
-/// `tool/test_performance_windows.ps1` collects those lines; compare two runs
-/// (e.g. before and after a Flutter upgrade) instead of asserting wall-clock
-/// thresholds here.
-///
-/// The cases use generated pixels and a local widget tree only; no app data,
-/// settings or network access is touched.
-///
-/// `flutter drive` cannot attach to a Windows profile build reliably, so the
-/// baseline script runs the profile binary directly and reads the samples this
-/// test writes to `--dart-define=PERF_OUT=<path>` (plus stdout for debug runs).
 const _perfOut = String.fromEnvironment('PERF_OUT');
 
 void _emit(Map<String, Object?> sample) {
@@ -53,7 +39,6 @@ void main() {
     final raster = <int>[];
     final total = <int>[];
     for (final timing in timings) {
-      // Skip frames dominated by one-off pipeline/shader setup.
       if (timing.totalSpan.inMicroseconds > 500000) continue;
       build.add(timing.buildDuration.inMicroseconds);
       raster.add(timing.rasterDuration.inMicroseconds);

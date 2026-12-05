@@ -81,8 +81,6 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(AppTranslation.init);
 
-  // The Windows branch builds the WebView2 user data folder from this path;
-  // the platform stub never touches the disk.
   late Directory dataDir;
   setUpAll(() async {
     dataDir = await Directory.systemTemp.createTemp('webview-platform-');
@@ -122,17 +120,12 @@ void main() {
               home: const AppWebview(initialUrl: 'https://example.com/login'),
             ),
           );
-          // The loading indicator animates until the native view loads; do not
-          // pumpAndSettle against this deliberately inert native-view stub.
-          // Two frames: the environment future completes between them.
           await tester.pump();
           await tester.pump();
           expect(
             backend.featureChecks,
             platform == TargetPlatform.android ? 1 : 0,
           );
-          // Only the Windows target creates the WebView2 environment; the
-          // check follows the target platform, so this holds on any host.
           expect(
             backend.environment?.creations ?? 0,
             platform == TargetPlatform.windows ? 1 : 0,

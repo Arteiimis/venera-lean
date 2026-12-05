@@ -4,8 +4,6 @@ import 'package:venera/pages/aggregated_search_page.dart';
 
 bool _isHandling = false;
 
-/// Handle text share event.
-/// App will navigate to [AggregatedSearchPage] with the shared text as keyword.
 void handleTextShare() async {
   if (_isHandling) return;
   _isHandling = true;

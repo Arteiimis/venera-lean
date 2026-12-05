@@ -25,8 +25,6 @@ void main() {
       final fixtureComic = local.getComics(LocalSortType.name).single;
       final cover = File('${fixtureComic.baseDir}/1.png').readAsBytesSync();
       await tester.runAsync(() async {
-        // The fixture comic is about 30 KB of PNG pages, so one comic below it
-        // and one above pin the expected order whatever the PNG size is.
         for (final (id, title, payload) in [
           ('small', 'Small comic', 16),
           ('large', 'Large comic', 1 << 20),
@@ -75,7 +73,6 @@ void main() {
           .toList();
 
       expect(titles(), ['Large comic', 'Reader fixture', 'Small comic']);
-      // The pass finished, so the progress row above the grid is gone.
       expect(find.byType(LinearProgressIndicator), findsNothing);
       for (final comic in local.getComics(LocalSortType.sizeDesc)) {
         expect(comic.sizeBytes, isNotNull);
@@ -94,10 +91,7 @@ void main() {
     await fixture.openReader(tester, 'galleryLeftToRight');
     await tester.pumpWidget(const SizedBox());
     await fixture.settle(tester);
-    // One column, so most of the library is never built during the first
-    // sort and their sizes stay unknown until the size sort asks for them.
     tester.view.physicalSize = const Size(600, 400);
-    // The previous test left its own sort behind; this one starts on name.
     appdata.implicitData['local_sort'] = 'name';
     appdata.implicitData['local_custom_order'] = false;
 
@@ -126,7 +120,6 @@ void main() {
         );
         local.setSize(id, ComicType.local, (9 - i) * 100 << 10);
       }
-      // Sorts last by name, so the first page never builds it.
       final huge = Directory('${local.path}/huge')..createSync();
       File('${huge.path}/1.png').writeAsBytesSync(cover);
       File('${huge.path}/pages.bin').writeAsBytesSync(List.filled(1 << 20, 0));
@@ -157,8 +150,6 @@ void main() {
     expect(find.text('A huge comic'), findsNothing);
     expect(local.find('huge', ComicType.local)!.sizeBytes, isNull);
 
-    // Tall enough for the sort dialog's confirm button, still only a few rows
-    // of the grid.
     tester.view.physicalSize = const Size(600, 800);
     await tester.pumpAndSettle();
     expect(find.text('A huge comic'), findsNothing);
@@ -177,8 +168,6 @@ void main() {
         .toList();
     expect(titles.take(3), ['A huge comic', 'Title 1', 'Title 2']);
     expect(find.byType(LinearProgressIndicator), findsNothing);
-    // The pass, not a tile, measured it: only a known size could have moved
-    // it to the top of the list.
     expect(
       local.find('huge', ComicType.local)!.sizeBytes,
       greaterThan(1 << 20),

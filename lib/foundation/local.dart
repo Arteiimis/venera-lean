@@ -36,23 +36,17 @@ class LocalComic with HistoryMixin implements Comic {
   @override
   final String subtitle;
 
-  /// Optional description imported from local archive metadata.
   final String descriptionText;
 
   @override
   final List<String> tags;
 
-  /// The name of the directory where the comic is stored
   final String directory;
 
-  /// key: chapter id, value: chapter title
-  ///
-  /// chapter id is the name of the directory in `LocalManager.path/$directory`
   final ComicChapters? chapters;
 
   bool get hasChapters => chapters != null;
 
-  /// relative path to the cover image
   @override
   final String cover;
 
@@ -62,14 +56,10 @@ class LocalComic with HistoryMixin implements Comic {
 
   final DateTime createdAt;
 
-  /// Whether deleting this record is allowed to remove its files.
   final bool managedByApp;
 
-  /// Disk usage of the comic directory in bytes, or null until it has been
-  /// measured since the library last changed.
   final int? sizeBytes;
 
-  /// When [sizeBytes] was measured; older values are re-measured when shown.
   final DateTime? sizeCheckedAt;
 
   const LocalComic({
@@ -257,7 +247,6 @@ class LocalManager with ChangeNotifier {
   bool isInitialized = false;
   Future<void>? _initializing;
 
-  /// path to the directory where all the comics are stored
   late String path;
 
   bool _changingPath = false;
@@ -273,7 +262,6 @@ class LocalManager with ChangeNotifier {
     }
   }
 
-  // return error message if failed
   Future<String?> setNewPath(String newPath) async {
     if (_changingPath) {
       return "Storage path change already in progress";
@@ -457,7 +445,6 @@ class LocalManager with ChangeNotifier {
         'ALTER TABLE comics ADD COLUMN managed_by_app INTEGER NOT NULL DEFAULT 1;',
       );
     }
-    // Measured disk usage: null until measured, reset by every write.
     if (!columns.any((row) => row['name'] == 'size_bytes')) {
       _db.execute('ALTER TABLE comics ADD COLUMN size_bytes INTEGER;');
     }
@@ -565,7 +552,6 @@ class LocalManager with ChangeNotifier {
   /// through [add] resets the size immediately.
   static const sizeCacheTtl = Duration(days: 1);
 
-  /// Whether [comic] carries a size that is still shown without measuring.
   static bool hasFreshSize(LocalComic comic, {DateTime? now}) {
     final checkedAt = comic.sizeCheckedAt;
     return comic.sizeBytes != null &&
@@ -573,9 +559,6 @@ class LocalManager with ChangeNotifier {
         (now ?? DateTime.now()).difference(checkedAt) < sizeCacheTtl;
   }
 
-  /// Stores a measured size. It deliberately does not notify: the caller
-  /// already shows the value it measured, and a notification would rebuild the
-  /// whole library grid once per tile.
   void setSize(String id, ComicType comicType, int bytes, {DateTime? now}) {
     _db.execute(
       'UPDATE comics SET size_bytes = ?, size_checked_at = ? '
@@ -989,8 +972,6 @@ class LocalManager with ChangeNotifier {
     var files = <File>[];
     await for (var entity in directory.list()) {
       if (entity is File) {
-        // Do not exclude comic.cover, since it may be the first page of the chapter.
-        // A file with name starting with 'cover.' is not a comic page.
         if (entity.name.toLowerCase().startsWith('cover.')) {
           continue;
         }
@@ -1031,7 +1012,6 @@ class LocalManager with ChangeNotifier {
     if (comic.chapters == null || ep == null) return true;
     if (chapters != null) {
       if (comic.chapters?.length != chapters.length) {
-        // update
         add(
           LocalComic(
             id: comic.id,
@@ -1141,8 +1121,6 @@ class LocalManager with ChangeNotifier {
   Future<void> saveCurrentDownloadingTasks() {
     _scheduledTaskSave?.cancel();
     _scheduledTaskSave = null;
-    // Progress and queue changes can save concurrently. Atomic replacement
-    // still needs a single writer for the same target file.
     final write = _taskSaveTail.then((_) async {
       final tasks = downloadingTasks.map((e) => e.toJson()).toList();
       await atomicWriteString(
@@ -1201,7 +1179,6 @@ class LocalManager with ChangeNotifier {
     if (removeFileOnDisk && c.managedByApp && _isManagedPath(c.baseDir)) {
       _deleteDirectories([Directory(c.baseDir)]);
     }
-    // Deleting a local comic means that it's no longer available, thus both favorite and history should be deleted.
     if (c.comicType == ComicType.local) {
       if (HistoryManager().find(c.id, c.comicType) != null) {
         HistoryManager().remove(c.id, c.comicType);
@@ -1334,7 +1311,6 @@ class LocalManager with ChangeNotifier {
             task.update(completed: paths.length);
           })
           .catchError((Object error, StackTrace stack) {
-            // BackgroundTasks.run has already retained the failure for inspection.
             Log.error(
               'LocalManager',
               'Failed to run local directory cleanup: $error',

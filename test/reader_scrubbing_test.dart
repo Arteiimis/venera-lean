@@ -116,7 +116,6 @@ void main() {
       }
       expect(find.byType(CustomSlider), findsOneWidget);
       expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).max, 30);
-      // Invoke rapid slider callbacks before a frame, the original freeze trigger.
       for (final page in [25.0, 3.0, 28.0, 5.0, 16.0]) {
         tester.widget<CustomSlider>(find.byType(CustomSlider)).onChanged(page);
       }
@@ -130,7 +129,6 @@ void main() {
         find.byType(AbsorbPointer),
       );
       expect(blockers.where((w) => w.absorbing), isEmpty);
-      // x=40 is well outside the centered, width-limited image (x=290..710).
       await tester.dragFrom(const Offset(40, 450), const Offset(0, -350));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.runAsync(
@@ -157,8 +155,6 @@ void main() {
       local.close();
       LocalFavoritesManager().close();
       HistoryManager().close();
-      // Page reads started under the fake clock still hold their files open
-      // until real time runs; deleteTempDirectory pumps until they close.
       await deleteTempDirectory(tester, root);
     },
   );

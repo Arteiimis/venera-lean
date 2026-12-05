@@ -184,8 +184,6 @@ void main() {
         databasePath: '${root.path}/legacy.db',
         now: () => now,
       );
-      // Queue a write before startup scanning finishes; it must not be mistaken
-      // for an unmanaged file or lost when initial size is established.
       await cache.writeCache('queued-write', [7, 8]);
       await cache.ready;
       expect(cache.currentSize, 8);
@@ -372,8 +370,6 @@ void main() {
       final sizes = <int>[];
       cache.sizeListenable.addListener(() => sizes.add(cache.currentSize));
       final ready = cache.ready.then((_) => reconciled = true);
-      // Delete one entry the scan may already have measured and one unmeasured
-      // legacy entry. Replace another size=NULL entry before the scan reaches it.
       final deleteMeasured = cache.delete('image0');
       final deleteUnmeasured = cache.delete('image10');
       final replacement = cache.writeCache('image11', List.filled(100, 7));
@@ -384,7 +380,7 @@ void main() {
       await Future.wait([deleteMeasured, deleteUnmeasured, replacement, fresh]);
       await ready;
       expect(sizes.every((size) => size >= 0), isTrue);
-      expect(cache.currentSize, 735); // 600 - 1 - 1 - 2 + 100 + 30 + 9.
+      expect(cache.currentSize, 735);
       expect(await cache.readCache('image0'), isNull);
       expect(await cache.readCache('image10'), isNull);
       expect(await cache.readCache('image11'), List.filled(100, 7));
@@ -394,7 +390,7 @@ void main() {
       }
       expect(cache.currentSize, physicalSize);
       await cache.checkCache();
-      expect(cache.currentSize, 726); // The unmanaged file is evicted once.
+      expect(cache.currentSize, 726);
     },
   );
 }

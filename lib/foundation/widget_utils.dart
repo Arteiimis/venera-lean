@@ -70,7 +70,6 @@ extension WidgetExtension on Widget{
   }
 }
 
-/// create default text style
 TextStyle get ts => const TextStyle();
 
 extension StyledText on TextStyle {

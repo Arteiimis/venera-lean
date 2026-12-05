@@ -27,10 +27,8 @@ abstract mixin class _ComicPageActions {
     update();
   }
 
-  /// whether the comic is added to local favorite
   bool isAddToLocalFav = false;
 
-  /// whether the comic is favorite on the server
   bool isFavorite = false;
 
   FavoriteItem _toFavoriteItem() {
@@ -88,13 +86,6 @@ abstract mixin class _ComicPageActions {
     Share.shareText(text);
   }
 
-  /// read the comic
-  ///
-  /// [ep] the episode number, start from 1
-  ///
-  /// [page] the page number, start from 1
-  ///
-  /// [group] the chapter group number, start from 1
   void read([int? ep, int? page, int? group]) {
     App.rootContext
         .to(
@@ -125,8 +116,6 @@ abstract mixin class _ComicPageActions {
 
   void onReadEnd();
 
-  /// Whether the comic already has a copy in the local library. Set when the
-  /// details load, like [isDownloaded], so scrolling does not query the row.
   bool hasLocalCopy = false;
 
   void download({bool replace = false}) async {

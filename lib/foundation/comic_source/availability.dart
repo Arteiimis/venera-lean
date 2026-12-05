@@ -46,8 +46,6 @@ typedef SourceCheckImageLoader =
       String episode,
     );
 
-/// Exercises the same source callbacks and image processing as the reader.
-/// A catalog or a cover alone cannot establish that a comic is readable.
 class SourceAvailabilityChecker {
   SourceAvailabilityChecker({
     SourceCheckImageLoader? loadImage,
@@ -128,8 +126,6 @@ class SourceAvailabilityChecker {
     return const [];
   }
 
-  // A timeout stops waiting, but source callbacks and image downloads do not
-  // expose cancellation here. Do not advertise this check as cancellable.
   Future<SourceCheckResult> check(
     ComicSource source, {
     String? comicId,
@@ -251,8 +247,6 @@ class SourceCheckManager extends ChangeNotifier {
   void clear(String key) {
     _results.remove(key);
     _checkedSources.remove(key);
-    // Invalidate the result without forgetting the in-flight network work.
-    // Removing the running entry would allow another check with the same key.
     _generations[key] = (_generations[key] ?? 0) + 1;
     notifyListeners();
   }

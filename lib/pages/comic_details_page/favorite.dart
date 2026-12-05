@@ -13,9 +13,6 @@ class _FavoritePanel extends StatefulWidget {
 
   final ComicType type;
 
-  /// whether the comic is in the network favorite list
-  ///
-  /// if null, the comic source does not support favorite or support multiple favorite lists
   final bool? isFavorite;
 
   final void Function(bool?, bool?) onFavorite;
@@ -417,7 +414,6 @@ class _NetworkSectionState extends State<_NetworkSection> {
                           .favoriteData!
                           .addOrDelFavorite!(widget.cid, id, !isAdded, null);
                       if (res.success) {
-                        // Invalidate network cache so folders/pages reload with fresh data
                         NetworkCacheManager().clear();
                         setState(() {
                           if (isAdded) {
@@ -425,10 +421,8 @@ class _NetworkSectionState extends State<_NetworkSection> {
                           } else {
                             addedFolders.add(id);
                           }
-                          // sync local flag for single-folder-per-comic logic and parent
                           localIsFavorite = addedFolders.isNotEmpty;
                         });
-                        // notify parent so page state updates when closing and reopening panel
                         widget.onFavorite(addedFolders.isNotEmpty);
                         context.showMessage(message: "Success".tl);
                         if (appdata.settings['autoCloseFavoritePanel'] ??
@@ -556,7 +550,6 @@ class _LocalSectionState extends State<_LocalSection> {
             ),
           );
         }),
-        // New folder button
         ListTile(
           title: Row(
             mainAxisSize: MainAxisSize.min,

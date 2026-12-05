@@ -10,7 +10,6 @@ import 'package:venera/foundation/app_update.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/utils/translations.dart';
 
-/// Owns update downloads independently of any route or dialog.
 class AppUpdateService {
   AppUpdateService({
     BackgroundTasks? tasks,
@@ -133,7 +132,6 @@ class AppUpdateService {
         );
         return existing!;
       } catch (_) {
-        // A new explicit download request repairs unusable cached content.
       }
     }
     if (ready != null) await _discardReady(ready);
@@ -266,7 +264,6 @@ class AppUpdateService {
         // race an installation request for the previous ready file.
         completion.complete(await _prepare(_install));
       } catch (_) {
-        // _install records actionable errors; this also guards UI callbacks.
         completion.complete(false);
       } finally {
         _installation = null;
@@ -338,7 +335,6 @@ class AppUpdateService {
       }
       return launched;
     } catch (error) {
-      // Finished task errors remain inspectable while the Install action stays.
       task.errors.add(error.toString());
       task.setPresentation(
         pinned: true,

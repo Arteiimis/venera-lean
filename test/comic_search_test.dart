@@ -66,7 +66,6 @@ void main() {
       expect(search.filter('汉语'), [2]);
       expect(search.filter('单女主'), [0]);
       expect(search.filter('眼镜👓'), [0]);
-      // A multi-word namespace segment cannot be typed as one token.
       expect(search.filter('sole'), isEmpty);
     });
 
@@ -103,7 +102,6 @@ void main() {
       expect(search.filter('夏日'), [0]);
       expect(search.filter('summer'), [1]);
       expect(search.filter('Summer Days'), [1]);
-      // The old SQL search did not split the keyword on spaces.
       expect(search.filter('summer 2'), isEmpty);
       expect(search.filter(''), [0, 1, 2]);
     });

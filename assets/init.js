@@ -1,21 +1,3 @@
-/*
-Venera JavaScript Library
-
-This library provides a set of APIs for interacting with the Venera app.
-*/
-
-/**
- * @function sendMessage
- * @global
- * @param {Object} message
- * @returns {any}
- */
-
-/**
- * Set a timeout to execute a callback function after a specified delay.
- * @param callback {Function}
- * @param delay {number} - delay in milliseconds
- */
 function setTimeout(callback, delay) {
     sendMessage({
         method: 'delay',
@@ -23,12 +5,7 @@ function setTimeout(callback, delay) {
     }).then(callback);
 }
 
-/// encode, decode, hash, decrypt
 let Convert = {
-    /**
-     * @param str {string}
-     * @returns {ArrayBuffer}
-     */
     encodeUtf8: (str) => {
         return sendMessage({
             method: "convert",
@@ -38,10 +15,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param value {ArrayBuffer}
-     * @returns {string}
-     */
     decodeUtf8: (value) => {
         return sendMessage({
             method: "convert",
@@ -51,10 +24,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param str {string}
-     * @returns {ArrayBuffer}
-     */
     encodeGbk: (str) => {
         return sendMessage({
             method: "convert",
@@ -64,10 +33,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param value {ArrayBuffer}
-     * @returns {string}
-     */
     decodeGbk: (value) => {
         return sendMessage({
             method: "convert",
@@ -77,10 +42,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @returns {string}
-     */
     encodeBase64: (value) => {
         return sendMessage({
             method: "convert",
@@ -90,10 +51,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {string} value
-     * @returns {ArrayBuffer}
-     */
     decodeBase64: (value) => {
         return sendMessage({
             method: "convert",
@@ -103,10 +60,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @returns {ArrayBuffer}
-     */
     md5: (value) => {
         return sendMessage({
             method: "convert",
@@ -116,10 +69,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @returns {ArrayBuffer}
-     */
     sha1: (value) => {
         return sendMessage({
             method: "convert",
@@ -129,10 +78,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @returns {ArrayBuffer}
-     */
     sha256: (value) => {
         return sendMessage({
             method: "convert",
@@ -142,10 +87,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @returns {ArrayBuffer}
-     */
     sha512: (value) => {
         return sendMessage({
             method: "convert",
@@ -155,12 +96,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param key {ArrayBuffer}
-     * @param value {ArrayBuffer}
-     * @param hash {string} - md5, sha1, sha256, sha512
-     * @returns {ArrayBuffer}
-     */
     hmac: (key, value, hash) => {
         return sendMessage({
             method: "convert",
@@ -172,12 +107,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param key {ArrayBuffer}
-     * @param value {ArrayBuffer}
-     * @param hash {string} - md5, sha1, sha256, sha512
-     * @returns {string} - hex string
-     */
     hmacString: (key, value, hash) => {
         return sendMessage({
             method: "convert",
@@ -190,11 +119,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @returns {ArrayBuffer}
-     */
     encryptAesEcb: (value, key) => {
         return sendMessage({
             method: "convert",
@@ -205,11 +129,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @returns {ArrayBuffer}
-     */
     decryptAesEcb: (value, key) => {
         return sendMessage({
             method: "convert",
@@ -220,12 +139,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @param {ArrayBuffer} iv
-     * @returns {ArrayBuffer}
-     */
     encryptAesCbc: (value, key, iv) => {
         return sendMessage({
             method: "convert",
@@ -237,12 +150,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @param {ArrayBuffer} iv
-     * @returns {ArrayBuffer}
-     */
     decryptAesCbc: (value, key, iv) => {
         return sendMessage({
             method: "convert",
@@ -254,13 +161,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @param {ArrayBuffer} iv
-     * @param {number} blockSize
-     * @returns {ArrayBuffer}
-     */
     encryptAesCfb: (value, key, iv, blockSize) => {
         return sendMessage({
             method: "convert",
@@ -273,13 +173,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @param {ArrayBuffer} iv
-     * @param {number} blockSize
-     * @returns {ArrayBuffer}
-     */
     decryptAesCfb: (value, key, iv, blockSize) => {
         return sendMessage({
             method: "convert",
@@ -292,12 +185,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @param {number} blockSize
-     * @returns {ArrayBuffer}
-     */
     encryptAesOfb: (value, key, blockSize) => {
         return sendMessage({
             method: "convert",
@@ -309,12 +196,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @param {number} blockSize
-     * @returns {ArrayBuffer}
-     */
     decryptAesOfb: (value, key, blockSize) => {
         return sendMessage({
             method: "convert",
@@ -326,11 +207,6 @@ let Convert = {
         });
     },
 
-    /**
-     * @param {ArrayBuffer} value
-     * @param {ArrayBuffer} key
-     * @returns {ArrayBuffer}
-     */
     decryptRsa: (value, key) => {
         return sendMessage({
             method: "convert",
@@ -340,10 +216,6 @@ let Convert = {
             isEncode: false
         });
     },
-    /** Encode bytes to hex string
-     * @param bytes {ArrayBuffer}
-     * @return {string}
-     */
     hexEncode: (bytes) => {
         const hexDigits = '0123456789abcdef';
         const view = new Uint8Array(bytes);
@@ -360,27 +232,12 @@ let Convert = {
     },
 }
 
-/**
- * create a time-based uuid
- *
- * Note: the engine will generate a new uuid every time it is called
- *
- * To get the same uuid, please save it to the local storage
- *
- * @returns {string}
- */
 function createUuid() {
     return sendMessage({
         method: "uuid"
     });
 }
 
-/**
- * Generate a random integer between min and max
- * @param min {number}
- * @param max {number}
- * @returns {number}
- */
 function randomInt(min, max) {
     return sendMessage({
         method: 'random',
@@ -390,12 +247,6 @@ function randomInt(min, max) {
     });
 }
 
-/**
- * Generate a random double between min and max
- * @param min {number}
- * @param max {number}
- * @returns {number}
- */
 function randomDouble(min, max) {
     return sendMessage({
         method: 'random',
@@ -441,33 +292,13 @@ function setInterval(callback, delay) {
     return timer;
 }
 
-/**
- * Create a cookie object.
- * @param name {string}
- * @param value {string}
- * @param domain {string}
- * @constructor
- */
 function Cookie({name, value, domain}) {
     this.name = name;
     this.value = value;
     this.domain = domain;
 }
 
-/**
- * Network object for sending HTTP requests and managing cookies.
- * @namespace Network
- */
 let Network = {
-    /**
-     * Sends an HTTP request.
-     * @param {string} method - The HTTP method (e.g., GET, POST, PUT, PATCH, DELETE).
-     * @param {string} url - The URL to send the request to.
-     * @param {Object} headers - The headers to include in the request.
-     * @param data - The data to send with the request.
-     * @param {Object} extra - Extra options to pass to the interceptor.
-     * @returns {Promise<{status: number, headers: {}, body: ArrayBuffer}>} The response from the request.
-     */
     async fetchBytes(method, url, headers, data, extra) {
         let result = await sendMessage({
             method: 'http',
@@ -486,15 +317,6 @@ let Network = {
         return result;
     },
 
-    /**
-     * Sends an HTTP request.
-     * @param {string} method - The HTTP method (e.g., GET, POST, PUT, PATCH, DELETE).
-     * @param {string} url - The URL to send the request to.
-     * @param {Object} headers - The headers to include in the request.
-     * @param data - The data to send with the request.
-     * @param {Object} extra - Extra options to pass to the interceptor.
-     * @returns {Promise<{status: number, headers: {}, body: string}>} The response from the request.
-     */
     async sendRequest(method, url, headers, data, extra) {
         let result = await sendMessage({
             method: 'http',
@@ -512,69 +334,26 @@ let Network = {
         return result;
     },
 
-    /**
-     * Sends an HTTP GET request.
-     * @param {string} url - The URL to send the request to.
-     * @param {Object} headers - The headers to include in the request.
-     * @param {Object} extra - Extra options to pass to the interceptor.
-     * @returns {Promise<{status: number, headers: {}, body: string}>} The response from the request.
-     */
     async get(url, headers, extra) {
         return this.sendRequest('GET', url, headers, extra);
     },
 
-    /**
-     * Sends an HTTP POST request.
-     * @param {string} url - The URL to send the request to.
-     * @param {Object} headers - The headers to include in the request.
-     * @param data - The data to send with the request.
-     * @param {Object} extra - Extra options to pass to the interceptor.
-     * @returns {Promise<{status: number, headers: {}, body: string}>} The response from the request.
-     */
     async post(url, headers, data, extra) {
         return this.sendRequest('POST', url, headers, data, extra);
     },
 
-    /**
-     * Sends an HTTP PUT request.
-     * @param {string} url - The URL to send the request to.
-     * @param {Object} headers - The headers to include in the request.
-     * @param data - The data to send with the request.
-     * @param {Object} extra - Extra options to pass to the interceptor.
-     * @returns {Promise<{status: number, headers: {}, body: string}>} The response from the request.
-     */
     async put(url, headers, data, extra) {
         return this.sendRequest('PUT', url, headers, data, extra);
     },
 
-    /**
-     * Sends an HTTP PATCH request.
-     * @param {string} url - The URL to send the request to.
-     * @param {Object} headers - The headers to include in the request.
-     * @param data - The data to send with the request.
-     * @param {Object} extra - Extra options to pass to the interceptor.
-     * @returns {Promise<{status: number, headers: {}, body: string}>} The response from the request.
-     */
     async patch(url, headers, data, extra) {
         return this.sendRequest('PATCH', url, headers, data, extra);
     },
 
-    /**
-     * Sends an HTTP DELETE request.
-     * @param {string} url - The URL to send the request to.
-     * @param {Object} headers - The headers to include in the request.
-     * @param {Object} extra - Extra options to pass to the interceptor.
-     * @returns {Promise<{status: number, headers: {}, body: string}>} The response from the request.
-     */
     async delete(url, headers, extra) {
         return this.sendRequest('DELETE', url, headers, extra);
     },
 
-    /**
-     * Sets cookies for a specific URL.
-     * @param {string} url - The URL to set the cookies for.
-     * @param {Cookie[]} cookies - The cookies to set.
-     */
     setCookies(url, cookies) {
         sendMessage({
             method: 'cookie',
@@ -584,11 +363,6 @@ let Network = {
         });
     },
 
-    /**
-     * Retrieves cookies for a specific URL.
-     * @param {string} url - The URL to get the cookies from.
-     * @returns {Promise<Cookie[]>} The cookies for the given URL.
-     */
     getCookies(url) {
         return sendMessage({
             method: 'cookie',
@@ -597,10 +371,6 @@ let Network = {
         });
     },
 
-    /**
-     * Deletes cookies for a specific URL.
-     * @param {string} url - The URL to delete the cookies from.
-     */
     deleteCookies(url) {
         sendMessage({
             method: 'cookie',
@@ -610,13 +380,6 @@ let Network = {
     },
 };
 
-/**
- * [fetch] function for sending HTTP requests. Same api as the browser fetch.
- * @param url {string}
- * @param [options] {{method?: string, headers?: Object, body?: any}}
- * @returns {Promise<{ok: boolean, status: number, statusText: string, headers: {}, arrayBuffer: (function(): Promise<ArrayBuffer>), text: (function(): Promise<string>), json: (function(): Promise<any>)}>}
- * @since 1.2.0
- */
 async function fetch(url, options) {
     let method = 'GET';
     let headers = {};
@@ -641,18 +404,11 @@ async function fetch(url, options) {
     }
 }
 
-/**
- * HtmlDocument class for parsing HTML and querying elements.
- */
 class HtmlDocument {
     static _key = 0;
 
     key = 0;
 
-    /**
-     * Constructor for HtmlDocument.
-     * @param {string} html - The HTML string to parse.
-     */
     constructor(html) {
         this.key = HtmlDocument._key;
         HtmlDocument._key++;
@@ -664,11 +420,6 @@ class HtmlDocument {
         })
     }
 
-    /**
-     * Query a single element from the HTML document.
-     * @param {string} query - The query string.
-     * @returns {HtmlElement | null} The first matching element.
-     */
     querySelector(query) {
         let k = sendMessage({
             method: "html",
@@ -680,11 +431,6 @@ class HtmlDocument {
         return new HtmlElement(k, this.key);
     }
 
-    /**
-     * Query all matching elements from the HTML document.
-     * @param {string} query - The query string.
-     * @returns {HtmlElement[]} An array of matching elements.
-     */
     querySelectorAll(query) {
         let ks = sendMessage({
             method: "html",
@@ -695,10 +441,6 @@ class HtmlDocument {
         return ks.map(k => new HtmlElement(k, this.key));
     }
 
-    /**
-     * Dispose the HTML document.
-     * This should be called when the document is no longer needed.
-     */
     dispose() {
         sendMessage({
             method: "html",
@@ -707,11 +449,6 @@ class HtmlDocument {
         })
     }
 
-    /**
-     * Get the element by its id.
-     * @param id {string}
-     * @returns {HtmlElement|null}
-     */
     getElementById(id) {
         let k = sendMessage({
             method: "html",
@@ -724,28 +461,16 @@ class HtmlDocument {
     }
 }
 
-/**
- * HtmlDom class for interacting with HTML elements.
- */
 class HtmlElement {
     key = 0;
 
     doc = 0;
 
-    /**
-     * Constructor for HtmlDom.
-     * @param {number} k - The key of the element.
-     * @param {number} doc - The key of the document.
-     */
     constructor(k, doc) {
         this.key = k;
         this.doc = doc;
     }
 
-    /**
-     * Get the text content of the element.
-     * @returns {string} The text content.
-     */
     get text() {
         return sendMessage({
             method: "html",
@@ -755,10 +480,6 @@ class HtmlElement {
         })
     }
 
-    /**
-     * Get the attributes of the element.
-     * @returns {Object} The attributes.
-     */
     get attributes() {
         return sendMessage({
             method: "html",
@@ -768,11 +489,6 @@ class HtmlElement {
         })
     }
 
-    /**
-     * Query a single element from the current element.
-     * @param {string} query - The query string.
-     * @returns {HtmlElement} The first matching element.
-     */
     querySelector(query) {
         let k = sendMessage({
             method: "html",
@@ -785,11 +501,6 @@ class HtmlElement {
         return new HtmlElement(k, this.doc);
     }
 
-    /**
-     * Query all matching elements from the current element.
-     * @param {string} query - The query string.
-     * @returns {HtmlElement[]} An array of matching elements.
-     */
     querySelectorAll(query) {
         let ks = sendMessage({
             method: "html",
@@ -801,10 +512,6 @@ class HtmlElement {
         return ks.map(k => new HtmlElement(k, this.doc));
     }
 
-    /**
-     * Get the children of the current element.
-     * @returns {HtmlElement[]} An array of child elements.
-     */
     get children() {
         let ks = sendMessage({
             method: "html",
@@ -815,10 +522,6 @@ class HtmlElement {
         return ks.map(k => new HtmlElement(k, this.doc));
     }
 
-    /**
-     * Get the nodes of the current element.
-     * @returns {HtmlNode[]} An array of nodes.
-     */
     get nodes() {
         let ks = sendMessage({
             method: "html",
@@ -829,10 +532,6 @@ class HtmlElement {
         return ks.map(k => new HtmlNode(k, this.doc));
     }
 
-    /**
-     * Get inner HTML of the element.
-     * @returns {string} The inner HTML.
-     */
     get innerHTML() {
         return sendMessage({
             method: "html",
@@ -842,10 +541,6 @@ class HtmlElement {
         })
     }
 
-    /**
-     * Get parent element of the element. If the element has no parent, return null.
-     * @returns {HtmlElement|null}
-     */
     get parent() {
         let k = sendMessage({
             method: "html",
@@ -857,10 +552,6 @@ class HtmlElement {
         return new HtmlElement(k, this.doc);
     }
 
-    /**
-     * Get class names of the element.
-     * @returns {string[]} An array of class names.
-     */
     get classNames() {
         return sendMessage({
             method: "html",
@@ -870,10 +561,6 @@ class HtmlElement {
         })
     }
 
-    /**
-     * Get id of the element.
-     * @returns {string | null} The id of the element.
-     */
     get id() {
         return sendMessage({
             method: "html",
@@ -883,10 +570,6 @@ class HtmlElement {
         })
     }
 
-    /**
-     * Get local name of the element.
-     * @returns {string} The tag name of the element.
-     */
     get localName() {
         return sendMessage({
             method: "html",
@@ -896,10 +579,6 @@ class HtmlElement {
         })
     }
 
-    /**
-     * Get the previous sibling element of the element. If the element has no previous sibling, return null.
-     * @returns {HtmlElement|null}
-     */
     get previousElementSibling() {
         let k = sendMessage({
             method: "html",
@@ -911,10 +590,6 @@ class HtmlElement {
         return new HtmlElement(k, this.doc);
     }
 
-    /**
-     * Get the next sibling element of the element. If the element has no next sibling, return null.
-     * @returns {HtmlElement|null}
-     */
     get nextElementSibling() {
         let k = sendMessage({
             method: "html",
@@ -937,10 +612,6 @@ class HtmlNode {
         this.doc = doc;
     }
 
-    /**
-     * Get the text content of the node.
-     * @returns {string} The text content.
-     */
     get text() {
         return sendMessage({
             method: "html",
@@ -950,10 +621,6 @@ class HtmlNode {
         })
     }
 
-    /**
-     * Get the type of the node.
-     * @returns {string} The type of the node. ("text", "element", "comment", "document", "unknown")
-     */
     get type() {
         return sendMessage({
             method: "html",
@@ -963,10 +630,6 @@ class HtmlNode {
         })
     }
 
-    /**
-     * Convert the node to an HtmlElement. If the node is not an element, return null.
-     * @returns {HtmlElement|null}
-     */
     toElement() {
         let k = sendMessage({
             method: "html",
@@ -1000,21 +663,6 @@ let console = {
     },
 };
 
-/**
- * Create a comic object
- * @param id {string}
- * @param title {string}
- * @param subtitle {string}
- * @param subTitle {string} - equal to subtitle
- * @param cover {string}
- * @param tags {string[]}
- * @param description {string}
- * @param maxPage {number?}
- * @param language {string?}
- * @param favoriteId {string?} - Only set this field if the comic is from favorites page
- * @param stars {number?} - 0-5, double
- * @constructor
- */
 function Comic({id, title, subtitle, subTitle, cover, tags, description, maxPage, language, favoriteId, stars}) {
     this.id = id;
     this.title = title;
@@ -1029,31 +677,6 @@ function Comic({id, title, subtitle, subTitle, cover, tags, description, maxPage
     this.stars = stars;
 }
 
-/**
- * Create a comic details object
- * @param title {string}
- * @param subtitle {string}
- * @param subTitle {string} - equal to subtitle
- * @param cover {string}
- * @param description {string?}
- * @param tags {Map<string, string[]> | {} | null | undefined}
- * @param chapters {Map<string, string> | {} | null | undefined} - key: chapter id, value: chapter title
- * @param isFavorite {boolean | null | undefined} - favorite status.
- * @param subId {string?} - a param which is passed to comments api
- * @param thumbnails {string[]?} - for multiple page thumbnails, set this to null, and use `loadThumbnails` api to load thumbnails
- * @param recommend {Comic[]?} - related comics
- * @param commentCount {number?}
- * @param likesCount {number?}
- * @param isLiked {boolean?}
- * @param uploader {string?}
- * @param updateTime {string?}
- * @param uploadTime {string?}
- * @param url {string?}
- * @param stars {number?} - 0-5, double
- * @param maxPage {number?}
- * @param comments {Comment[]?}- `since 1.0.7` App will display comments in the details page.
- * @constructor
- */
 function ComicDetails({title, subtitle, subTitle, cover, description, tags, chapters, isFavorite, subId, thumbnails, recommend, commentCount, likesCount, isLiked, uploader, updateTime, uploadTime, url, stars, maxPage, comments}) {
     this.title = title;
     this.subtitle = subtitle ?? subTitle;
@@ -1077,19 +700,6 @@ function ComicDetails({title, subtitle, subTitle, cover, description, tags, chap
     this.comments = comments;
 }
 
-/**
- * Create a comment object
- * @param userName {string}
- * @param avatar {string?}
- * @param content {string}
- * @param time {string?}
- * @param replyCount {number?}
- * @param id {string?}
- * @param isLiked {boolean?}
- * @param score {number?}
- * @param voteStatus {number?} - 1: upvote, -1: downvote, 0: none
- * @constructor
- */
 function Comment({userName, avatar, content, time, replyCount, id, isLiked, score, voteStatus}) {
     this.userName = userName;
     this.avatar = avatar;
@@ -1102,23 +712,6 @@ function Comment({userName, avatar, content, time, replyCount, id, isLiked, scor
     this.voteStatus = voteStatus;
 }
 
-/**
- * Create image loading config
- * @param url {string?}
- * @param method {string?} - http method, uppercase
- * @param data {any} - request data, may be null
- * @param headers {Object?} - request headers
- * @param onResponse {((ArrayBuffer) => ArrayBuffer)?} - modify response data
- * @param modifyImage {string?}
- *  A js script string.
- *  The script will be executed in a new Isolate.
- *  A function named `modifyImage` should be defined in the script, which receives an [Image] as the only argument, and returns an [Image]..
- * @param onLoadFailed {(() => ImageLoadingConfig)?} - called when the image loading failed
- * @constructor
- * @since 1.0.5
- *
- * To keep the compatibility with the old version, do not use the constructor. Consider creating a new object with the properties directly.
- */
 function ImageLoadingConfig({url, method, data, headers, onResponse, modifyImage, onLoadFailed}) {
     this.url = url;
     this.method = method;
@@ -1140,11 +733,6 @@ class ComicSource {
 
     url = ""
 
-    /**
-     * load data with its key
-     * @param {string} dataKey
-     * @returns {any}
-     */
     loadData(dataKey) {
         return sendMessage({
             method: 'load_data',
@@ -1153,11 +741,6 @@ class ComicSource {
         })
     }
 
-    /**
-     * load a setting with its key
-     * @param key {string}
-     * @returns {any}
-     */
     loadSetting(key) {
         return sendMessage({
             method: 'load_setting',
@@ -1166,11 +749,6 @@ class ComicSource {
         })
     }
 
-    /**
-     * save data
-     * @param {string} dataKey
-     * @param data
-     */
     saveData(dataKey, data) {
         return sendMessage({
             method: 'save_data',
@@ -1180,10 +758,6 @@ class ComicSource {
         })
     }
 
-    /**
-     * delete data
-     * @param {string} dataKey
-     */
     deleteData(dataKey) {
         return sendMessage({
             method: 'delete_data',
@@ -1192,10 +766,6 @@ class ComicSource {
         })
     }
 
-    /**
-     *
-     * @returns {boolean}
-     */
     get isLogged() {
         return sendMessage({
             method: 'isLogged',
@@ -1205,12 +775,6 @@ class ComicSource {
 
     translation = {}
 
-    /**
-     * Translate given string with the current locale using the translation object.
-     * @param key {string}
-     * @returns {string}
-     * @since 1.2.5
-     */
     translate(key) {
         let locale = APP.locale;
         return this.translation[locale]?.[key] ?? key;
@@ -1221,8 +785,6 @@ class ComicSource {
     static sources = {}
 }
 
-/// A reference to dart object.
-/// The api can only be used in the comic.onImageLoad.modifyImage function
 class Image {
     key = 0;
 
@@ -1230,14 +792,6 @@ class Image {
         this.key = key;
     }
 
-    /**
-     * Copy the specified range of the image
-     * @param x
-     * @param y
-     * @param width
-     * @param height
-     * @returns {Image|null}
-     */
     copyRange(x, y, width, height) {
         let key = sendMessage({
             method: "image",
@@ -1252,10 +806,6 @@ class Image {
         return new Image(key);
     }
 
-    /**
-     * Copy the image and rotate 90 degrees
-     * @returns {Image|null}
-     */
     copyAndRotate90() {
         let key = sendMessage({
             method: "image",
@@ -1266,12 +816,6 @@ class Image {
         return new Image(key);
     }
 
-    /**
-     * fill [image] to this image at (x, y)
-     * @param x
-     * @param y
-     * @param image
-     */
     fillImageAt(x, y, image) {
         sendMessage({
             method: "image",
@@ -1283,16 +827,6 @@ class Image {
         })
     }
 
-    /**
-     * fill [image] with range(srcX, srcY, width, height) to this image at (x, y)
-     * @param x
-     * @param y
-     * @param image
-     * @param srcX
-     * @param srcY
-     * @param width
-     * @param height
-     */
     fillImageRangeAt(x, y, image, srcX, srcY, width, height) {
         sendMessage({
             method: "image",
@@ -1335,15 +869,7 @@ class Image {
     }
 }
 
-/**
- * UI related apis
- * @since 1.2.0
- */
 let UI = {
-    /**
-     * Show a message
-     * @param message {string}
-     */
     showMessage: (message) => {
         sendMessage({
             method: 'UI',
@@ -1352,14 +878,6 @@ let UI = {
         })
     },
 
-    /**
-     * Show a dialog. Any action will close the dialog.
-     * @param title {string}
-     * @param content {string}
-     * @param actions {{text:string, callback: () => void | Promise<void>, style: "text"|"filled"|"danger"}[]} - If callback returns a promise, the button will show a loading indicator until the promise is resolved.
-     * @returns {Promise<void>} - Resolved when the dialog is closed.
-     * @since 1.2.1
-     */
     showDialog: (title, content, actions) => {
         sendMessage({
             method: 'UI',
@@ -1370,10 +888,6 @@ let UI = {
         })
     },
 
-    /**
-     * Open [url] in external browser
-     * @param url {string}
-     */
     launchUrl: (url) => {
         sendMessage({
             method: 'UI',
@@ -1382,12 +896,6 @@ let UI = {
         })
     },
 
-    /**
-     * Show a loading dialog.
-     * @param onCancel {() => void | null | undefined} - Called when the loading dialog is canceled. If [onCancel] is null, the dialog cannot be canceled by the user.
-     * @returns {number} - A number that can be used to cancel the loading dialog.
-     * @since 1.2.1
-     */
     showLoading: (onCancel) => {
         return sendMessage({
             method: 'UI',
@@ -1396,11 +904,6 @@ let UI = {
         })
     },
 
-    /**
-     * Cancel a loading dialog.
-     * @param id {number} - returned by [showLoading]
-     * @since 1.2.1
-     */
     cancelLoading: (id) => {
         sendMessage({
             method: 'UI',
@@ -1409,13 +912,6 @@ let UI = {
         })
     },
 
-    /**
-     * Show an input dialog
-     * @param title {string}
-     * @param validator {(string) => string | null | undefined} - A function that validates the input. If the function returns a string, the dialog will show the error message.
-     * @param image {string | ArrayBuffer | null | undefined} - Since 1.4.6, you can pass an image url to show an image in the dialog. Since 1.5.3, you can also pass an ArrayBuffer to show a custom image.
-     * @returns {Promise<string | null>} - The input value. If the dialog is canceled, return null.
-     */
     showInputDialog: (title, validator, image) => {
         return sendMessage({
             method: 'UI',
@@ -1426,13 +922,6 @@ let UI = {
         })
     },
 
-    /**
-     * Show a select dialog
-     * @param title {string}
-     * @param options {string[]}
-     * @param initialIndex {number?}
-     * @returns {Promise<number | null>} - The selected index. If the dialog is canceled, return null.
-     */
     showSelectDialog: (title, options, initialIndex) => {
         return sendMessage({
             method: 'UI',
@@ -1444,33 +933,17 @@ let UI = {
     }
 }
 
-/**
- * App related apis
- * @since 1.2.1
- */
 let APP = {
-    /**
-     * Get the app version
-     * @returns {string} - The app version
-     */
     get version() {
-        return appVersion // defined in the engine
+        return appVersion
     },
 
-    /**
-     * Get current app locale
-     * @returns {string} - The app locale, in the format of [languageCode]_[countryCode]
-     */
     get locale() {
         return sendMessage({
             method: 'getLocale'
         })
     },
 
-    /**
-     * Get current running platform
-     * @returns {string} - The platform name, "android", "ios", "windows", "macos", "linux"
-     */
     get platform() {
         return sendMessage({
             method: 'getPlatform'
@@ -1478,13 +951,6 @@ let APP = {
     }
 }
 
-/**
- * Set clipboard text
- * @param text {string}
- * @returns {Promise<void>}
- * 
- * @since 1.3.4
- */
 function setClipboard(text) {
     return sendMessage({
         method: 'setClipboard',
@@ -1492,25 +958,12 @@ function setClipboard(text) {
     })
 }
 
-/**
- * Get clipboard text
- * @returns {Promise<string>}
- * 
- * @since 1.3.4
- */
 function getClipboard() {
     return sendMessage({
         method: 'getClipboard'
     })
 }
 
-/**
- * Compute a function with arguments. The function will be executed in the engine pool which is not in the main thread.
- * @param func {string} - A js code string which can be evaluated to a function. The function will receive the args as its only argument.
- * @param args {any[]} - The arguments to pass to the function.
- * @returns {Promise<any>} - The result of the function.
- * @since 1.5.0
- */
 function compute(func, ...args) {
     return sendMessage({
         method: 'compute',

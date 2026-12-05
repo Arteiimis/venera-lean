@@ -234,8 +234,6 @@ class AppDio extends DioForNative {
     }
   }
 
-  /// Transport used by new instances. Tests that run where the native rhttp
-  /// library cannot be loaded substitute dio's own `HttpClient` adapter.
   @visibleForTesting
   static HttpClientAdapter Function()? adapterOverride;
 
@@ -392,10 +390,6 @@ class RHttpAdapter implements HttpClientAdapter {
     final client = rhttp.RhttpClient.create(settings: settings);
     _clientSettingsKey = key;
     _sharedClient = client;
-    // A source/image request creates its own AppDio. Share the native client
-    // so those requests can reuse TCP/TLS connections. Dropping the old client
-    // on a settings change lets rhttp release it when no request retains it;
-    // disposing it here could interrupt an in-flight response stream.
     try {
       return await client;
     } catch (_) {

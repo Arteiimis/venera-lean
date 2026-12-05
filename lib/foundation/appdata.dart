@@ -40,7 +40,6 @@ class Appdata with Init {
     if (searchRecords.length > 50) searchRecords.removeLast();
     searchHistory.remove(entry.keyword);
     searchHistory.insert(0, entry.keyword);
-    // Keep the keyword history independently of source/options variants.
     if (searchHistory.length > 50) searchHistory.removeLast();
     _searchProgressDirty = true;
     unawaited(saveData(false));
@@ -58,7 +57,6 @@ class Appdata with Init {
     });
   }
 
-  /// Persist progress locally while scrolling; sync once on leaving a search.
   Future<void> flushSearchProgress() async {
     _searchSaveTimer?.cancel();
     _searchSaveTimer = null;
@@ -66,7 +64,6 @@ class Appdata with Init {
       _searchProgressDirty = false;
       await saveData();
     }
-    // rememberSearch saves in the background; wait for that write as well.
     await _pendingSave;
   }
 
@@ -338,7 +335,6 @@ class Appdata with Init {
     return result;
   }
 
-  /// Following fields are related to device-specific data and should not be synced.
   static const _disableSync = [
     "proxy",
     "authorizationRequired",
@@ -352,7 +348,6 @@ class Appdata with Init {
     ReaderOrientationBehavior.settingKey,
   ];
 
-  /// Sync data from another device
   void syncData(
     Map<String, dynamic> data, {
     bool persist = true,
@@ -513,15 +508,15 @@ class Settings with ChangeNotifier {
   }
 
   final _data = <String, dynamic>{
-    'comicDisplayMode': 'detailed', // detailed, brief
+    'comicDisplayMode': 'detailed',
     'homeLayout': <String, dynamic>{},
-    'comicTileScale': 1.00, // 0.75-1.25
-    'color': 'system', // system, preset name, custom
+    'comicTileScale': 1.00,
+    'color': 'system',
     'customThemeColor': 0xff2196f3,
-    'theme_mode': 'system', // light, dark, system
-    'newFavoriteAddTo': 'end', // start, end
-    'moveFavoriteAfterRead': 'none', // none, end, start
-    'proxy': 'system', // direct, system, proxy string
+    'theme_mode': 'system',
+    'newFavoriteAddTo': 'end',
+    'moveFavoriteAfterRead': 'none',
+    'proxy': 'system',
     'explore_pages': [],
     'categories': [],
     'favorites': [],
@@ -531,51 +526,50 @@ class Settings with ChangeNotifier {
     'blockedWords': [],
     'blockedCommentWords': [],
     'defaultSearchTarget': null,
-    'autoPageTurningInterval': 5, // in seconds
-    'readerMode': 'galleryLeftToRight', // values of [ReaderMode]
+    'autoPageTurningInterval': 5,
+    'readerMode': 'galleryLeftToRight',
     'readerTwoPageSpread': false,
     'readerSpreadOverrides': <String, dynamic>{},
-    'readerScreenPicNumberForLandscape': 1, // 1 - 5
-    'readerScreenPicNumberForPortrait': 1, // 1 - 5
+    'readerScreenPicNumberForLandscape': 1,
+    'readerScreenPicNumberForPortrait': 1,
     'enableTapToTurnPages': true,
     'reverseTapToTurnPages': false,
     'enablePageAnimation': true,
     'flashWhiteScreenOnPageTurn': false,
     'convertTraditionalToSimplified': false,
-    'language': 'system', // system, zh-CN, zh-TW, en-US
-    'cacheSize': 2048, // in MB
+    'language': 'system',
+    'cacheSize': 2048,
     'cacheRetentionDays': 7,
-    // Extraction budget in MB; may be raised or granted once per download.
     Appdata.archiveLimitSettingKey: 1024,
     'autoUpdateComicSources': false,
     'downloadThreads': 5,
     'enableLongPressToZoom': true,
-    'longPressZoomPosition': "press", // press, center
+    'longPressZoomPosition': "press",
     'checkUpdateOnStart': true,
     'limitImageWidth': true,
     'readerWaterfall': false,
-    'webdav': [], // empty means not configured
-    "disableSyncFields": "", // "field1, field2, ..."
+    'webdav': [],
+    "disableSyncFields": "",
     'dataVersion': 0,
     'quickFavorite': null,
     'enableTurnPageByVolumeKey': true,
     'enableClockAndBatteryInfoInReader': true,
-    'quickCollectImage': 'No', // No, DoubleTap, Swipe
+    'quickCollectImage': 'No',
     'authorizationRequired': false,
-    'onClickFavorite': 'viewDetail', // viewDetail, read
+    'onClickFavorite': 'viewDetail',
     'enableDnsOverrides': false,
     'dnsOverrides': {},
     'enableCustomImageProcessing': false,
     'customImageProcessing': defaultCustomImageProcessing,
     'sni': true,
-    'autoAddLanguageFilter': 'none', // none, chinese, english, japanese
+    'autoAddLanguageFilter': 'none',
     'comicSourceListUrl': _defaultSourceListUrl,
     'comicSourceLibraries': <Map<String, dynamic>>[],
     'comicSourceProvenance': <String, dynamic>{},
     'comicSourceOrder': <String>[],
     'preloadImageCount': 4,
     'initialPage': '0',
-    'comicListDisplayMode': 'paging', // paging, continuous
+    'comicListDisplayMode': 'paging',
     'showPageNumberInReader': true,
     'showSingleImageOnFirstPage': false,
     'enableDoubleTapToZoom': true,
@@ -591,16 +585,16 @@ class Settings with ChangeNotifier {
     'deviceSpecificSettings': <String, Map<String, dynamic>>{},
     'deviceId': '',
     'ignoreBadCertificate': false,
-    'readerScrollSpeed': 1.0, // 0.5 - 3.0
+    'readerScrollSpeed': 1.0,
     'localFavoritesFirst': true,
     'autoCloseFavoritePanel': false,
     'favoriteFolderTitleAction': 'openSidebar',
-    'showChapterComments': true, // show chapter comments in reader
+    'showChapterComments': true,
     'showChapterCommentsAtEnd':
-        false, // show chapter comments at end of chapter
-    'readerBackground': 'theme', // theme, white, gray, black, sepia
-    'readerNightMode': 'none', // none, warm, dark, red
-    'readerNightModeIntensity': 0.25, // 0.0 - 0.8
+        false,
+    'readerBackground': 'theme',
+    'readerNightMode': 'none',
+    'readerNightModeIntensity': 0.25,
     'removeReadLaterOnComplete': true,
     'hideDuplicateChapters': true,
   };

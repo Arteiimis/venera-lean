@@ -3,7 +3,6 @@ import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/network/cache.dart';
 import 'package:venera/utils/chapter_navigation.dart';
 
-// Verified against the site's chapter 89 links on 2026-10-17.
 const chapters = ComicChapters.grouped({
   '连载': {
     'https://www.manhuaren.com/m103988/': '第90话',

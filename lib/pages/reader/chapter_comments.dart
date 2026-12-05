@@ -380,7 +380,6 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
           if (widget.comment.score != null &&
               widget.source.likeCommentFunc != null)
             buildLike(),
-          // Only show reply button if comment has both id and replyCount
           if (widget.comment.replyCount != null && widget.comment.id != null) 
             buildReply(),
         ],
@@ -401,7 +400,6 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          // Get the parent page's widget to access comicTitle and chapterTitle
           var parentState = context.findAncestorStateOfType<_ChapterCommentsPageState>();
           showSideBar(
             context,
@@ -592,7 +590,6 @@ class _CommentContent extends StatelessWidget {
   }
 }
 
-/// Embedded chapter comments page for displaying at end of chapter in gallery mode.
 class _EmbeddedChapterCommentsPage extends StatefulWidget {
   const _EmbeddedChapterCommentsPage({
     required this.comicId,

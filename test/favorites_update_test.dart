@@ -103,7 +103,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(task.cancelRequested, isFalse);
       expect(task.isRunning, isTrue);
-      // Removing a membership while minimized must not recreate it on completion.
       manager.deleteComicWithId('Second', '1', ComicType.fromKey(source.key));
       source.gate!.complete();
       await tester.pump();

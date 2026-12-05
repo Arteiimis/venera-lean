@@ -31,8 +31,6 @@ enum ChapterReadingOrder {
   }
 }
 
-/// A verified chapter-ID relation from the page the source already fetched.
-/// No title/ID-number inference, script execution or additional requests.
 class ChapterNavigation {
   const ChapterNavigation({required this.previous, required this.next});
   final int? previous;
@@ -116,7 +114,6 @@ class ChapterNavigation {
       if (matches.length != 1 || matches.single == current) return null;
       targets.putIfAbsent(forward, () => {}).add(matches.single);
     }
-    // An absent link is not evidence that the current chapter is a boundary.
     if (!targets.containsKey(false) ||
         !targets.containsKey(true) ||
         targets.values.any((values) => values.length != 1)) {
@@ -138,7 +135,6 @@ class ChapterNavigation {
     final id = chapters.ids.elementAt(current - 1);
     final uri = Uri.tryParse(id);
     if (uri == null || pageKey(id) == null) return null;
-    // Some sources append a slash to an ID which already ends in a slash.
     for (final path in {
       uri.path,
       '${uri.path}/',

@@ -130,6 +130,7 @@ String _status(BackgroundTask task) => switch (task.status) {
         : task.message == 'Paused'
         ? 'Paused'.tl
         : 'Running in background'.tl,
+  BackgroundTaskStatus.waiting => 'Waiting for approval'.tl,
   BackgroundTaskStatus.completed =>
     task.onOpenResult != null
         ? (task.resultLabel ?? 'View result').tl
@@ -260,6 +261,15 @@ Future<void> showBackgroundTask(
             ),
           ),
           actions: [
+            if (task.actionLabel != null && task.onAction != null)
+              FilledButton(
+                key: const Key('background-task-action'),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  task.onAction?.call();
+                },
+                child: Text(task.actionLabel!.tl),
+              ),
             if (task.isRunning && task.cancellable)
               TextButton(
                 onPressed: task.cancelRequested ? null : task.requestCancel,
@@ -345,6 +355,8 @@ Future<void> _showBackgroundTasks(
                           leading: Icon(
                             task.isRunning
                                 ? Icons.sync
+                                : task.isWaiting
+                                ? Icons.hourglass_empty
                                 : task.status == BackgroundTaskStatus.failed
                                 ? Icons.error_outline
                                 : Icons.check_circle_outline,
@@ -378,7 +390,14 @@ Future<void> _showBackgroundTasks(
                                 ),
                             ],
                           ),
-                          trailing: openResult
+                          trailing:
+                              task.actionLabel != null && task.onAction != null
+                              ? TextButton(
+                                  key: const Key('background-task-action'),
+                                  onPressed: task.onAction,
+                                  child: Text(task.actionLabel!.tl),
+                                )
+                              : openResult
                               ? IconButton(
                                   tooltip: 'View task'.tl,
                                   icon: const Icon(Icons.info_outline),

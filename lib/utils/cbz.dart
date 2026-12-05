@@ -150,7 +150,11 @@ abstract class CBZ {
   }
 
   static Future<void> extractArchive(File file, Directory out) async {
-    await ArchiveSecurity.extract(file, out);
+    await ArchiveSecurity.extract(
+      file,
+      out,
+      limits: ArchiveLimits.fromSettings(),
+    );
   }
 
   static Future<LocalComic> import(File file) async {

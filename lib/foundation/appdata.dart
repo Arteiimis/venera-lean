@@ -16,6 +16,10 @@ import 'package:venera/utils/atomic_file.dart';
 class Appdata with Init {
   Appdata._create();
 
+  /// Extraction budget in MiB. Owned here because device-specific settings
+  /// list keys, while [ArchiveLimits] reads it through this constant.
+  static const archiveLimitSettingKey = 'archiveMaxExpandedMB';
+
   final Settings settings = Settings._create();
 
   var searchHistory = <String>[];
@@ -342,6 +346,7 @@ class Appdata with Init {
     "webdav",
     "disableSyncFields",
     "deviceId",
+    archiveLimitSettingKey,
     "rememberReaderOrientation",
     "rememberReaderOrientationPerComic",
     ReaderOrientationBehavior.settingKey,
@@ -540,6 +545,8 @@ class Settings with ChangeNotifier {
     'language': 'system', // system, zh-CN, zh-TW, en-US
     'cacheSize': 2048, // in MB
     'cacheRetentionDays': 7,
+    // Extraction budget in MB; may be raised or granted once per download.
+    Appdata.archiveLimitSettingKey: 1024,
     'autoUpdateComicSources': false,
     'downloadThreads': 5,
     'enableLongPressToZoom': true,

@@ -71,6 +71,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a waiting job does not keep the entry spinning', (tester) async {
+    final task = BackgroundTasks.instance.start('waiting', 'Waiting')
+      ..markWaiting(actionLabel: 'Allow once', onAction: () {});
+    await tester.pumpWidget(_host());
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byIcon(Icons.sync), findsNothing);
+    expect(find.byIcon(Icons.task_alt), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BackgroundTaskEntryIcon),
+        matching: find.byType(RotationTransition),
+      ),
+      findsNothing,
+    );
+    expect(tester.binding.transientCallbackCount, 0);
+    task.finish();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('reduced motion keeps the running glyph still', (tester) async {
     BackgroundTasks.instance.start('still', 'Still');
     await tester.pumpWidget(_host(reduceMotion: true));

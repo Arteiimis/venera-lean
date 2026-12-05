@@ -4,6 +4,7 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/network/download.dart';
+import 'package:venera/utils/archive_security.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/translations.dart';
 
@@ -76,6 +77,7 @@ class _DownloadingPageState extends State<DownloadingPage> {
       speed = LocalManager().downloadingTasks.first.speed;
     }
     var first = LocalManager().downloadingTasks.firstOrNull;
+    final parked = first?.awaitingArchiveLimitApproval == true;
     return Container(
       height: 48,
       decoration: BoxDecoration(
@@ -88,14 +90,19 @@ class _DownloadingPageState extends State<DownloadingPage> {
       ),
       child: Row(
         children: [
-          if (first?.isPaused == true && first?.isError != true)
+          if (first?.awaitingArchiveLimitApproval == true)
+            Text("Waiting for approval".tl, style: ts.s18.bold)
+          else if (first?.isPaused == true && first?.isError != true)
             Text("Paused".tl, style: ts.s18.bold)
           else if (first?.isError == true)
             Text("Error".tl, style: ts.s18.bold)
           else
             Text("${bytesToReadableString(speed)}/s", style: ts.s18.bold),
           const Spacer(),
-          if (first?.isPaused == true || first?.isError == true)
+          // Approval belongs to the task row: that button is per archive, while
+          // this bar only knows the queue head. Falling through to Start here
+          // would re-download an archive that is already on disk.
+          if (!parked && (first?.isPaused == true || first?.isError == true))
             OutlinedButton(
               child: Row(
                 children: [
@@ -111,7 +118,7 @@ class _DownloadingPageState extends State<DownloadingPage> {
                 first!.resume();
               },
             )
-          else if (first != null)
+          else if (!parked && first != null)
             OutlinedButton(
               child: Row(
                 children: [
@@ -137,6 +144,23 @@ class _DownloadTaskTile extends StatefulWidget {
 
   @override
   State<_DownloadTaskTile> createState() => _DownloadTaskTileState();
+}
+
+/// Explains a parked archive with the measured bytes instead of the plain
+/// task message, which the background panel uses.
+String _archiveLimitMessage(DownloadTask task) {
+  final required = bytesToReadableString(task.pendingArchiveRequiredBytes ?? 0);
+  final limit = bytesToReadableString(task.pendingArchiveLimitBytes ?? 0);
+  if (task.pendingArchiveLimitKind == ArchiveLimitKind.singleFile) {
+    return 'A file inside needs @size, above the @limit limit'.tlParams({
+      'size': required,
+      'limit': limit,
+    });
+  }
+  return 'Archive expands to @size, above the @limit limit'.tlParams({
+    'size': required,
+    'limit': limit,
+  });
 }
 
 class _DownloadTaskTileState extends State<_DownloadTaskTile> {
@@ -206,7 +230,13 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
                         maxLines: 2,
                       ),
                     ),
-                    if (task.isError)
+                    if (task.awaitingArchiveLimitApproval)
+                      TextButton(
+                        key: const Key('download-allow-once'),
+                        onPressed: task.allowArchiveLimitOnce,
+                        child: Text("Allow once".tl),
+                      )
+                    else if (task.isError)
                       IconButton(
                         tooltip: "Retry".tl,
                         icon: const Icon(Icons.refresh),
@@ -233,7 +263,13 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
                   ],
                 ),
                 const Spacer(),
-                if (!widget.task.isPaused || widget.task.isError)
+                if (task.awaitingArchiveLimitApproval)
+                  Text(
+                    _archiveLimitMessage(task),
+                    style: ts.s12.secondary(context),
+                    maxLines: 3,
+                  )
+                else if (!widget.task.isPaused || widget.task.isError)
                   Text(
                     widget.task.message,
                     style: ts.s12.secondary(context),

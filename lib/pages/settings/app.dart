@@ -113,6 +113,7 @@ class _AppSettingsState extends State<AppSettings> {
           ),
         ).toSliver(),
         const CacheRetentionSetting().toSliver(),
+        const ArchiveLimitSetting().toSliver(),
         const TaskStatusText(
           taskKey: 'cache-cleanup',
         ).paddingHorizontal(16).toSliver(),

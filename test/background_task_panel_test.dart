@@ -152,6 +152,48 @@ void main() {
   );
 
   testWidgets(
+    'a waiting task offers its action in the panel and in the details',
+    (tester) async {
+      var approvals = 0;
+      BackgroundTasks.instance
+          .start('waiting-job', 'Parked job')
+          .markWaiting(
+            message: 'Archive needs 3.00 GB (1.00 GB allowed)',
+            actionLabel: 'Allow once',
+            onAction: () => approvals++,
+          );
+      await tester.pumpWidget(_opener());
+      await tester.tap(find.text('Open tasks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Waiting for approval'), findsOneWidget);
+      expect(
+        find.text('Archive needs 3.00 GB (1.00 GB allowed)'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('background-task-action')));
+      await tester.pumpAndSettle();
+      expect(approvals, 1);
+
+      // The detail dialog exposes the same single action.
+      await tester.tap(find.text('Parked job'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byKey(const Key('background-task-action')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(approvals, 2);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'failed outcomes remain selectable and copyable in small dialogs',
     (tester) async {
       tester.view.physicalSize = const Size(640, 320);

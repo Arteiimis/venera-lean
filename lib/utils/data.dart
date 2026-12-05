@@ -197,7 +197,11 @@ Future<List<String>> importAppData(
   var cacheDir = Directory(cacheDirPath);
   await cacheDir.create(recursive: true);
   try {
-    await ArchiveSecurity.extract(file, cacheDir);
+    await ArchiveSecurity.extract(
+      file,
+      cacheDir,
+      limits: ArchiveLimits.fromSettings(),
+    );
     final isOwnBackup = _validateBackupManifest(
       cacheDir,
       allowUpstream: allowUpstream,
@@ -501,7 +505,11 @@ Future<void> importPicaData(File file) async {
   }
   cacheDir.createSync();
   try {
-    await ArchiveSecurity.extract(file, cacheDir);
+    await ArchiveSecurity.extract(
+      file,
+      cacheDir,
+      limits: ArchiveLimits.fromSettings(),
+    );
     var localFavoriteFile = cacheDir.joinFile("local_favorite.db");
     if (localFavoriteFile.existsSync()) {
       var db = sqlite3.open(localFavoriteFile.path);

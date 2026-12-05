@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 
-enum BackgroundTaskStatus { running, completed, failed, cancelled }
+enum BackgroundTaskStatus { running, waiting, completed, failed, cancelled }
 
 /// Aggregate attention state of the task registry.
 ///
@@ -34,6 +34,11 @@ class BackgroundTask extends ChangeNotifier {
   VoidCallback? onCancel;
   VoidCallback? onOpenResult;
   String? resultLabel;
+
+  /// One explicit user action this task offers, for example confirming an
+  /// archive size limit for a single download.
+  String? actionLabel;
+  VoidCallback? onAction;
   bool _pinned;
   bool _needsAttention = false;
 
@@ -55,6 +60,10 @@ class BackgroundTask extends ChangeNotifier {
   }
 
   bool get isRunning => status == BackgroundTaskStatus.running;
+
+  /// Parked on a user decision. Nothing is progressing, so the entry stops
+  /// spinning, but the job is neither finished nor failed yet.
+  bool get isWaiting => status == BackgroundTaskStatus.waiting;
   double? get progress => total == null || total! <= 0
       ? null
       : (completed / total!).clamp(0.0, 1.0);
@@ -85,8 +94,23 @@ class BackgroundTask extends ChangeNotifier {
     _notify();
   }
 
-  void finish({String? message}) {
+  /// Parks the task until the user confirms. [actionLabel] and [onAction] are
+  /// set by the owner and must be cleared once the decision is made.
+  void markWaiting({
+    String? message,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     if (!isRunning) return;
+    if (message != null) this.message = message;
+    this.actionLabel = actionLabel ?? this.actionLabel;
+    this.onAction = onAction ?? this.onAction;
+    status = BackgroundTaskStatus.waiting;
+    _notify();
+  }
+
+  void finish({String? message}) {
+    if (!isRunning && !isWaiting) return;
     if (message != null) this.message = message;
     status = cancelRequested
         ? BackgroundTaskStatus.cancelled
@@ -99,7 +123,7 @@ class BackgroundTask extends ChangeNotifier {
   }
 
   void fail(Object error) {
-    if (!isRunning) return;
+    if (!isRunning && !isWaiting) return;
     errors.add(error.toString());
     status = cancelRequested
         ? BackgroundTaskStatus.cancelled
@@ -174,7 +198,9 @@ class BackgroundTasks extends ChangeNotifier {
     late final BackgroundTask task;
     var recorded = false;
     task = BackgroundTask._(++_id, key, title, cancellable, pinned, () {
-      if (!task.isRunning && !recorded) {
+      // Waiting is not terminal: it has no finishedAt and must not overwrite
+      // the history of a completed attempt.
+      if (task.finishedAt != null && !recorded) {
         recorded = true;
         if (!key.startsWith('loading-dialog:') &&
             !key.startsWith('local-delete:')) {

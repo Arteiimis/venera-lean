@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
+// The archive package exports its own ArchiveLimitException.
+import 'package:archive/archive.dart' hide ArchiveLimitException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/utils/archive_security.dart';
 
@@ -69,5 +70,109 @@ void main() {
       throwsA(isA<FormatException>()),
     );
     await directory.delete(recursive: true);
+  });
+
+  test('inspection reports header sizes without extracting', () async {
+    final directory = await Directory.systemTemp.createTemp('venera-archive-');
+    final archive = await _zip('${directory.path}/inspect.zip', [
+      ArchiveFile.bytes('a.bin', List<int>.filled(1024, 1)),
+      ArchiveFile.bytes('b.bin', List<int>.filled(2048, 2)),
+    ], level: 0);
+    final inspection = await ArchiveSecurity.inspect(archive);
+    expect(inspection.entries, 2);
+    expect(inspection.totalBytes, 3072);
+    expect(inspection.largestEntryBytes, 2048);
+    expect(inspection.archiveBytes, archive.lengthSync());
+    expect(inspection.violation(ArchiveLimits.defaults), isNull);
+    // Planning an extraction must not touch the output directory.
+    expect(Directory('${directory.path}/out').existsSync(), isFalse);
+    await directory.delete(recursive: true);
+  });
+
+  test('custom limits report a confirmable exception', () async {
+    final directory = await Directory.systemTemp.createTemp('venera-archive-');
+    final archive = await _zip('${directory.path}/sizes.zip', [
+      ArchiveFile.bytes('a.bin', List<int>.filled(1024, 1)),
+      ArchiveFile.bytes('b.bin', List<int>.filled(2048, 2)),
+    ], level: 0);
+    const limits = ArchiveLimits(
+      maxTotalBytes: 1024,
+      maxSingleFileBytes: 4096,
+      maxArchiveBytes: 1024 * 1024,
+    );
+    await expectLater(
+      ArchiveSecurity.extractZip(
+        archive,
+        Directory('${directory.path}/out'),
+        limits: limits,
+      ),
+      throwsA(
+        isA<ArchiveLimitException>()
+            .having(
+              (ArchiveLimitException e) => e.kind,
+              'kind',
+              ArchiveLimitKind.totalExpanded,
+            )
+            .having((ArchiveLimitException e) => e.actual, 'actual', 3072)
+            .having((ArchiveLimitException e) => e.limit, 'limit', 1024)
+            .having(
+              (ArchiveLimitException e) => e.kind.isConfirmable,
+              'confirmable',
+              isTrue,
+            ),
+      ),
+    );
+    await directory.delete(recursive: true);
+  });
+
+  test('a one-off allowance covers exactly the inspected archive', () {
+    const inspection = ArchiveInspection(
+      entries: 3,
+      totalBytes: 5 * 1024 * 1024,
+      largestEntryBytes: 4 * 1024 * 1024,
+      archiveBytes: 1024 * 1024,
+    );
+    const limits = ArchiveLimits(
+      maxTotalBytes: 4 * 1024 * 1024,
+      maxSingleFileBytes: 4 * 1024 * 1024,
+      maxArchiveBytes: 1024 * 1024,
+    );
+    expect(inspection.violation(limits), ArchiveLimitKind.totalExpanded);
+
+    final allowed = limits.allowing(inspection);
+    expect(inspection.violation(allowed), isNull);
+
+    // One byte more is rejected again: approving grants a size, not a bypass.
+    const bigger = ArchiveInspection(
+      entries: 3,
+      totalBytes: 5 * 1024 * 1024 + 1,
+      largestEntryBytes: 4 * 1024 * 1024,
+      archiveBytes: 1024 * 1024,
+    );
+    expect(bigger.violation(allowed), ArchiveLimitKind.totalExpanded);
+    // Structural bounds never move.
+    expect(allowed.maxEntries, limits.maxEntries);
+    expect(allowed.maxCompressionRatio, limits.maxCompressionRatio);
+  });
+
+  test('the setting derives the sibling bounds', () {
+    expect(
+      ArchiveLimits.fromExpandedLimit(null).maxTotalBytes,
+      1024 * 1024 * 1024,
+    );
+    expect(ArchiveLimits.fromExpandedLimit(1).maxTotalBytes, 256 * 1024 * 1024);
+    expect(
+      ArchiveLimits.fromExpandedLimit(999999).maxTotalBytes,
+      65536 * 1024 * 1024,
+    );
+    final raised = ArchiveLimits.fromExpandedLimit(4096);
+    expect(raised.maxTotalBytes, 4 * 1024 * 1024 * 1024);
+    expect(raised.maxSingleFileBytes, 4 * 1024 * 1024 * 1024);
+    expect(raised.maxArchiveBytes, 4 * 1024 * 1024 * 1024);
+    // The default budget keeps the archive bound, but the per-file bound now
+    // follows the budget instead of staying at the old 256 MiB cap.
+    final defaults = ArchiveLimits.fromExpandedLimit(1024);
+    expect(defaults.maxSingleFileBytes, 1024 * 1024 * 1024);
+    expect(defaults.maxArchiveBytes, 2 * 1024 * 1024 * 1024);
   });
 }

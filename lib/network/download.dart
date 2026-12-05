@@ -62,23 +62,44 @@ abstract class DownloadTask with ChangeNotifier {
         'Download: $title',
         cancellable: true,
       )..onCancel = cancel;
+      _backgroundTask!.actionLabel = null;
+      _backgroundTask!.onAction = null;
+      _backgroundTask!.setPresentation(pinned: false);
     }
     _updateBackgroundTask(queued: queued);
   }
 
   void _updateBackgroundTask({bool queued = false}) {
     final task = _backgroundTask;
-    if (task == null || !task.isRunning) return;
-    task.update(
-      completed: completedUnits,
-      total: totalUnits,
-      message: task.cancelRequested
-          ? 'Cancelling...'
-          : queued
-          ? 'Queued'
-          : message,
-    );
-    if (isError && !task.cancelRequested) {
+    if (task == null) return;
+    final progressMessage = task.cancelRequested
+        ? 'Cancelling...'
+        : queued
+        ? 'Queued'
+        : message;
+    if (task.isRunning) {
+      task.update(
+        completed: completedUnits,
+        total: totalUnits,
+        message: progressMessage,
+      );
+    }
+    if (awaitingArchiveLimitApproval) {
+      // Park the entry instead of failing it: the archive is intact and only
+      // an explicit confirmation is missing. Pinned so pruning keeps it while
+      // the user decides; the owner clears both fields on any other outcome.
+      task.setPresentation(pinned: true);
+      task.markWaiting(
+        message: progressMessage,
+        actionLabel: 'Allow once',
+        onAction: allowArchiveLimitOnce,
+      );
+      return;
+    }
+    if (isError &&
+        !task.cancelRequested &&
+        (task.isRunning || task.isWaiting)) {
+      _clearBackgroundAction();
       task.onCancel = null;
       task.fail(message);
     }
@@ -90,6 +111,15 @@ abstract class DownloadTask with ChangeNotifier {
     _backgroundTask?.finish(message: 'Download completed');
   }
 
+  /// Drops a parked entry's action so it cannot fire after the fact.
+  void _clearBackgroundAction() {
+    final task = _backgroundTask;
+    if (task == null) return;
+    task.actionLabel = null;
+    task.onAction = null;
+    task.setPresentation(pinned: false);
+  }
+
   void failBackgroundTask(Object error) {
     _backgroundTask?.onCancel = null;
     _backgroundTask?.fail(error);
@@ -98,9 +128,11 @@ abstract class DownloadTask with ChangeNotifier {
   void _requestBackgroundCancellation() {
     _resumeRequested = false;
     final task = _backgroundTask;
-    if (task == null || !task.isRunning) return;
+    if (task == null || (!task.isRunning && !task.isWaiting)) return;
     task.cancelRequested = true;
-    task.update(message: 'Cancelling...');
+    if (task.isRunning) {
+      task.update(message: 'Cancelling...');
+    }
   }
 
   void _finishBackgroundCancellation() {
@@ -135,6 +167,22 @@ abstract class DownloadTask with ChangeNotifier {
   String? get cover;
 
   String get message;
+
+  /// Whether extraction stopped on the archive size budget and waits for the
+  /// user to allow that one archive. Only archive downloads use it.
+  bool get awaitingArchiveLimitApproval => false;
+
+  ArchiveLimitKind? get pendingArchiveLimitKind => null;
+
+  /// Bytes the pending archive needs, as recorded in its headers.
+  int? get pendingArchiveRequiredBytes => null;
+
+  /// The configured bound that stopped the pending archive.
+  int? get pendingArchiveLimitBytes => null;
+
+  /// Grants the pending archive once. Implementations ignore the call when
+  /// nothing waits for approval.
+  void allowArchiveLimitOnce() {}
 
   /// root path for the comic. If null, the task is not scheduled.
   String? path;
@@ -1401,8 +1449,16 @@ class ArchiveDownloadTask extends DownloadTask {
 
   /// Download comic by archive url
   ///
-  /// Currently only support zip file and comics without chapters
-  ArchiveDownloadTask(this.archiveUrl, this.comic, {this.replace = false}) {
+  /// Currently only support zip file and comics without chapters.
+  ///
+  /// [limits] overrides the device setting for this task. Production callers
+  /// leave it null; tests use it to exercise small budgets.
+  ArchiveDownloadTask(
+    this.archiveUrl,
+    this.comic, {
+    this.replace = false,
+    ArchiveLimits? limits,
+  }) : _configuredLimits = limits {
     source = ComicSource.find(comic.sourceKey)!;
   }
 
@@ -1410,6 +1466,22 @@ class ArchiveDownloadTask extends DownloadTask {
   Future<void>? _extracting;
 
   bool _createdDownloadDirectory = false;
+
+  final ArchiveLimits? _configuredLimits;
+
+  /// Size budget before any confirmation, either injected or from settings.
+  ArchiveLimits get _baseLimits =>
+      _configuredLimits ?? ArchiveLimits.fromSettings();
+
+  /// One-archive allowance granted by [allowArchiveLimitOnce]. In memory only:
+  /// the queue file never stores a permission.
+  ArchiveLimits? _oneOffLimits;
+
+  ArchiveInspection? _pendingInspection;
+  ArchiveLimitKind? _pendingKind;
+  int _pendingRequiredBytes = 0;
+  int _pendingLimitBytes = 0;
+  bool _awaitingLimitApproval = false;
 
   String get _taskKey {
     var hash = 0x811c9dc5;
@@ -1435,8 +1507,29 @@ class ArchiveDownloadTask extends DownloadTask {
     _isRunning = false;
     _isError = true;
     _message = message;
+    _clearLimitApproval();
+    // A failed attempt must not reuse the confirmation given to the previous
+    // one: the next try asks again.
+    _oneOffLimits = null;
+    // notifyListeners routes the failure into the tracked background entry,
+    // including one that is parked on a size approval.
     notifyListeners();
     Log.error("Download", message);
+  }
+
+  void _clearLimitApproval() {
+    _awaitingLimitApproval = false;
+    _pendingInspection = null;
+    _pendingKind = null;
+    _pendingRequiredBytes = 0;
+    _pendingLimitBytes = 0;
+  }
+
+  /// Ends a parked background entry; [finish] is a no-op on other states.
+  void _finishWaitingBackgroundTask(String message) {
+    final task = _backgroundTask;
+    if (task == null || !task.isWaiting) return;
+    task.finish(message: message);
   }
 
   Future<void> _cleanupCreatedDirectory() async {
@@ -1453,6 +1546,9 @@ class ArchiveDownloadTask extends DownloadTask {
   void cancel() async {
     _requestBackgroundCancellation();
     _isRunning = false;
+    _clearLimitApproval();
+    _oneOffLimits = null;
+    _clearBackgroundAction();
     try {
       await _downloader?.stop();
       try {
@@ -1502,6 +1598,20 @@ class ArchiveDownloadTask extends DownloadTask {
   @override
   String get message => _message;
 
+  @override
+  bool get awaitingArchiveLimitApproval => _awaitingLimitApproval;
+
+  @override
+  ArchiveLimitKind? get pendingArchiveLimitKind => _pendingKind;
+
+  @override
+  int? get pendingArchiveRequiredBytes =>
+      _awaitingLimitApproval ? _pendingRequiredBytes : null;
+
+  @override
+  int? get pendingArchiveLimitBytes =>
+      _awaitingLimitApproval ? _pendingLimitBytes : null;
+
   int _currentBytes = 0;
 
   int _expectedBytes = 0;
@@ -1510,6 +1620,8 @@ class ArchiveDownloadTask extends DownloadTask {
 
   @override
   void pause() {
+    // The task waits for an approval, not for a pause; keep its message.
+    if (_awaitingLimitApproval) return;
     _resumeRequested = false;
     _isRunning = false;
     _message = "Paused";
@@ -1541,33 +1653,7 @@ class ArchiveDownloadTask extends DownloadTask {
     trackBackgroundTask();
     notifyListeners();
 
-    if (path == null) {
-      var dir = await LocalManager().findValidDirectory(
-        comic.id,
-        comicType,
-        comic.title,
-      );
-      final existed = await dir.exists();
-      if (!existed) {
-        try {
-          await dir.create();
-        } catch (e) {
-          _setError("Error: $e");
-          return;
-        }
-      }
-      path = dir.path;
-      _createdDownloadDirectory = !existed;
-    }
-
-    if (path == null || !LocalManager().isManagedPath(path!)) {
-      _setError("Error: Download path is outside local storage");
-      return;
-    }
-
-    if (replace) {
-      await _recoverInterruptedSwap(path!, _taskKey);
-    }
+    if (!await _prepareDownloadDirectory()) return;
 
     final archiveFile = _archiveFile;
 
@@ -1604,22 +1690,11 @@ class ArchiveDownloadTask extends DownloadTask {
     }
 
     try {
-      _message = 'Extracting archive...';
-      notifyListeners();
-      final extracting = _extractArchive(
-        archiveFile.path,
-        path!,
-        _taskKey,
-        replace: replace,
-      );
-      _extracting = extracting;
-      await extracting;
+      if (!await _extractAndPublish(archiveFile)) return;
     } catch (e) {
       await _cleanupCreatedDirectory();
       _setError("Failed to extract archive: $e");
       return;
-    } finally {
-      _extracting = null;
     }
 
     if (!_isRunning) return;
@@ -1629,10 +1704,157 @@ class ArchiveDownloadTask extends DownloadTask {
     _isRunning = false;
   }
 
+  /// Creates the target directory once and checks that it is ours to write.
+  Future<bool> _prepareDownloadDirectory() async {
+    if (path == null) {
+      var dir = await LocalManager().findValidDirectory(
+        comic.id,
+        comicType,
+        comic.title,
+      );
+      final existed = await dir.exists();
+      if (!existed) {
+        try {
+          await dir.create();
+        } catch (e) {
+          _setError("Error: $e");
+          return false;
+        }
+      }
+      path = dir.path;
+      _createdDownloadDirectory = !existed;
+    }
+
+    if (path == null || !LocalManager().isManagedPath(path!)) {
+      _setError("Error: Download path is outside local storage");
+      return false;
+    }
+
+    if (replace) {
+      await _recoverInterruptedSwap(path!, _taskKey);
+    }
+    return true;
+  }
+
+  /// Extracts and publishes the downloaded archive.
+  ///
+  /// Returns false when the archive waits for a size-limit confirmation: in
+  /// that case nothing reached the library and the archive file is kept so an
+  /// approval does not download it again.
+  Future<bool> _extractAndPublish(File archiveFile) async {
+    final limits = _oneOffLimits ?? _baseLimits;
+    final inspection = await ArchiveSecurity.inspect(archiveFile);
+    final violation = inspection.violation(limits);
+    if (violation != null) {
+      // Only size bounds are the user's call; a bomb or a malformed archive is
+      // rejected here instead of parking the queue.
+      if (!violation.isConfirmable) {
+        throw ArchiveSecurity.limitException(inspection, limits, violation);
+      }
+      await _awaitLimitApproval(inspection, violation, limits);
+      return false;
+    }
+
+    _message = 'Extracting archive...';
+    notifyListeners();
+    try {
+      final extracting = _extractArchive(
+        archiveFile.path,
+        path!,
+        _taskKey,
+        limits: limits,
+        replace: replace,
+      );
+      _extracting = extracting;
+      await extracting;
+    } on ArchiveLimitException catch (error) {
+      if (!error.kind.isConfirmable) rethrow;
+      // The archive changed between inspection and extraction; measure again
+      // rather than asking for a bound that no longer matches the file.
+      final fresh = await ArchiveSecurity.inspect(archiveFile);
+      final kind = fresh.violation(limits);
+      if (kind == null || !kind.isConfirmable) rethrow;
+      await _awaitLimitApproval(fresh, kind, limits);
+      return false;
+    } finally {
+      _extracting = null;
+    }
+    _oneOffLimits = null;
+    return true;
+  }
+
+  /// Parks the task instead of failing it: the user may allow this archive
+  /// once, and a retry must not start over from a 1+ GB download.
+  Future<void> _awaitLimitApproval(
+    ArchiveInspection inspection,
+    ArchiveLimitKind kind,
+    ArchiveLimits limits,
+  ) async {
+    await _cleanupCreatedDirectory();
+    _oneOffLimits = null;
+    _awaitingLimitApproval = true;
+    _pendingInspection = inspection;
+    _pendingKind = kind;
+    _pendingRequiredBytes = inspection.bytesFor(kind);
+    _pendingLimitBytes = inspection.limitFor(limits, kind);
+    _isRunning = false;
+    _isError = false;
+    _message =
+        'Archive needs ${bytesToReadableString(_pendingRequiredBytes)} '
+        '(${bytesToReadableString(_pendingLimitBytes)} allowed)';
+    notifyListeners();
+  }
+
+  @override
+  void allowArchiveLimitOnce() {
+    final inspection = _pendingInspection;
+    if (!_awaitingLimitApproval || inspection == null) return;
+    // The allowance covers exactly the measured archive. A file replaced since
+    // then fails extraction again instead of inheriting the permission.
+    final oneOff = _baseLimits.allowing(inspection);
+    _clearLimitApproval();
+    _oneOffLimits = oneOff;
+    _clearBackgroundAction();
+    _finishWaitingBackgroundTask('Approved');
+    _runSerialized(_continueExtraction, _setError);
+  }
+
+  /// Extracts an already downloaded archive after a one-off allowance.
+  Future<void> _continueExtraction() async {
+    if (_isRunning) return;
+    final archiveFile = _archiveFile;
+    _isError = false;
+    _isRunning = true;
+    _message = "Extracting archive...";
+    trackBackgroundTask();
+    notifyListeners();
+
+    if (!await archiveFile.exists()) {
+      _setError("Error: Archive file is missing");
+      return;
+    }
+
+    if (!await _prepareDownloadDirectory()) return;
+
+    try {
+      if (!await _extractAndPublish(archiveFile)) return;
+    } catch (e) {
+      await _cleanupCreatedDirectory();
+      _setError("Failed to extract archive: $e");
+      return;
+    }
+
+    if (!_isRunning) return;
+    await archiveFile.deleteIgnoreError();
+    await LocalManager().completeTask(this);
+    _isRunning = false;
+  }
+
   static Future<void> _extractArchive(
     String archive,
     String outDir,
     String taskKey, {
+    required ArchiveLimits limits,
     bool replace = false,
   }) async {
     if (!LocalManager().isManagedPath(outDir)) {
@@ -1644,7 +1866,7 @@ class ArchiveDownloadTask extends DownloadTask {
       FilePath.join(App.cachePath, 'archive_staging_$taskKey'),
     );
     try {
-      await ArchiveSecurity.extract(File(archive), staging);
+      await ArchiveSecurity.extract(File(archive), staging, limits: limits);
       if (replace) {
         await _publishArchive(staging, Directory(outDir), taskKey);
       } else {

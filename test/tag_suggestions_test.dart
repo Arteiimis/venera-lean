@@ -3,6 +3,10 @@ import 'package:venera/components/components.dart';
 import 'package:venera/utils/tags_translation.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(TagsTranslation.readData);
+
   test('multi-word tags are grouped with double quotes', () {
     expect(
       insertTagSuggestion(
@@ -48,6 +52,68 @@ void main() {
         source: null,
       ),
       'other:lake ',
+    );
+  });
+
+  test('a typed namespace still offers candidates', () {
+    final matches = findTagSuggestions('female:big b');
+    expect(matches, isNotEmpty);
+    expect(matches.any((match) => match.left == 'big breasts'), isTrue);
+  });
+
+  test('a typed namespace only searches its own table', () {
+    final matches = findTagSuggestions('male:big bre');
+    expect(matches, isNotEmpty);
+    expect(
+      matches.every((match) => match.right == TranslationType.male),
+      isTrue,
+    );
+  });
+
+  test('a typed namespace matches translated tag names', () {
+    final matches = findTagSuggestions('female:巨乳');
+    expect(matches.any((match) => match.left == 'big breasts'), isTrue);
+  });
+
+  test('an unknown prefix is searched as plain text', () {
+    expect(findTagSuggestions('rows:big'), isEmpty);
+  });
+
+  test('a reclass namespace searches its own table', () {
+    final matches = findTagSuggestions('reclass:douj');
+    expect(matches, isNotEmpty);
+    expect(matches.first.left, 'doujinshi');
+    expect(matches.first.right, TranslationType.reclass);
+  });
+
+  test('a namespace typed before a space stays in the query', () {
+    expect(tagSuggestionQuery('female:big b'), 'female:big b');
+    expect(tagSuggestionQuery('female:big'), 'female:big');
+    expect(tagSuggestionQuery('big bre'), 'bre');
+    expect(tagSuggestionQuery('language:chinese big bre'), 'bre');
+  });
+
+  test('a typed namespace replaces the word instead of nesting', () {
+    expect(
+      insertTagSuggestion(
+        text: 'female:big',
+        tag: 'big breasts',
+        type: TranslationType.female,
+        source: null,
+      ),
+      'female:"big breasts" ',
+    );
+  });
+
+  test('a typed namespace is dropped with the two-word prefix', () {
+    expect(
+      insertTagSuggestion(
+        text: 'female:big bre',
+        tag: 'big breasts',
+        type: TranslationType.female,
+        source: null,
+      ),
+      'female:"big breasts" ',
     );
   });
 }

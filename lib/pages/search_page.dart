@@ -130,7 +130,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void findSuggestions() {
-    final lastWord = controller.text.split(" ").last;
+    final query = tagSuggestionQuery(controller.text);
     var suggestions = this.suggestions;
 
     suggestions.clear();
@@ -148,7 +148,7 @@ class _SearchPageState extends State<SearchPage> {
     }
 
     if (ComicSource.find(searchTarget)!.enableTagsSuggestions) {
-      suggestions.addAll(findTagSuggestions(lastWord));
+      suggestions.addAll(findTagSuggestions(query));
     }
     update();
   }

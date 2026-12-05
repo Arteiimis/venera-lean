@@ -476,4 +476,46 @@ void main() {
 
     expect(find.text('Suggestions'), findsNothing);
   });
+
+  testWidgets('a typed namespace keeps suggesting in the favorite search', (
+    tester,
+  ) async {
+    final source = _FakeSource(
+      'namespace-suggestion-source',
+      FavoriteData(
+        key: 'namespace-suggestion-source',
+        title: 'Namespace suggestion source',
+        multiFolder: false,
+        loadComic: null,
+        loadNext: null,
+        search: (keyword, page, [folder]) async =>
+            Res(const <Comic>[], subData: 1),
+      ),
+      enableTagsSuggestions: true,
+    );
+    ComicSourceManager().add(source);
+    addTearDown(() => ComicSourceManager().remove(source.key));
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(
+          data: source.favoriteData,
+          title: 'Namespace',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'female:big b');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suggestions'), findsOneWidget);
+    expect(find.text('big breasts'), findsOneWidget);
+
+    await tester.tap(find.text('big breasts'));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'female:"big breasts" ');
+  });
 }

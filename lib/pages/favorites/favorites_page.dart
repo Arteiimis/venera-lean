@@ -12,6 +12,7 @@ import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/consts.dart';
+import 'package:venera/foundation/global_state.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/favorite_folder_title_action.dart';
 import 'package:venera/foundation/history.dart';
@@ -26,6 +27,7 @@ import 'package:venera/pages/settings/settings_page.dart';
 import 'package:venera/utils/comic_search.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/io.dart';
+import 'package:venera/utils/tags_translation.dart';
 import 'package:venera/utils/translations.dart';
 
 part 'favorite_actions.dart';

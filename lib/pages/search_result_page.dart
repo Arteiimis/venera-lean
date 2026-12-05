@@ -290,47 +290,9 @@ class _SuggestionsController {
   var suggestions = <Pair<String, TranslationType>>[];
 
   void findSuggestions() {
-    var text = controller.text.split(" ").last;
-    var suggestions = this.suggestions;
-
-    suggestions.clear();
-
-    bool check(String text, String key, String value) {
-      if (text.removeAllBlank == "") {
-        return false;
-      }
-      if (key.length >= text.length && key.substring(0, text.length) == text ||
-          (key.contains(" ") &&
-              key.split(" ").last.length >= text.length &&
-              key.split(" ").last.substring(0, text.length) == text)) {
-        return true;
-      } else if (value.length >= text.length && value.contains(text)) {
-        return true;
-      }
-      return false;
-    }
-
-    void find(Map<String, String> map, TranslationType type) {
-      for (var element in map.entries) {
-        if (suggestions.length > 200) {
-          break;
-        }
-        if (check(text, element.key, element.value)) {
-          suggestions.add(Pair(element.key, type));
-        }
-      }
-    }
-
-    find(TagsTranslation.femaleTags, TranslationType.female);
-    find(TagsTranslation.maleTags, TranslationType.male);
-    find(TagsTranslation.parodyTags, TranslationType.parody);
-    find(TagsTranslation.characterTranslations, TranslationType.character);
-    find(TagsTranslation.otherTags, TranslationType.other);
-    find(TagsTranslation.mixedTags, TranslationType.mixed);
-    find(TagsTranslation.languageTranslations, TranslationType.language);
-    find(TagsTranslation.artistTags, TranslationType.artist);
-    find(TagsTranslation.groupTags, TranslationType.group);
-    find(TagsTranslation.cosplayerTags, TranslationType.cosplayer);
+    suggestions
+      ..clear()
+      ..addAll(findTagSuggestions(controller.text.split(" ").last));
   }
 
   _SuggestionsController(this.controller, this.sourceKey);
@@ -371,54 +333,17 @@ class _SuggestionsState extends State<_Suggestions> {
   }
 
   Widget buildSuggestions(BuildContext context) {
-    bool showMethod = MediaQuery.of(context).size.width < 600;
-    bool showTranslation = App.locale.languageCode == "zh";
-
     Widget buildItem(Pair<String, TranslationType> value) {
-      var subTitle = TagsTranslation.translationTagWithNamespace(
-        value.left,
-        value.right.name,
-      );
-      return ListTile(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Expanded(child: Text(value.left, maxLines: 2)),
-            if (!showMethod) const SizedBox(width: 12),
-            if (!showMethod && showTranslation)
-              Text(
-                subTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-              ),
-          ],
-        ),
-        subtitle: (showMethod && showTranslation) ? Text(subTitle) : null,
-        trailing: Text(
-          value.right.name,
-          style: const TextStyle(fontSize: 13).secondary(context),
-        ),
-        onTap: () => onSelected(value.left, value.right),
-      );
+      return TagSuggestionTile(suggestion: value, onSelected: onSelected);
     }
 
     return Column(
       children: [
-        ListTile(
-          leading: const Icon(Icons.hub_outlined),
-          title: Text("Suggestions".tl),
-          trailing: Tooltip(
-            message: "Clear".tl,
-            child: IconButton(
-              icon: const Icon(Icons.clear_all),
-              onPressed: () {
-                widget.controller.suggestions.clear();
-                widget.controller.remove();
-              },
-            ),
-          ),
+        TagSuggestionsHeader(
+          onClear: () {
+            widget.controller.suggestions.clear();
+            widget.controller.remove();
+          },
         ),
         Expanded(
           child: ListView.builder(
@@ -432,50 +357,14 @@ class _SuggestionsState extends State<_Suggestions> {
     );
   }
 
-  bool check(String text, String key, String value) {
-    if (text.removeAllBlank == "") {
-      return false;
-    }
-    if (key.length >= text.length && key.substring(0, text.length) == text ||
-        (key.contains(" ") &&
-            key.split(" ").last.length >= text.length &&
-            key.split(" ").last.substring(0, text.length) == text)) {
-      return true;
-    } else if (value.length >= text.length && value.contains(text)) {
-      return true;
-    }
-    return false;
-  }
-
   void onSelected(String text, TranslationType? type) {
-    var controller = widget.controller.controller;
-    var words = controller.text.split(" ");
-    if (words.length >= 2 &&
-        check(
-          "${words[words.length - 2]} ${words[words.length - 1]}",
-          text,
-          text.translateTagsToCN,
-        )) {
-      controller.text = controller.text.replaceLast(
-        "${words[words.length - 2]} ${words[words.length - 1]}",
-        "",
-      );
-    } else {
-      controller.text = controller.text.replaceLast(
-        words[words.length - 1],
-        "",
-      );
-    }
-    final source = ComicSource.find(widget.controller.sourceKey);
-    String insert;
-    if (source?.onTagSuggestionSelected != null) {
-      insert = source!.onTagSuggestionSelected!(type?.name ?? '', text);
-    } else {
-      var t = text;
-      if (t.contains(' ')) t = "'$t'";
-      insert = type != null ? "${type.name}:$t" : t;
-    }
-    controller.text += "$insert ";
+    final controller = widget.controller.controller;
+    controller.text = insertTagSuggestion(
+      text: controller.text,
+      tag: text,
+      type: type,
+      source: ComicSource.find(widget.controller.sourceKey),
+    );
     widget.controller.suggestions.clear();
     widget.controller.remove();
   }

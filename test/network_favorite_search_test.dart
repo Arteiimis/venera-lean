@@ -9,6 +9,7 @@ import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/res.dart';
 import 'package:venera/pages/favorites/favorites_page.dart';
+import 'package:venera/utils/tags_translation.dart';
 
 import 'support/test_translations.dart';
 
@@ -25,13 +26,20 @@ Comic _comic(String title) => Comic(
 );
 
 class _FakeSource implements ComicSource {
-  _FakeSource(this.key, this.favoriteData);
+  _FakeSource(
+    this.key,
+    this.favoriteData, {
+    this.enableTagsSuggestions = false,
+  });
 
   @override
   final String key;
 
   @override
   final FavoriteData favoriteData;
+
+  @override
+  final bool enableTagsSuggestions;
 
   @override
   String get name => key;
@@ -87,6 +95,7 @@ Future<void> _pumpNetworkFolder(WidgetTester tester, ComicSource source) async {
 void main() {
   setUp(() async {
     await ensureTestTranslations();
+    await TagsTranslation.readData();
     appdata.settings['showFavoriteStatusOnTile'] = false;
     appdata.settings['showHistoryStatusOnTile'] = false;
   });
@@ -112,7 +121,8 @@ void main() {
         navigatorKey: App.rootNavigatorKey,
         home: NetworkFavoritesSearchPage(
           data: data,
-          folder: 'folder-1',
+          initialFolder: 'folder-1',
+          initialFolderLabel: 'Folder',
           title: 'Folder',
         ),
       ),
@@ -251,5 +261,219 @@ void main() {
     expect(text.maxLines, 1);
     expect(text.overflow, TextOverflow.ellipsis);
     expect(tester.getSize(find.text(longName)).height, lessThan(30));
+  });
+
+  testWidgets('a multi-folder source searches all favorites from its list', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final source = _FakeSource(
+      'multi-source',
+      FavoriteData(
+        key: 'multi-source',
+        title: 'Multi source',
+        multiFolder: true,
+        loadComic: null,
+        loadNext: null,
+        loadFolders: ([comicId]) async => Res({'folder-1': 'Favorites'}),
+        searchNext: (keyword, next, [folder]) async {
+          calls.add('$keyword|$next|$folder');
+          return Res([_comic('Root $keyword')]);
+        },
+      ),
+    );
+    await _pumpNetworkFolder(tester, source);
+
+    expect(find.text('Favorites'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+
+    expect(find.text('All'), findsOneWidget);
+    expect(
+      find.text('Enter a keyword to search all favorites'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'dragon');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(calls, ['dragon|null|null']);
+    expect(find.text('Root dragon'), findsOneWidget);
+  });
+
+  testWidgets('all favorites uses the declared folder id', (tester) async {
+    final calls = <String>[];
+    final data = FavoriteData(
+      key: 'all-source',
+      title: 'All source',
+      multiFolder: true,
+      loadComic: null,
+      loadNext: null,
+      allFavoritesId: '-1',
+      searchNext: (keyword, next, [folder]) async {
+        calls.add('$keyword|$folder');
+        return Res([_comic('All $keyword')]);
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(
+          data: data,
+          title: 'All',
+          folders: {'-1': 'All', 'folder-1': 'Favorites'},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'dragon');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(calls, ['dragon|-1']);
+  });
+
+  testWidgets('the scope bar switches between all favorites and a folder', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final data = FavoriteData(
+      key: 'scope-source',
+      title: 'Scope source',
+      multiFolder: true,
+      loadComic: null,
+      loadNext: null,
+      searchNext: (keyword, next, [folder]) async {
+        calls.add('$keyword|$folder');
+        return Res([_comic('Scope $keyword')]);
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(
+          data: data,
+          title: 'Scope',
+          folders: {'folder-1': 'Favorites', 'folder-2': 'Reading'},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'dragon');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(calls, ['dragon|null']);
+
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    expect(calls, ['dragon|null', 'dragon|folder-1']);
+
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(calls, ['dragon|null', 'dragon|folder-1', 'dragon|null']);
+  });
+
+  testWidgets('a single-folder source has no scope bar', (tester) async {
+    final data = FavoriteData(
+      key: 'single-source',
+      title: 'Single source',
+      multiFolder: false,
+      loadComic: null,
+      loadNext: null,
+      search: (keyword, page, [folder]) async =>
+          Res(const <Comic>[], subData: 1),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(data: data, title: 'Single'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('All'), findsNothing);
+  });
+
+  testWidgets('tag suggestions insert without starting a search', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final source = _FakeSource(
+      'suggestion-source',
+      FavoriteData(
+        key: 'suggestion-source',
+        title: 'Suggestion source',
+        multiFolder: false,
+        loadComic: null,
+        loadNext: null,
+        search: (keyword, page, [folder]) async {
+          calls.add('$keyword|$page|$folder');
+          return Res([_comic('Suggestion $keyword')]);
+        },
+      ),
+      enableTagsSuggestions: true,
+    );
+    ComicSourceManager().add(source);
+    addTearDown(() => ComicSourceManager().remove(source.key));
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(
+          data: source.favoriteData,
+          title: 'Suggestion',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'big bre');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suggestions'), findsOneWidget);
+    expect(find.text('big breasts'), findsOneWidget);
+
+    await tester.tap(find.text('big breasts'));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'female:"big breasts" ');
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('tag suggestions stay hidden when the source disables them', (
+    tester,
+  ) async {
+    final source = _FakeSource(
+      'plain-suggestion-source',
+      FavoriteData(
+        key: 'plain-suggestion-source',
+        title: 'Plain suggestion source',
+        multiFolder: false,
+        loadComic: null,
+        loadNext: null,
+        search: (keyword, page, [folder]) async =>
+            Res(const <Comic>[], subData: 1),
+      ),
+    );
+    ComicSourceManager().add(source);
+    addTearDown(() => ComicSourceManager().remove(source.key));
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(
+          data: source.favoriteData,
+          title: 'Plain',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'big bre');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Suggestions'), findsNothing);
   });
 }

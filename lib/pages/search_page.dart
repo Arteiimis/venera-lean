@@ -130,7 +130,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void findSuggestions() {
-    var text = controller.text.split(" ").last;
+    final lastWord = controller.text.split(" ").last;
     var suggestions = this.suggestions;
 
     suggestions.clear();
@@ -138,10 +138,8 @@ class _SearchPageState extends State<SearchPage> {
     if (canHandleUrl(controller.text)) {
       suggestions.add(Pair("**URL**", TranslationType.other));
     } else {
-      var text = controller.text;
-
       for (var comicSource in ComicSource.all()) {
-        if (comicSource.idMatcher?.hasMatch(text) ?? false) {
+        if (comicSource.idMatcher?.hasMatch(controller.text) ?? false) {
           suggestions.add(
             Pair("**${comicSource.key}**", TranslationType.other),
           );
@@ -149,47 +147,9 @@ class _SearchPageState extends State<SearchPage> {
       }
     }
 
-    if (!ComicSource.find(searchTarget)!.enableTagsSuggestions) {
-      update();
-      return;
+    if (ComicSource.find(searchTarget)!.enableTagsSuggestions) {
+      suggestions.addAll(findTagSuggestions(lastWord));
     }
-
-    bool check(String text, String key, String value) {
-      if (text.removeAllBlank == "") {
-        return false;
-      }
-      if (key.length >= text.length && key.substring(0, text.length) == text ||
-          (key.contains(" ") &&
-              key.split(" ").last.length >= text.length &&
-              key.split(" ").last.substring(0, text.length) == text)) {
-        return true;
-      } else if (value.length >= text.length && value.contains(text)) {
-        return true;
-      }
-      return false;
-    }
-
-    void find(Map<String, String> map, TranslationType type) {
-      for (var element in map.entries) {
-        if (suggestions.length > 100) {
-          break;
-        }
-        if (check(text, element.key, element.value)) {
-          suggestions.add(Pair(element.key, type));
-        }
-      }
-    }
-
-    find(TagsTranslation.femaleTags, TranslationType.female);
-    find(TagsTranslation.maleTags, TranslationType.male);
-    find(TagsTranslation.parodyTags, TranslationType.parody);
-    find(TagsTranslation.characterTranslations, TranslationType.character);
-    find(TagsTranslation.otherTags, TranslationType.other);
-    find(TagsTranslation.mixedTags, TranslationType.mixed);
-    find(TagsTranslation.languageTranslations, TranslationType.language);
-    find(TagsTranslation.artistTags, TranslationType.artist);
-    find(TagsTranslation.groupTags, TranslationType.group);
-    find(TagsTranslation.cosplayerTags, TranslationType.cosplayer);
     update();
   }
 
@@ -406,56 +366,18 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget buildSuggestions(BuildContext context) {
-    bool check(String text, String key, String value) {
-      if (text.removeAllBlank == "") {
-        return false;
-      }
-      if (key.length >= text.length && key.substring(0, text.length) == text ||
-          (key.contains(" ") &&
-              key.split(" ").last.length >= text.length &&
-              key.split(" ").last.substring(0, text.length) == text)) {
-        return true;
-      } else if (value.length >= text.length && value.contains(text)) {
-        return true;
-      }
-      return false;
-    }
-
     void onSelected(String text, TranslationType? type) {
-      var words = controller.text.split(" ");
-      if (words.length >= 2 &&
-          check(
-            "${words[words.length - 2]} ${words[words.length - 1]}",
-            text,
-            text.translateTagsToCN,
-          )) {
-        controller.text = controller.text.replaceLast(
-          "${words[words.length - 2]} ${words[words.length - 1]}",
-          "",
-        );
-      } else {
-        controller.text = controller.text.replaceLast(
-          words[words.length - 1],
-          "",
-        );
-      }
-      final source = ComicSource.find(searchTarget);
-      String insert;
-      if (source?.onTagSuggestionSelected != null) {
-        insert = source!.onTagSuggestionSelected!(type?.name ?? '', text);
-      } else {
-        var t = text;
-        if (t.contains(' ')) t = "'$t'";
-        insert = type != null ? "${type.name}:$t" : t;
-      }
-      controller.text += "$insert ";
+      controller.text = insertTagSuggestion(
+        text: controller.text,
+        tag: text,
+        type: type,
+        source: ComicSource.find(searchTarget),
+      );
       suggestions.clear();
       update();
       focusNode.requestFocus();
     }
 
-    bool showMethod = MediaQuery.of(context).size.width < 600;
-    bool showTranslation = App.locale.languageCode == "zh";
     Widget buildItem(Pair<String, TranslationType> value) {
       if (value.left == "**URL**") {
         return ListTile(
@@ -497,51 +419,17 @@ class _SearchPageState extends State<SearchPage> {
         );
       }
 
-      var subTitle = TagsTranslation.translationTagWithNamespace(
-        value.left,
-        value.right.name,
-      );
-      return ListTile(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Expanded(child: Text(value.left)),
-            if (!showMethod) const SizedBox(width: 12),
-            if (!showMethod && showTranslation)
-              Text(
-                subTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-              ),
-          ],
-        ),
-        subtitle: (showMethod && showTranslation) ? Text(subTitle) : null,
-        trailing: Text(
-          value.right.name,
-          style: const TextStyle(fontSize: 13).secondary(context),
-        ),
-        onTap: () => onSelected(value.left, value.right),
-      );
+      return TagSuggestionTile(suggestion: value, onSelected: onSelected);
     }
 
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
-          child: ListTile(
-            leading: const Icon(Icons.hub_outlined),
-            title: Text("Suggestions".tl),
-            trailing: Tooltip(
-              message: "Clear".tl,
-              child: IconButton(
-                icon: const Icon(Icons.clear_all),
-                onPressed: () {
-                  suggestions.clear();
-                  update();
-                },
-              ),
-            ),
+          child: TagSuggestionsHeader(
+            onClear: () {
+              suggestions.clear();
+              update();
+            },
           ),
         ),
         SliverList(

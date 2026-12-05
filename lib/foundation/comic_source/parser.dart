@@ -861,6 +861,7 @@ class ComicSourceParser {
     final bool? singleFolderForSingleComic = _getValue(
       "favorites.singleFolderForSingleComic",
     );
+    final allFavoritesId = _getValue("favorites.allFavoritesId");
 
     Future<Res<T>> retryZone<T>(Future<Res<T>> Function() func) async {
       if (!ComicSource.find(_key!)!.isLogged) {
@@ -1074,6 +1075,7 @@ class ComicSourceParser {
       addFolder: addFolder,
       deleteFolder: deleteFolder,
       addOrDelFavorite: addOrDelFavFunc,
+      allFavoritesId: allFavoritesId is String ? allFavoritesId : null,
       isOldToNewSort: isOldToNewSort,
       singleFolderForSingleComic: singleFolderForSingleComic ?? false,
     );

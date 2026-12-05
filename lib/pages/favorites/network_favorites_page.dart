@@ -2,12 +2,19 @@ part of 'favorites_page.dart';
 
 void _openNetworkFavoritesSearch(
   BuildContext context,
-  FavoriteData data,
+  FavoriteData data, {
   String? folder,
-  String title,
-) {
+  String? folderLabel,
+  Map<String, String>? folders,
+}) {
   context.to(
-    () => NetworkFavoritesSearchPage(data: data, folder: folder, title: title),
+    () => NetworkFavoritesSearchPage(
+      data: data,
+      title: data.title,
+      initialFolder: folder,
+      initialFolderLabel: folderLabel,
+      folders: folders,
+    ),
   );
 }
 
@@ -134,8 +141,6 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
                 onPressed: () => _openNetworkFavoritesSearch(
                   context,
                   widget.data,
-                  null,
-                  widget.data.title,
                 ),
               ),
             ),
@@ -166,8 +171,6 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
                 onPressed: () => _openNetworkFavoritesSearch(
                   context,
                   widget.data,
-                  null,
-                  widget.data.title,
                 ),
               ),
             ),
@@ -257,6 +260,20 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
         onTap: favoritesPage.folderTitleTapAction(context),
         child: Text(widget.data.title),
       ),
+      actions: [
+        if (widget.data.search != null || widget.data.searchNext != null)
+          Tooltip(
+            message: "Search".tl,
+            child: IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () => _openNetworkFavoritesSearch(
+                context,
+                widget.data,
+                folders: folders,
+              ),
+            ),
+          ),
+      ],
     );
 
     var appBar = Appbar(
@@ -266,6 +283,20 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
         onTap: favoritesPage.folderTitleTapAction(context),
         child: Text(widget.data.title),
       ),
+      actions: [
+        if (widget.data.search != null || widget.data.searchNext != null)
+          Tooltip(
+            message: "Search".tl,
+            child: IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () => _openNetworkFavoritesSearch(
+                context,
+                widget.data,
+                folders: folders,
+              ),
+            ),
+          ),
+      ],
     );
 
     if (_loading) {
@@ -568,8 +599,12 @@ class _FavoriteFolder extends StatelessWidget {
               message: "Search".tl,
               child: IconButton(
                 icon: const Icon(Icons.search),
-                onPressed: () =>
-                    _openNetworkFavoritesSearch(context, data, folderID, title),
+                onPressed: () => _openNetworkFavoritesSearch(
+                  context,
+                  data,
+                  folder: folderID,
+                  folderLabel: title,
+                ),
               ),
             ),
           MenuButton(entries: [
@@ -591,8 +626,12 @@ class _FavoriteFolder extends StatelessWidget {
               message: "Search".tl,
               child: IconButton(
                 icon: const Icon(Icons.search),
-                onPressed: () =>
-                    _openNetworkFavoritesSearch(context, data, folderID, title),
+                onPressed: () => _openNetworkFavoritesSearch(
+                  context,
+                  data,
+                  folder: folderID,
+                  folderLabel: title,
+                ),
               ),
             ),
         ],

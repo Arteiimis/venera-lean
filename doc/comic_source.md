@@ -386,6 +386,13 @@ If `load` function is implemented, `loadNext` function will be ignored.
         // whether support multi folders
         multiFolder: false,
         /**
+         * [Optional] folder id that stands for all folders combined.
+         * Passed when the user searches all favorites from the source page.
+         * Sources that already treat a null folder as "all" can leave it unset.
+         * @type {string?}
+         */
+        allFavoritesId: '-1',
+        /**
          * add or delete favorite.
          * throw `Login expired` to indicate login expired, App will automatically re-login and re-add/delete favorite
          * @param comicId {string}
@@ -448,7 +455,7 @@ If `load` function is implemented, `loadNext` function will be ignored.
          * throw `Login expired` to indicate login expired, App will automatically re-login retry.
          * @param keyword {string} - the text the user typed, without translation
          * @param page {number}
-         * @param folder {string?} - folder id, null for non-multi-folder
+         * @param folder {string?} - folder id, null for all favorites
          * @returns {Promise<{comics: Comic[], maxPage: number}>}
          */
         search: async (keyword, page, folder) => {
@@ -458,7 +465,7 @@ If `load` function is implemented, `loadNext` function will be ignored.
          * [Optional] search comics in favorites with next page token.
          * @param keyword {string}
          * @param next {string | null} - next page token, null for first page
-         * @param folder {string?} - folder id, null for non-multi-folder
+         * @param folder {string?} - folder id, null for all favorites
          * @returns {Promise<{comics: Comic[], next: string?}>}
          */
         searchNext: async (keyword, next, folder) => {
@@ -469,7 +476,9 @@ If `load` function is implemented, `loadNext` function will be ignored.
 
 This part is used to manage network favorites of the source.
 
-`loadComics` and `loadNext` are used to load the favorite list. If `loadComics` is implemented, `loadNext` is ignored. `search` and `searchNext` are optional: when neither is implemented, the folder shows no search action.
+`loadComics` and `loadNext` are used to load the favorite list. If `loadComics` is implemented, `loadNext` is ignored. `search` and `searchNext` are optional: when neither is implemented, no search action is shown.
+
+When `search` or `searchNext` is implemented, the search action is available from both the source page and a folder. The search page switches between all favorites and one folder: "all favorites" is passed as `allFavoritesId` when declared, otherwise as `null`. Sources that already accept a null folder for "all" need no extra work.
 
 #### Comic Details
 

@@ -1,15 +1,17 @@
 part of 'favorites_page.dart';
 
-/// Server-side search inside one network favorite folder.
+/// Server-side search inside one network favorite source.
 ///
-/// Only reachable when the source implements [FavoriteData.search] or
-/// [FavoriteData.searchNext]; the folder view hides its search action
-/// otherwise. There is no client-side scanning of the folder pages.
+/// The scope bar switches between all favorites and a single folder without
+/// leaving the page. Only reachable when the source implements
+/// [FavoriteData.search] or [FavoriteData.searchNext].
 class NetworkFavoritesSearchPage extends StatefulWidget {
   const NetworkFavoritesSearchPage({
     required this.data,
     required this.title,
-    this.folder,
+    this.initialFolder,
+    this.initialFolderLabel,
+    this.folders,
     super.key,
   });
 
@@ -17,8 +19,14 @@ class NetworkFavoritesSearchPage extends StatefulWidget {
 
   final String title;
 
-  /// Folder id for multi-folder sources, null otherwise.
-  final String? folder;
+  /// Folder id selected first, null for all favorites.
+  final String? initialFolder;
+
+  /// Shown for [initialFolder] until it can be resolved from [folders].
+  final String? initialFolderLabel;
+
+  /// Already loaded folder list, so opening the search does not fetch it again.
+  final Map<String, String>? folders;
 
   @override
   State<NetworkFavoritesSearchPage> createState() =>
@@ -29,9 +37,17 @@ class _NetworkFavoritesSearchPageState
     extends State<NetworkFavoritesSearchPage> {
   final textController = TextEditingController();
 
+  final focusNode = FocusNode();
+
   var comicListKey = GlobalKey<ComicListState>();
 
+  final suggestions = <Pair<String, TranslationType>>[];
+
   String keyword = "";
+
+  String? scope;
+
+  Map<String, String> folders = {};
 
   int loadedComics = 0;
 
@@ -39,10 +55,83 @@ class _NetworkFavoritesSearchPageState
 
   int request = 0;
 
+  String? get effectiveFolder =>
+      widget.data.multiFolder ? (scope ?? widget.data.allFavoritesId) : null;
+
+  bool get supportsSuggestions =>
+      ComicSource.find(widget.data.key)?.enableTagsSuggestions == true;
+
+  @override
+  void initState() {
+    scope = widget.initialFolder;
+    if (widget.folders != null) {
+      folders = Map.of(widget.folders!);
+    } else if (widget.data.multiFolder && widget.data.loadFolders != null) {
+      loadFolders();
+    }
+    super.initState();
+  }
+
   @override
   void dispose() {
     textController.dispose();
+    focusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> loadFolders() async {
+    final res = await widget.data.loadFolders!();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      if (!res.error) {
+        folders = res.data;
+      }
+    });
+  }
+
+  /// Folder id to label map. A source that reports its "all" entry from
+  /// [FavoriteData.loadFolders] keeps that name; otherwise a generic entry is
+  /// added and passed as [FavoriteData.allFavoritesId] (or null).
+  Map<String?, String> get scopeOptions {
+    final all = widget.data.allFavoritesId;
+    final options = <String?, String>{
+      all: all != null && folders.containsKey(all) ? folders[all]! : "All".tl,
+    };
+    for (final entry in folders.entries) {
+      if (entry.key == all) {
+        continue;
+      }
+      options[entry.key] = entry.value;
+    }
+    final initial = widget.initialFolder;
+    if (initial != null && !options.containsKey(initial)) {
+      options[initial] = widget.initialFolderLabel ?? "Current folder".tl;
+    }
+    return options;
+  }
+
+  bool isScopeSelected(String? key) =>
+      (scope ?? widget.data.allFavoritesId) == key;
+
+  void selectScope(String? key) {
+    if (isScopeSelected(key)) {
+      return;
+    }
+    setState(() {
+      scope = key;
+      if (keyword.isNotEmpty) {
+        restart();
+      }
+    });
+  }
+
+  void restart() {
+    loadedComics = 0;
+    loadedAnyPage = false;
+    request++;
+    comicListKey = GlobalKey<ComicListState>();
   }
 
   void submit([String? value]) {
@@ -53,11 +142,33 @@ class _NetworkFavoritesSearchPageState
     FocusScope.of(context).unfocus();
     setState(() {
       keyword = text;
-      loadedComics = 0;
-      loadedAnyPage = false;
-      request++;
-      comicListKey = GlobalKey<ComicListState>();
+      suggestions.clear();
+      restart();
     });
+  }
+
+  void updateSuggestions(String value) {
+    setState(() {
+      suggestions.clear();
+      if (supportsSuggestions) {
+        suggestions.addAll(findTagSuggestions(value.split(" ").last));
+      }
+    });
+  }
+
+  void insertSuggestion(String tag, TranslationType? type) {
+    final text = insertTagSuggestion(
+      text: textController.text,
+      tag: tag,
+      type: type,
+      source: ComicSource.find(widget.data.key),
+    );
+    setState(() {
+      textController.text = text;
+      textController.selection = TextSelection.collapsed(offset: text.length);
+      suggestions.clear();
+    });
+    focusNode.requestFocus();
   }
 
   Future<Res<List<Comic>>> _record(
@@ -78,12 +189,16 @@ class _NetworkFavoritesSearchPageState
     return Appbar(
       title: TextField(
         controller: textController,
+        focusNode: focusNode,
         autofocus: true,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: "Search".tl,
+          hintText: widget.title.isEmpty
+              ? "Search".tl
+              : "Search in @s".tlParams({'s': widget.title}),
           border: InputBorder.none,
         ),
+        onChanged: updateSuggestions,
         onSubmitted: submit,
       ),
       actions: [
@@ -98,21 +213,85 @@ class _NetworkFavoritesSearchPageState
     );
   }
 
+  Widget buildScopeBar() {
+    final options = scopeOptions;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final entry in options.entries)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: OptionChip(
+                  text: entry.value,
+                  isSelected: isScopeSelected(entry.key),
+                  onTap: () => selectScope(entry.key),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget buildSuggestions() {
+    return Column(
+      children: [
+        TagSuggestionsHeader(
+          onClear: () {
+            setState(() {
+              suggestions.clear();
+            });
+          },
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: suggestions.length,
+            itemBuilder: (context, index) {
+              return TagSuggestionTile(
+                suggestion: suggestions[index],
+                onSelected: insertSuggestion,
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget buildEmpty() {
+    final allFavorites = widget.data.multiFolder && effectiveFolder == null;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          allFavorites
+              ? "Enter a keyword to search all favorites".tl
+              : "Enter a keyword to search this folder".tl,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: context.colorScheme.outline),
+        ),
+      ),
+    );
+  }
+
   Widget buildResults() {
     final data = widget.data;
     final submitted = request;
+    final folder = effectiveFolder;
     return ComicList(
       key: comicListKey,
       loadPage: data.search == null
           ? null
-          : (page) =>
-                _record(submitted, data.search!(keyword, page, widget.folder)),
+          : (page) => _record(submitted, data.search!(keyword, page, folder)),
       loadNext: data.search != null || data.searchNext == null
           ? null
-          : (next) => _record(
-              submitted,
-              data.searchNext!(keyword, next, widget.folder),
-            ),
+          : (next) =>
+                _record(submitted, data.searchNext!(keyword, next, folder)),
       menuBuilder: (comic) {
         return [
           MenuEntry(
@@ -153,24 +332,20 @@ class _NetworkFavoritesSearchPageState
 
   @override
   Widget build(BuildContext context) {
+    Widget body;
+    if (suggestions.isNotEmpty) {
+      body = buildSuggestions();
+    } else if (keyword.isEmpty) {
+      body = buildEmpty();
+    } else {
+      body = buildResults();
+    }
     return Scaffold(
       body: Column(
         children: [
           buildSearchBar(),
-          Expanded(
-            child: keyword.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Text(
-                        "Enter a keyword to search this folder".tl,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: context.colorScheme.outline),
-                      ),
-                    ),
-                  )
-                : buildResults(),
-          ),
+          if (widget.data.multiFolder) buildScopeBar(),
+          Expanded(child: body),
         ],
       ),
     );

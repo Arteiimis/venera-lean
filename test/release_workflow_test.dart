@@ -103,6 +103,18 @@ void main() {
     expect(File('windows/ChineseSimplified.isl').existsSync(), isTrue);
     expect(File('windows/build.py').existsSync(), isFalse);
 
+    for (final platform in ['android', 'windows']) {
+      expect(
+        (jobs[platform] as YamlMap)['needs'],
+        isNull,
+        reason: 'a platform build must not wait for the checks job',
+      );
+    }
+    expect(
+      (jobs['publish'] as YamlMap)['needs'],
+      containsAll(['checks', 'android', 'windows']),
+    );
+
     final workflows =
         Directory('.github/workflows')
             .listSync()
@@ -110,8 +122,24 @@ void main() {
             .map((file) => file.uri.pathSegments.last)
             .toList()
           ..sort();
-    expect(workflows, ['release.yml']);
+    expect(workflows, ['ci.yml', 'release.yml']);
     expect(File('tool/check_release_identity.py').existsSync(), isFalse);
     expect(File('alt_store.json').existsSync(), isFalse);
+  });
+
+  test('ci workflow only runs the fast checks', () {
+    final source = File('.github/workflows/ci.yml').readAsStringSync();
+    expect(source, contains('branches: [master]'));
+    expect(source, contains('pull_request:'));
+    expect(source, contains('workflow_dispatch:'));
+    expect(source, contains('flutter analyze'));
+    expect(source, contains('flutter test --exclude-tags environment'));
+    for (final forbidden in ['flutter build', 'gh release create', 'secret']) {
+      expect(
+        source,
+        isNot(contains(forbidden)),
+        reason: 'the fast checks must not build, sign or publish',
+      );
+    }
   });
 }

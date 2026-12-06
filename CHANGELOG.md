@@ -4,6 +4,30 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.0] - 2026-12-06
+
+### Added
+
+- Network favorites: a source with folders offers its search action before a folder is opened, and the search page has a scope bar that switches between all favorites and one folder and re-runs the keyword on every change.
+- Network favorites: the search page suggests tags while typing, and a picked tag is inserted into the field without starting a search.
+- Settings → App: "Extraction size limit" sets the budget for downloaded and imported archives from 256 MB to 64 GB, 1 GB by default.
+- Comic details: a downloaded comic's action reads Re-download, opens the usual chapter picker with downloaded chapters selectable and preselected, and still opens an archive source's resolution list.
+- Local page: sorting gains ascending and descending storage usage, and a size sort measures comics that have no stored size in the background while a progress row counts them.
+- Tag suggestions: location tags are suggested and translated.
+
+### Changed
+
+- Tag suggestions: the bundled e-hentai tables are rebuilt from the current upstream database, 45,116 tags instead of 34,956, so names added since October 2024 are suggested.
+- Downloads: a re-download writes into a staging folder and replaces a chapter only when it is complete, so cancelling, pausing or a crash leaves the published copy readable.
+
+### Fixed
+
+- Tag suggestions: a multi-word prefix narrows the list to that whole span, so `big b` no longer lists every tag that starts with `b`, and a span that matches nothing falls back to its last word.
+- Tag suggestions: a typed namespace such as `female:big` keeps the list inside that table, and picking a candidate replaces the typed token instead of inserting a second prefix.
+- Search: a multi-word tag is inserted with double quotes, which e-hentai matches; single quotes were searched literally.
+- Download: an archive that expands past the extraction limit is kept and waits in the task center with its measured size instead of failing after the transfer, and "Allow once" on its row extracts the file already on disk.
+- Favorites: long folder names truncate with an ellipsis instead of wrapping or overflowing, in the sidebar, the folder tiles, the move/copy list, the export and reorder dialogs and the details page's favorite panel.
+
 ## [2026.11.2] - 2026-11-28
 
 ### Added
@@ -56,6 +80,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.0]: https://github.com/Arteiimis/venera-lean/compare/v2026.11.2...v2026.12.0
 [2026.11.2]: https://github.com/Arteiimis/venera-lean/compare/v2026.11.1...v2026.11.2
 [2026.11.1]: https://github.com/Arteiimis/venera-lean/compare/v2026.11.0...v2026.11.1
 [2026.11.0]: https://github.com/Arteiimis/venera-lean/releases/tag/v2026.11.0

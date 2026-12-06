@@ -29,9 +29,9 @@ jobs:
       - name: Analyze
         run: flutter analyze
       - name: Test
-        # package:test defaults to one suite per two cores, so a 4 vCPU runner
-        # leaves half of it idle.
-        run: flutter test --exclude-tags environment -j 4
+        # Default concurrency on purpose: the suite has load-sensitive teardown
+        # races that crash flutter_tester when more suites run at once.
+        run: flutter test --exclude-tags environment
       - name: Validate version metadata
         if: startsWith(github.ref, 'refs/tags/')
         env:

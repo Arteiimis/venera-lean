@@ -20,7 +20,7 @@
 
 ## 发布流程
 
-1. 提交并推送 `master`，确认 CI 的 `checks` 任务（analyze + test）通过。推送 `master` 本身不触发任何流水线，预验证用 `gh workflow run release.yml --ref master`（只构建、不发布）。
+1. 提交并推送 `master`，确认 `ci.yml` 的 analyze 与 test 任务通过。推送 `master` 只跑 `ci.yml`（不构建）；预验证构建用 `gh workflow run release.yml --ref master`（只构建、不发布）。
 2. 按上一个 tag 到 HEAD 的提交写新的一节 `## [<ver>] - <date>`（英文，一条一个可观察变化），同步 `pubspec.yaml` 的版本与构建号、`lib/foundation/app.dart` 的 `final version`。
 3. 打标签并推送：`git tag v<ver> && git push origin v<ver>`。工作流会自动构建、生成 `SHA256SUMS`、用抽取出的 CHANGELOG 小节创建 GitHub Release。
 4. 发布后修正正文时先改 `CHANGELOG.md`，再 `python3 tool/changelog_notes.py <ver> > notes.md && gh release edit <tag> --notes-file notes.md`，保持仓库与 Release 页一致。
@@ -34,7 +34,9 @@
 
 ## CI 测试范围
 
-- CI 执行 `flutter test --exclude-tags environment`。标了 `@Tags(['environment'])` 的用例依赖原生库（zip_flutter、图像解码）或真机时序，在托管 runner 与本机 Windows 上都失败，需要带原生库的环境手工执行：`flutter test --tags environment`。
+- 两个工作流都跑 `flutter test --exclude-tags environment`：`ci.yml`（push 到 `master`、PR、手动触发）只做 analyze + test 作为快速反馈；`release.yml`（tag、手动触发）做 analyze + test + 构建 + 发布。两者都用 `-j 4`，因为 package:test 默认只并发核数的一半。
+- 标了 `@Tags(['environment'])` 的用例依赖原生库（zip_flutter、图像解码）或真机时序，在托管 runner 与本机 Windows 上都失败，需要带原生库的环境手工执行：`flutter test --tags environment`。
+- 构建 job 依赖四类缓存：Flutter SDK（flutter-action 自带）、Gradle（`~/.gradle/caches` 与 wrapper）、Android NDK 与 CMake、Rust 的 cargo target 目录（`build/rhttp/build`、`build/windows/x64/plugins/rhttp/cargokit_build`）。它们共享仓库 10 GB 缓存配额且 7 天未访问即失效，所以改 `Cargo.lock`、`rust-toolchain.toml` 或 Gradle 脚本会让对应缓存整体失效，那一次回到全量编译是预期行为。NDK 版本与 API 级别以常量写进 Rust 缓存键，升级 `flutter.ndkVersion` 时要同步改键，否则会复用旧 NDK 编译出的库。
 - 发版前若改到了这些文件涉及的代码路径（EPUB 导出、图片处理、下载缓存、阅读器图片重载），必须在能构建原生库的机器上单独跑一遍。
 
 ## 产物

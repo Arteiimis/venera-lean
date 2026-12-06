@@ -87,6 +87,9 @@ void main() {
     expect(source, contains('windows/build_installer.ps1'));
     expect(source, contains('choco install innosetup'));
     expect(source, contains('gh release create'));
+    expect(source, contains('repos/Arteiimis/scoop-venera/dispatches'));
+    expect(source, contains('event_type=venera-release'));
+    expect(source, contains('secrets.SCOOP_DISPATCH_TOKEN'));
     expect(source, contains('SHA256SUMS'));
     expect(source, contains('tool/changelog_notes.py'));
     expect(source, isNot(contains('--notes-file doc/release-')));

@@ -206,3 +206,13 @@ jobs:
             --title "Venera Lean ${{ steps.version.outputs.version }}" \
             --notes-file release-notes.md \
             --verify-tag
+      - name: Dispatch the Scoop manifest update
+        env:
+          GH_TOKEN: ${{ secrets.SCOOP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo 'SCOOP_DISPATCH_TOKEN is unset, so Arteiimis/scoop-venera keeps its 6-hour schedule' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api --method POST repos/Arteiimis/scoop-venera/dispatches \
+            -f event_type=venera-release

@@ -22,7 +22,7 @@
 
 1. 提交并推送 `master`，确认 `ci.yml` 的 analyze 与 test 任务通过。推送 `master` 只跑 `ci.yml`（不构建）；预验证构建用 `gh workflow run release.yml --ref master`（只构建、不发布）。
 2. 按上一个 tag 到 HEAD 的提交写新的一节 `## [<ver>] - <date>`（英文，一条一个可观察变化），同步 `pubspec.yaml` 的版本与构建号、`lib/foundation/app.dart` 的 `final version`。
-3. 打标签并推送：`git tag v<ver> && git push origin v<ver>`。工作流会自动构建、生成 `SHA256SUMS`、用抽取出的 CHANGELOG 小节创建 GitHub Release。
+3. 打标签并推送：`git tag v<ver> && git push origin v<ver>`。工作流会自动构建、生成 `SHA256SUMS`、用抽取出的 CHANGELOG 小节创建 GitHub Release，然后向 `Arteiimis/scoop-venera` 发 `repository_dispatch`（`event_type=venera-release`），Scoop 清单立即改写。
 4. 发布后修正正文时先改 `CHANGELOG.md`，再 `python3 tool/changelog_notes.py <ver> > notes.md && gh release edit <tag> --notes-file notes.md`，保持仓库与 Release 页一致。
 
 ## 签名与凭据
@@ -46,6 +46,12 @@
 | Android | `venera-lean-<ver>-arm64-v8a.apk`、`venera-lean-<ver>-armeabi-v7a.apk`、`venera-lean-<ver>-x86_64.apk`、`venera-lean-<ver>.apk`（universal） |
 | Windows | `venera-lean-<ver>-windows-x64.zip`（便携）、`venera-lean-<ver>-windows-x64-setup.exe`（安装包，含开始菜单/桌面快捷方式与卸载项） |
 | 其他 | `SHA256SUMS` |
+
+## Scoop 清单
+
+- `Arteiimis/scoop-venera` 的 `update.yml` 靠 `release.yml` 发布成功后发来的 `repository_dispatch` 立即刷新，凭据是 secret `SCOOP_DISPATCH_TOKEN`：fine-grained PAT，只授 `Arteiimis/scoop-venera` 一个仓库、只给 Contents: read and write（`POST /repos/{owner}/{repo}/dispatches` 要的就是 contents write）。
+- secret 缺失时这一步在 `$GITHUB_STEP_SUMMARY` 写一行然后跳过，清单回落到 `update.yml` 自带的 `17 */6 * * *` cron；cron 会被 GitHub 延迟甚至丢跑，别指望它当发布后的兜底。
+- PAT 过期或权限不足会让 publish 任务变红，此时 release 已经建好，只需重建 PAT 后 `gh workflow run update.yml --repo Arteiimis/scoop-venera` 补一次。
 
 ## 应用内更新
 

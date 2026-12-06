@@ -26,6 +26,18 @@ subprojects { sub ->
         } else if (androidExt.hasProperty("compileSdkVersion")) {
             androidExt.compileSdkVersion = 36
         }
+        // Pinned plugins ask for their own NDK (zip_flutter 0.0.13 wants 28.0.13004108)
+        // and each distinct version is another ~600 MB download from the SDK repository,
+        // so every module follows the app's NDK.
+        def appAndroid = sub.rootProject.findProject(":app")?.extensions?.findByName("android")
+        if (androidExt.hasProperty("ndkVersion") && appAndroid?.hasProperty("ndkVersion")) {
+            androidExt.ndkVersion = appAndroid.ndkVersion
+        }
+        // Release lint only inspects third-party plugin sources here, and AGP 9.3.1's
+        // lint crashed on them (NoSuchMethodError on java.util.List.removeLast).
+        if (androidExt.hasProperty("lint")) {
+            androidExt.lint.checkReleaseBuilds = false
+        }
     }
 }
 

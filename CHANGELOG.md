@@ -4,6 +4,21 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.1] - 2026-12-08
+
+### Added
+
+- Tag chips: the icons the e-hentai database draws for 19 tags, among them school swimsuit, yuri, pokemon, love live and touhou project, appear before the translated name on cards and on the details page.
+
+### Changed
+
+- Tag suggestions: the bundled tables take upstream's five new tags and the rename of `artist:3x3`.
+- Scoop: the manifest refreshes as soon as a release is published instead of waiting for the six-hour schedule.
+
+### Fixed
+
+- Tag chips: a translated name shows the name alone again. The current e-hentai tables carry an image in front of 66 names, and the chip printed that markup instead of the name.
+
 ## [2026.12.0] - 2026-12-06
 
 ### Added
@@ -80,6 +95,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.1]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.0...v2026.12.1
 [2026.12.0]: https://github.com/Arteiimis/venera-lean/compare/v2026.11.2...v2026.12.0
 [2026.11.2]: https://github.com/Arteiimis/venera-lean/compare/v2026.11.1...v2026.11.2
 [2026.11.1]: https://github.com/Arteiimis/venera-lean/compare/v2026.11.0...v2026.11.1

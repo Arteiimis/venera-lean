@@ -30,6 +30,7 @@ import 'package:venera/pages/reader/reader.dart';
 import 'package:venera/utils/file_type.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/opencc.dart';
+import 'package:venera/utils/tag_icons.dart';
 import 'package:venera/utils/tags_translation.dart';
 import 'package:venera/utils/translations.dart';
 import 'dart:math' as math;
@@ -563,6 +564,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       required String text,
       VoidCallback? onTap,
       bool isTitle = false,
+      Widget? icon,
     }) {
       Color color;
       if (isTitle) {
@@ -586,6 +588,14 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       final borderRadius = BorderRadius.circular(12);
 
       const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 6);
+
+      final label = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[icon, const SizedBox(width: 4)],
+          Flexible(child: Text(text.displayText)),
+        ],
+      );
 
       if (onTap != null) {
         return Material(
@@ -615,13 +625,13 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                 ),
               ]);
             },
-            child: Text(text.displayText).padding(padding),
+            child: label.padding(padding),
           ),
         );
       } else {
         return Container(
           decoration: BoxDecoration(color: color, borderRadius: borderRadius),
-          child: Text(text.displayText).padding(padding),
+          child: label.padding(padding),
         );
       }
     }
@@ -694,6 +704,9 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                             e.key.toLowerCase(),
                           )
                         : tag,
+                    icon: enableTranslation
+                        ? TagIcons.image(e.key, tag, height: 14)
+                        : null,
                     onTap: () => onTapTag(tag, e.key),
                   ),
               ],

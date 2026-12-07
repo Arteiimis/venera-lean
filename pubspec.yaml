@@ -106,4 +106,5 @@ flutter:
     - assets/app_icon.png
     - assets/tags.json
     - assets/tags_tw.json
+    - assets/tag_icons.json
     - assets/opencc.txt

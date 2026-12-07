@@ -39,7 +39,7 @@ See [Comic Source](doc/comic_source.md)
 ### Tags Translation
 [EhTagTranslation](https://github.com/EhTagTranslation/Database)
 
-The Chinese translation of the manga tags is from this project.
+The Chinese translation of the manga tags and the icons some of them carry are from this project, whose database is licensed CC BY-NC-SA 4.0.
 
 ## Headless Mode
 See [Headless Doc](doc/headless_doc.md)

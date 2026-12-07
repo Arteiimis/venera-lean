@@ -622,31 +622,10 @@ class _ComicDescription extends StatelessWidget {
                     runSpacing: 3,
                     children: [
                       for (var s in tags)
-                        Container(
-                          height: 21,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          constraints: BoxConstraints(
-                            maxWidth: constraints.maxWidth * 0.45,
-                          ),
-                          decoration: BoxDecoration(
-                            color: s == "Unavailable"
-                                ? context.colorScheme.errorContainer
-                                : context.colorScheme.secondaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Center(
-                            widthFactor: 1,
-                            child: Text(
-                              (enableTranslate
-                                      ? TagsTranslation.translateTag(s)
-                                      : s.split(':').last)
-                                  .displayText,
-                              style: const TextStyle(fontSize: 12),
-                              softWrap: true,
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                            ),
-                          ),
+                        _TagChip(
+                          s,
+                          translate: enableTranslate,
+                          maxWidth: constraints.maxWidth * 0.45,
                         ),
                     ],
                   ),
@@ -706,6 +685,53 @@ class _ComicDescription extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _TagChip extends StatelessWidget {
+  const _TagChip(this.tag, {required this.translate, required this.maxWidth});
+
+  final String tag;
+
+  final bool translate;
+
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    var icon = translate ? TagIcons.imageOfTag(tag) : null;
+    return Container(
+      height: 21,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      decoration: BoxDecoration(
+        color: tag == "Unavailable"
+            ? context.colorScheme.errorContainer
+            : context.colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Center(
+        widthFactor: 1,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[icon, const SizedBox(width: 3)],
+            Flexible(
+              child: Text(
+                (translate
+                        ? TagsTranslation.translateTag(tag)
+                        : tag.split(':').last)
+                    .displayText,
+                style: const TextStyle(fontSize: 12),
+                softWrap: true,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

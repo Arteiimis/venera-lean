@@ -21,6 +21,7 @@ import 'package:venera/pages/settings/settings_page.dart';
 import 'package:venera/utils/app_links.dart';
 import 'package:venera/utils/handle_text_share.dart';
 import 'package:venera/utils/opencc.dart';
+import 'package:venera/utils/tag_icons.dart';
 import 'package:venera/utils/tags_translation.dart';
 import 'package:venera/utils/translations.dart';
 import 'foundation/appdata.dart';
@@ -84,6 +85,7 @@ Future<InitializationFailure?> init() async {
     var futures = [
       AppTranslation.init().wait(),
       TagsTranslation.readData().wait(),
+      TagIcons.readData().wait(),
       OpenCC.init(),
     ];
     await Future.wait(futures);

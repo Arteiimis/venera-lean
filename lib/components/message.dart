@@ -345,30 +345,12 @@ class ContentDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var content = SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          title != null
-              ? Appbar(
-                  leading: IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: dismissible ? context.pop : null,
-                  ),
-                  title: Text(title!),
-                  backgroundColor: Colors.transparent,
-                )
-              : const SizedBox.shrink(),
-          this.content,
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: actions,
-          ).paddingRight(12),
-          const SizedBox(height: 16),
-        ],
-      ),
+    final media = MediaQuery.of(context);
+    // The dialog keeps 24px above and below on every screen; a long body
+    // scrolls inside the card instead of pushing the actions off screen.
+    final maxHeight = math.max(
+      160.0,
+      media.size.height - media.padding.vertical - 48,
     );
     return Dialog(
       shape: RoundedRectangleBorder(
@@ -378,8 +360,8 @@ class ContentDialog extends StatelessWidget {
             : BorderSide.none,
       ),
       insetPadding: context.width < 400
-          ? const EdgeInsets.symmetric(horizontal: 4)
-          : const EdgeInsets.symmetric(horizontal: 16),
+          ? const EdgeInsets.symmetric(horizontal: 4, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       elevation: 2,
       shadowColor: context.colorScheme.shadow,
       backgroundColor: context.colorScheme.surface,
@@ -390,13 +372,45 @@ class ContentDialog extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: 600,
+              maxHeight: maxHeight,
               minWidth: math.min(400, context.width - 16),
             ),
             child: MediaQuery.removePadding(
               removeTop: true,
               removeBottom: true,
               context: context,
-              child: content,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null)
+                    Appbar(
+                      leading: IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: dismissible ? context.pop : null,
+                      ),
+                      title: Text(title!),
+                      backgroundColor: Colors.transparent,
+                    ),
+                  Flexible(child: SingleChildScrollView(child: content)),
+                  if (actions.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+                      // Align spans the card so the buttons hug the trailing
+                      // edge, while keeping the intrinsic width finite for the
+                      // IntrinsicWidth around this column.
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: actions,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

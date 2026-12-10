@@ -75,31 +75,29 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   @override
   Widget build(BuildContext context) => ContentDialog(
     title: '${widget.release.title} (${widget.release.version})',
-    content: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('A new version is available. Do you want to update now?'.tl),
-          if (_asset != null)
-            Text(
-              'Download in background, then tap the task to install.'.tl,
-              style: ts.secondary(context),
-            ),
-          if (widget.release.body.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(widget.release.body),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            SelectableText(
-              _error!,
-              style: TextStyle(color: context.colorScheme.error),
-            ),
-          ],
+    content: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('A new version is available. Do you want to update now?'.tl),
+        if (_asset != null)
+          Text(
+            'Download in background, then tap the task to install.'.tl,
+            style: ts.secondary(context),
+          ),
+        if (widget.release.body.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          MarkdownBody(widget.release.body),
         ],
-      ).paddingHorizontal(16),
-    ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          SelectableText(
+            _error!,
+            style: TextStyle(color: context.colorScheme.error),
+          ),
+        ],
+      ],
+    ).paddingHorizontal(16).paddingTop(8),
     actions: [
       Button.text(
         onPressed: () => Navigator.pop(context),

@@ -1,0 +1,36 @@
+{
+  "comment": "Pinned upstream binaries. Rebuild instructions live in README.md; every file is verified against its SHA-256 before it is bundled.",
+  "upstream": "https://github.com/libjxl/libjxl/releases/download/v0.13.0/jxl-x64-windows.zip",
+  "version": "0.13.0",
+  "artifacts": {
+    "windows-x64": {
+      "files": [
+        {
+          "path": "windows-x64/jxl.dll",
+          "sha256": "abcc2145cb3838e753efd9748174868773e6102ae010ae8a408c9db101bd7c6a",
+          "asset": "src/jxl_ffi.dart"
+        },
+        {
+          "path": "windows-x64/jxl_cms.dll",
+          "sha256": "11320fb72d524a40d26a9612012175f0b846759cb071ed1b0ec5c44a48d328a1",
+          "asset": "src/native/jxl_cms.dll"
+        },
+        {
+          "path": "windows-x64/brotlienc.dll",
+          "sha256": "d393e6756488e0d1a71de8e66e6885c08515c7ff1e92b2014b847ae260ab14bf",
+          "asset": "src/native/brotlienc.dll"
+        },
+        {
+          "path": "windows-x64/brotlidec.dll",
+          "sha256": "e690802f3f9b25626b0460ab0629702e7fe26920413d00399d290d4a13dd6919",
+          "asset": "src/native/brotlidec.dll"
+        },
+        {
+          "path": "windows-x64/brotlicommon.dll",
+          "sha256": "2f302085531b2b35695ce265d2809e1e5c3864c629f0d88fe7a01f1cb35ebe09",
+          "asset": "src/native/brotlicommon.dll"
+        }
+      ]
+    }
+  }
+}

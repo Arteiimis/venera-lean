@@ -79,7 +79,33 @@ bool _isAvif(List<int> data) {
   return false;
 }
 
+/// JPEG XL uses either a bare codestream (0xFF0A) or the JXL container box.
+bool _isJxl(List<int> data) {
+  if (data.length >= 2 && data[0] == 0xFF && data[1] == 0x0A) return true;
+  if (data.length < _jxlBox.length) return false;
+  for (var i = 0; i < _jxlBox.length; i++) {
+    if (data[i] != _jxlBox[i]) return false;
+  }
+  return true;
+}
+
+const _jxlBox = [
+  0x00,
+  0x00,
+  0x00,
+  0x0C,
+  0x4A,
+  0x58,
+  0x4C,
+  0x20,
+  0x0D,
+  0x0A,
+  0x87,
+  0x0A,
+];
+
 FileType detectFileType(List<int> data) {
+  if (_isJxl(data)) return const FileType('.jxl', 'image/jxl');
   if (_isAvif(data)) return const FileType('.avif', 'image/avif');
   var mime = _resolver.lookup('no-file', headerBytes: data);
   var ext = mime == null ? '' : extensionFromMime(mime);

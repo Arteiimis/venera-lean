@@ -11,6 +11,7 @@ import 'package:venera/foundation/log.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 import 'package:path/path.dart' as path_utils;
 import 'package:venera/utils/ext.dart';
+import 'package:venera/utils/image_extensions.dart';
 import 'package:venera/utils/translations.dart';
 import 'cbz.dart';
 import 'io.dart';
@@ -408,16 +409,6 @@ class ImportComic {
     var chapters = <String>[];
     var coverPath = '';
     var fileList = <String>[];
-    const imageExtensions = {
-      'jpg',
-      'jpeg',
-      'png',
-      'webp',
-      'gif',
-      'jpe',
-      'avif',
-      'bmp',
-    };
     await for (var entry in directory.list()) {
       if (entry is Directory) {
         var chapterHasImages = false;

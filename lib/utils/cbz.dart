@@ -6,6 +6,7 @@ import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/file_type.dart';
+import 'package:venera/utils/image_extensions.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/natural_sort.dart';
 import 'package:venera/utils/archive_security.dart';
@@ -223,16 +224,7 @@ abstract class CBZ {
     var files = cache.listSync(recursive: true).whereType<File>().toList();
     files.removeWhere((e) {
       var ext = e.path.split('.').last;
-      return ![
-        'jpg',
-        'jpeg',
-        'png',
-        'webp',
-        'gif',
-        'jpe',
-        'avif',
-        'bmp',
-      ].contains(ext.toLowerCase());
+      return !imageExtensions.contains(ext.toLowerCase());
     });
     if (files.isEmpty) {
       cache.deleteSync(recursive: true);

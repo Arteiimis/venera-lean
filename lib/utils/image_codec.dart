@@ -8,6 +8,7 @@ import 'package:archive/archive.dart' show getCrc32;
 import 'package:avif_native/avif_native.dart';
 import 'package:flutter/painting.dart'
     show ImageDecoderCallback, PaintingBinding;
+import 'package:jxl_native/jxl_native.dart';
 import 'package:venera/utils/file_type.dart';
 
 /// Keep Flutter's normal codec/cache sizing for other formats. AVIF needs a
@@ -17,7 +18,11 @@ Future<ui.Codec> decodeImageBytes(
   ImageDecoderCallback decode = ui.instantiateImageCodecWithSize,
   ui.TargetImageSizeCallback? getTargetSize,
 }) async {
-  if (detectFileType(bytes).mime != 'image/avif') {
+  final fileType = detectFileType(bytes);
+  if (fileType.mime == 'image/jxl') {
+    return _jxlCodec(bytes, decode, getTargetSize);
+  }
+  if (fileType.mime != 'image/avif') {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     return decode(buffer, getTargetSize: getTargetSize);
   }
@@ -50,6 +55,56 @@ Future<ui.Codec> decodeImageBytes(
     worker.dispose();
     rethrow;
   }
+}
+
+/// libjxl decoding is CPU bound, so it runs in a short-lived isolate and hands
+/// the pixels back without a copy.
+Future<ui.Codec> _jxlCodec(
+  Uint8List bytes,
+  ImageDecoderCallback decode,
+  ui.TargetImageSizeCallback? getTargetSize,
+) async {
+  // ResizeImage and other wrappers replace the decoder callback, so the engine
+  // has to receive a real image file rather than raw pixels.
+  final customDecode =
+      decode != ui.instantiateImageCodecWithSize &&
+      decode != PaintingBinding.instance.instantiateImageCodecWithSize;
+  final message = await Isolate.run(() {
+    final image = decodeJxl(bytes);
+    return <Object?>[
+      TransferableTypedData.fromList([
+        customDecode
+            ? _encodePng(image.rgba, image.width, image.height)
+            : _premultiply(image.rgba),
+      ]),
+      image.width,
+      image.height,
+      0,
+    ];
+  });
+  final frame = _DecodedFrame(message);
+  if (!customDecode) {
+    return _rawCodec(frame, getTargetSize?.call(frame.width, frame.height));
+  }
+  final buffer = await ui.ImmutableBuffer.fromUint8List(frame.bytes);
+  return decode(buffer, getTargetSize: getTargetSize);
+}
+
+/// `ui.PixelFormat.rgba8888` is premultiplied, libjxl hands out straight alpha.
+Uint8List _premultiply(Uint8List rgba) {
+  for (var i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] != 255) {
+      for (var pixel = 0; pixel < rgba.length; pixel += 4) {
+        final alpha = rgba[pixel + 3];
+        if (alpha == 255) continue;
+        for (var channel = 0; channel < 3; channel++) {
+          rgba[pixel + channel] = (rgba[pixel + channel] * alpha + 127) ~/ 255;
+        }
+      }
+      break;
+    }
+  }
+  return rgba;
 }
 
 Future<ui.Codec> _rawCodec(

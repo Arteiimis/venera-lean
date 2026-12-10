@@ -16,6 +16,7 @@ import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:venera/network/download.dart';
 import 'package:venera/pages/reader/reader.dart';
+import 'package:venera/utils/image_extensions.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/translations.dart';
 import 'package:venera/utils/natural_sort.dart';
@@ -914,21 +915,11 @@ class LocalManager with ChangeNotifier {
     Directory directory, {
     bool includeCover = false,
   }) async {
-    const extensions = {
-      'jpg',
-      'jpeg',
-      'png',
-      'webp',
-      'gif',
-      'jpe',
-      'avif',
-      'bmp',
-    };
     final files = <File>[];
     if (!await directory.exists()) return files;
     await for (final entity in directory.list()) {
       if (entity is File &&
-          extensions.contains(entity.extension.toLowerCase()) &&
+          imageExtensions.contains(entity.extension.toLowerCase()) &&
           (includeCover || !entity.name.toLowerCase().startsWith('cover.'))) {
         files.add(entity);
       }
@@ -986,16 +977,6 @@ class LocalManager with ChangeNotifier {
         }
         // Ignore metadata and unrelated files; passing them to the image
         // decoder can crash when a local comic folder contains extra files.
-        const imageExtensions = {
-          'jpg',
-          'jpeg',
-          'png',
-          'webp',
-          'gif',
-          'jpe',
-          'avif',
-          'bmp',
-        };
         if (!imageExtensions.contains(entity.extension.toLowerCase())) {
           continue;
         }

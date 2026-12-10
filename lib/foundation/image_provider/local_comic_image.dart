@@ -2,6 +2,7 @@ import 'dart:async' show Future;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/local.dart';
+import 'package:venera/utils/image_extensions.dart';
 import 'package:venera/utils/io.dart';
 import 'base_image_provider.dart';
 import 'local_comic_image.dart' as image_provider;
@@ -38,15 +39,7 @@ class LocalComicImageProvider
       Directory? firstDir;
       await for (var entity in dir.list()) {
         if (entity is File) {
-          if ([
-            "jpg",
-            "jpeg",
-            "png",
-            "webp",
-            "gif",
-            "jpe",
-            "avif",
-          ].contains(entity.extension.toLowerCase())) {
+          if (imageExtensions.contains(entity.extension.toLowerCase())) {
             file = entity;
             break;
           }
@@ -57,15 +50,7 @@ class LocalComicImageProvider
       if (file == null && firstDir != null) {
         await for (var entity in firstDir.list()) {
           if (entity is File) {
-            if ([
-              "jpg",
-              "jpeg",
-              "png",
-              "webp",
-              "gif",
-              "jpe",
-              "avif",
-            ].contains(entity.extension.toLowerCase())) {
+            if (imageExtensions.contains(entity.extension.toLowerCase())) {
               file = entity;
               break;
             }

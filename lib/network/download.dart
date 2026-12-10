@@ -14,6 +14,7 @@ import 'package:venera/network/app_dio.dart';
 import 'package:venera/network/images.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/file_type.dart';
+import 'package:venera/utils/image_extensions.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/archive_security.dart';
 
@@ -530,16 +531,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     return replace ? _stagingDirectory('') : Directory(path!);
   }
 
-  static const _pageExtensions = {
-    'jpg',
-    'jpeg',
-    'png',
-    'webp',
-    'gif',
-    'jpe',
-    'avif',
-    'bmp',
-  };
+  static const _pageExtensions = imageExtensions;
 
   /// Whether [name] is one of the page files the reader lists. Covers, hidden
   /// markers and unrelated files are kept when a chapterless comic publishes

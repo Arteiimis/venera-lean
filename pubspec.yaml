@@ -90,6 +90,8 @@ dependencies:
   archive: ^4.7.1
   avif_native:
     path: packages/avif_native
+  jxl_native:
+    path: packages/jxl_native
   material_ui: ^1.11.1
 
 dev_dependencies:

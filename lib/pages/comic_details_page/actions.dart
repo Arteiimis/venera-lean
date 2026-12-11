@@ -1,6 +1,6 @@
 part of 'comic_page.dart';
 
-abstract mixin class _ComicPageActions {
+mixin _ComicPageActions on State<ComicPage> {
   void update();
 
   ComicDetails get comic;
@@ -48,7 +48,7 @@ abstract mixin class _ComicPageActions {
 
   void openFavPanel() {
     showSideBar(
-      App.rootContext,
+      context,
       _FavoritePanel(
         cid: comic.id,
         type: comic.comicType,
@@ -274,7 +274,7 @@ abstract mixin class _ComicPageActions {
         }
       }
       await showSideBar(
-        App.rootContext,
+        context,
         _SelectDownloadChapter(
           visible.map((i) => comic.chapters!.titles.elementAt(i)).toList(),
           (v) => selected = v.map((i) => visible[i]).toList(),
@@ -382,10 +382,7 @@ abstract mixin class _ComicPageActions {
   }
 
   void showComments() {
-    showSideBar(
-      App.rootContext,
-      CommentsPage(data: comic, source: comicSource),
-    );
+    showSideBar(context, CommentsPage(data: comic, source: comicSource));
   }
 
   void starRating() {

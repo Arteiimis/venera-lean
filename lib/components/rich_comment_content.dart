@@ -96,12 +96,14 @@ class _Tag {
   }
 
   static void handleLink(String link) async {
-    if (link.isURL) {
-      if (await handleAppLink(Uri.parse(link))) {
-        Navigator.of(App.rootContext).maybePop();
-      } else {
-        launchUrlString(link);
-      }
+    if (!link.isURL) return;
+    // handleAppLink pushes the target on the root navigator whenever a
+    // reader or settings route is above the home navigator. Popping here used
+    // to close the comment page that hosted the link; it now pops the page
+    // handleAppLink just pushed, before its first frame, which looks like a
+    // dead link.
+    if (!await handleAppLink(Uri.parse(link))) {
+      launchUrlString(link);
     }
   }
 }

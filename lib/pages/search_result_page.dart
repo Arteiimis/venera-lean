@@ -434,16 +434,17 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
             }).toList(),
           ).fixWidth(double.infinity).paddingHorizontal(16),
           buildSearchOptions(),
-          const SizedBox(height: 24),
-          FilledButton(
-            child: Text("Confirm".tl),
-            onPressed: () {
-              onChanged();
-              context.pop();
-            },
-          ),
         ],
-      ).fixWidth(double.infinity),
+      ).fixWidth(double.infinity).paddingBottom(8),
+      actions: [
+        FilledButton(
+          child: Text("Confirm".tl),
+          onPressed: () {
+            onChanged();
+            context.pop();
+          },
+        ),
+      ],
     );
   }
 

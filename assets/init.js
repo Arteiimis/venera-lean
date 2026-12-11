@@ -971,3 +971,29 @@ function compute(func, ...args) {
         args: args
     })
 }
+
+// quickjs-ng 0.18 keeps concatenated strings as ropes tagged JS_TAG_STRING_ROPE
+// and the Dart bridge only converts JS_TAG_STRING, so a rope longer than 1024
+// bytes reaches Dart as null. A source's modifyImage script is built by a
+// template literal, so JM's pages were shown with their strips still swapped.
+// split('').join('') rebuilds the value as a plain string; functions, typed
+// arrays and other non-plain objects are passed through for the bridge.
+function __veneraFlattenStrings(value) {
+    if (typeof value === 'string') return value.split('').join('');
+    if (Array.isArray(value)) return value.map(__veneraFlattenStrings);
+    if (value instanceof Map) {
+        let result = new Map();
+        for (let [key, item] of value) {
+            result.set(__veneraFlattenStrings(key), __veneraFlattenStrings(item));
+        }
+        return result;
+    }
+    if (value === null || typeof value !== 'object') return value;
+    let prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return value;
+    let result = {};
+    for (let key of Object.keys(value)) {
+        result[key] = __veneraFlattenStrings(value[key]);
+    }
+    return result;
+}

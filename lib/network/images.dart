@@ -188,34 +188,44 @@ abstract class ImageDownloader {
     bool Function()? isCurrent,
   }) async* {
     final cacheKey = "$imageKey@$sourceKey@$cid@$eid";
+
+    var configs = <String, dynamic>{};
+    var configsLoaded = false;
+    Future<Map<String, dynamic>> loadConfigs() async {
+      if (configsLoaded) return configs;
+      configsLoaded = true;
+      if (sourceKey == null) return configs;
+      var comicSource = ComicSource.find(sourceKey);
+      if (comicSource == null) return configs;
+      configs =
+          (await comicSource.getImageLoadingConfig?.call(imageKey, cid, eid)) ??
+          {};
+      return configs;
+    }
+
     final data = useCache ? await CacheManager().readCache(cacheKey) : null;
 
     if (data != null) {
-      if (detectFileType(data).mime.startsWith('image/')) {
+      // `modifyImageWithScript` always re-encodes to PNG, so a cached JPEG or
+      // WebP for a source that rewrites images was stored by a build that never
+      // ran the script and still holds the scrambled original.
+      final type = detectFileType(data);
+      if (type.mime.startsWith('image/') &&
+          (type.mime == 'image/png' ||
+              (await loadConfigs())['modifyImage'] == null)) {
         yield ImageDownloadProgress(
           currentBytes: data.length,
           totalBytes: data.length,
           imageBytes: data,
         );
         return;
-      } else {
-        await CacheManager().delete(cacheKey);
       }
+      await CacheManager().delete(cacheKey);
     }
+
+    await loadConfigs();
 
     Future<Map<String, dynamic>?> Function()? onLoadFailed;
-
-    var configs = <String, dynamic>{};
-    if (sourceKey != null) {
-      var comicSource = ComicSource.find(sourceKey);
-      configs =
-          (await comicSource!.getImageLoadingConfig?.call(
-            imageKey,
-            cid,
-            eid,
-          )) ??
-          {};
-    }
     var retryLimit = 5;
     while (true) {
       try {

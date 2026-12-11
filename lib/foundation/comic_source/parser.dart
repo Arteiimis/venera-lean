@@ -1183,8 +1183,13 @@ class ComicSourceParser {
     }
     return (imageKey, comicId, ep) async {
       var res = JsEngine().runCode("""
-          ComicSource.sources.$_registryKey.comic.onImageLoad(
-            ${jsonEncode(imageKey)}, ${jsonEncode(comicId)}, ${jsonEncode(ep)})
+          (() => {
+            const result = ComicSource.sources.$_registryKey.comic.onImageLoad(
+              ${jsonEncode(imageKey)}, ${jsonEncode(comicId)}, ${jsonEncode(ep)})
+            return result != null && typeof result.then === 'function'
+              ? result.then(__veneraFlattenStrings)
+              : __veneraFlattenStrings(result)
+          })()
         """);
       if (res is Future) {
         return await res;

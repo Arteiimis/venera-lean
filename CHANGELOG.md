@@ -4,6 +4,17 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.3] - 2026-12-13
+
+### Changed
+
+- Comic details page: the comments, favourites and download chapter side bars open inside the page instead of over the whole window, so the navigation pane stays in view.
+
+### Fixed
+
+- Comic details page: a link in a comment opens its page and stays there, and Back returns to the comment page. The target used to be pushed and popped again before its first frame, which made the link look dead.
+- Search: the settings dialog's Confirm button is pinned to the bottom of the card instead of sitting on its edge, and it no longer scrolls away when a source offers many option groups.
+
 ## [2026.12.2] - 2026-12-11
 
 ### Changed
@@ -107,6 +118,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.3]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.2...v2026.12.3
 [2026.12.2]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.1...v2026.12.2
 [2026.12.1]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.0...v2026.12.1
 [2026.12.0]: https://github.com/Arteiimis/venera-lean/compare/v2026.11.2...v2026.12.0

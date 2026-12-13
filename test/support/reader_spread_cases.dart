@@ -28,11 +28,7 @@ void registerReaderSpreadTests({bool device = false}) {
       ))!;
       App.dataPath = root.path;
       App.cachePath = root.path;
-      for (final channel in [
-        'flutter_memory_info',
-        'window_manager',
-        'venera/method_channel',
-      ]) {
+      for (final channel in ['window_manager', 'venera/method_channel']) {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           MethodChannel(channel),
           (call) async => call.method == 'isMaximized' ? false : null,

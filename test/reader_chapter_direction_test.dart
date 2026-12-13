@@ -66,7 +66,6 @@ void main() {
       App.dataPath = root.path;
       App.cachePath = root.path;
       for (final channel in [
-        'flutter_memory_info',
         'window_manager',
         'venera/method_channel',
       ]) {
@@ -515,7 +514,6 @@ void main() {
           App.dataPath = root.path;
           App.cachePath = root.path;
           for (final channel in [
-            'flutter_memory_info',
             'window_manager',
             'venera/method_channel',
           ]) {

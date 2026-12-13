@@ -238,7 +238,7 @@ class ComicSourceParser {
     }
   }
 
-  _checkKeyValidation() {
+  void _checkKeyValidation() {
     if (!_key!.contains(RegExp(r"^[a-zA-Z0-9_]+$"))) {
       throw ComicSourceParseException("key $_key is invalid");
     }

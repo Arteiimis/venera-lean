@@ -64,7 +64,7 @@ class AppUpdateService {
     final result = _preparation.then((_) => action());
     _preparation = result.then<void>(
       (_) {},
-      onError: (Object _, StackTrace __) {},
+      onError: (Object _, StackTrace _) {},
     );
     return result;
   }
@@ -131,8 +131,7 @@ class AppUpdateService {
           expectedDigest: ready.digest,
         );
         return existing!;
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     if (ready != null) await _discardReady(ready);
     existing?.setPresentation(pinned: false, needsAttention: false);

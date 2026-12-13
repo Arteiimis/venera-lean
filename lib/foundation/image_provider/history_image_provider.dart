@@ -99,9 +99,7 @@ class HistoryImageProvider
       return;
     }
     _sourceRefreshAt[refreshKey] = now;
-    unawaited(
-      _refreshCoverFromSource().then<void>((_) {}, onError: (_, __) {}),
-    );
+    unawaited(_refreshCoverFromSource().then<void>((_) {}, onError: (_, _) {}));
   }
 
   void _saveCover(String cover) {

@@ -25,10 +25,7 @@ class CategoryButtonData {
 
   final void Function() onTap;
 
-  const CategoryButtonData({
-    required this.label,
-    required this.onTap,
-  });
+  const CategoryButtonData({required this.label, required this.onTap});
 }
 
 class CategoryItem {
@@ -84,11 +81,7 @@ class RandomCategoryPart extends BaseCategoryPart {
   @override
   List<CategoryItem> get categories => _categories();
 
-  const RandomCategoryPart(
-    this.title,
-    this.all,
-    this.randomNumber,
-  );
+  const RandomCategoryPart(this.title, this.all, this.randomNumber);
 }
 
 class DynamicCategoryPart extends BaseCategoryPart {

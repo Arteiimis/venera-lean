@@ -97,8 +97,7 @@ void main() {
         comicId: 'fixture',
         comic: comic(),
       );
-      download.path =
-          root.path;
+      download.path = root.path;
       Future<BackgroundTask> attempt() async {
         download.resume();
         for (var i = 0; i < 50 && !download.isError; i++) {

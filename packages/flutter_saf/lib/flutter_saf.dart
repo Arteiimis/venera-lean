@@ -7,7 +7,6 @@ import 'package:ffi/ffi.dart' as f;
 import 'flutter_saf_platform_interface.dart';
 import 'package:flutter/services.dart';
 
-
 final class _DirContent extends Struct {
   external Pointer<f.Utf8> folders;
   external Pointer<Int32> folderDescriptors;
@@ -39,7 +38,8 @@ class _AndroidNativePathFuncProxy {
       _renameFile;
   late final int Function(int descriptor) deleteFile;
   late final Pointer<_FileContent> Function(int d) _fileReadAllBytes;
-  late final int Function(int d, Pointer<Uint8> p, int s, int a) _fileWriteAllBytes;
+  late final int Function(int d, Pointer<Uint8> p, int s, int a)
+      _fileWriteAllBytes;
 
   late final int Function(int descriptor, int mode) _openFile;
   late final int Function(int d) closeFile;
@@ -57,11 +57,14 @@ class _AndroidNativePathFuncProxy {
   late final void Function(Pointer<Void>) free;
 
   _AndroidNativePathFuncProxy._() {
-    if(Platform.isAndroid) {
+    if (Platform.isAndroid) {
       final DynamicLibrary nativeLib = DynamicLibrary.open('libflutter-saf.so');
 
-      malloc = nativeLib.lookup<NativeFunction<Pointer<Void> Function(Int32)>>('_malloc').asFunction();
-      nativeFree = nativeLib.lookup<NativeFunction<Void Function(Pointer<Void>)>>('_free');
+      malloc = nativeLib
+          .lookup<NativeFunction<Pointer<Void> Function(Int32)>>('_malloc')
+          .asFunction();
+      nativeFree = nativeLib
+          .lookup<NativeFunction<Void Function(Pointer<Void>)>>('_free');
       free = nativeFree.asFunction();
 
       _listDir = nativeLib
@@ -71,7 +74,9 @@ class _AndroidNativePathFuncProxy {
       _openDir = nativeLib
           .lookup<NativeFunction<Int32 Function(Pointer<f.Utf8>)>>('openDir')
           .asFunction();
-      getParent = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('getParent').asFunction();
+      getParent = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('getParent')
+          .asFunction();
       _createDir = nativeLib
           .lookup<NativeFunction<Int32 Function(Pointer<f.Utf8>, Bool)>>(
               'createDir')
@@ -83,9 +88,14 @@ class _AndroidNativePathFuncProxy {
       deleteDescriptor = nativeLib
           .lookup<NativeFunction<Void Function(Int32)>>('deleteDescriptor')
           .asFunction();
-      deleteDir = nativeLib.lookup<NativeFunction<Int32 Function(Int32, Bool)>>('deleteDir').asFunction();
-      _statDoc = nativeLib.lookupFunction<Pointer<f.Utf8> Function(Int32), Pointer<f.Utf8> Function(int)>('statDoc');
-      getFileSize = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('getFileSize').asFunction();
+      deleteDir = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32, Bool)>>('deleteDir')
+          .asFunction();
+      _statDoc = nativeLib.lookupFunction<Pointer<f.Utf8> Function(Int32),
+          Pointer<f.Utf8> Function(int)>('statDoc');
+      getFileSize = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('getFileSize')
+          .asFunction();
       _renameDir = nativeLib
           .lookup<NativeFunction<Int32 Function(Int32, Pointer<f.Utf8>)>>(
               'renameDir')
@@ -94,20 +104,52 @@ class _AndroidNativePathFuncProxy {
           .lookup<NativeFunction<Int32 Function(Int32, Pointer<f.Utf8>, Bool)>>(
               'renameFile')
           .asFunction();
-      deleteFile = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('deleteFile').asFunction();
-      _fileReadAllBytes = nativeLib.lookup<NativeFunction<Pointer<_FileContent> Function(Int32)>>('fileReadAllBytes').asFunction();
-      _fileWriteAllBytes = nativeLib.lookup<NativeFunction<Int32 Function(Int32, Pointer<Uint8>, Int32, Int32)>>('fileWriteAllBytes').asFunction();
+      deleteFile = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('deleteFile')
+          .asFunction();
+      _fileReadAllBytes = nativeLib
+          .lookup<NativeFunction<Pointer<_FileContent> Function(Int32)>>(
+              'fileReadAllBytes')
+          .asFunction();
+      _fileWriteAllBytes = nativeLib
+          .lookup<
+              NativeFunction<
+                  Int32 Function(Int32, Pointer<Uint8>, Int32,
+                      Int32)>>('fileWriteAllBytes')
+          .asFunction();
 
-      _openFile = nativeLib.lookup<NativeFunction<Int32 Function(Int32, Int32)>>('_fopen').asFunction();
-      closeFile = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('_fclose').asFunction();
-      flushFile = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('_fflush').asFunction();
-      fileSize = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('_fsize').asFunction();
-      ftell = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('_ftell').asFunction();
-      readByte = nativeLib.lookup<NativeFunction<Int32 Function(Int32)>>('_freadByte').asFunction();
-      readBytes = nativeLib.lookup<NativeFunction<Int32 Function(Int32, Pointer<Uint8>, Int32)>>('_fread').asFunction();
-      writeByte = nativeLib.lookup<NativeFunction<Int32 Function(Int32, Int32)>>('_fwriteByte').asFunction();
-      writeBytes = nativeLib.lookup<NativeFunction<Int32 Function(Int32, Pointer<Uint8>, Int32)>>('_fwrite').asFunction();
-      fseek = nativeLib.lookup<NativeFunction<Int32 Function(Int32, Int32)>>('_fseek').asFunction();
+      _openFile = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32, Int32)>>('_fopen')
+          .asFunction();
+      closeFile = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('_fclose')
+          .asFunction();
+      flushFile = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('_fflush')
+          .asFunction();
+      fileSize = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('_fsize')
+          .asFunction();
+      ftell = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('_ftell')
+          .asFunction();
+      readByte = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32)>>('_freadByte')
+          .asFunction();
+      readBytes = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32, Pointer<Uint8>, Int32)>>(
+              '_fread')
+          .asFunction();
+      writeByte = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32, Int32)>>('_fwriteByte')
+          .asFunction();
+      writeBytes = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32, Pointer<Uint8>, Int32)>>(
+              '_fwrite')
+          .asFunction();
+      fseek = nativeLib
+          .lookup<NativeFunction<Int32 Function(Int32, Int32)>>('_fseek')
+          .asFunction();
     }
   }
 
@@ -154,7 +196,7 @@ class _AndroidNativePathFuncProxy {
 
   Uint8List fileReadAllBytes(int descriptor) {
     var result = _fileReadAllBytes(descriptor);
-    if(result.ref.size != -1) {
+    if (result.ref.size != -1) {
       var size = result.ref.size;
       var data = result.ref.data;
       _AndroidNativeAllocator.instance.free(result);
@@ -168,7 +210,7 @@ class _AndroidNativePathFuncProxy {
   }
 
   int fileModeToInt(FileMode m) {
-    return switch(m) {
+    return switch (m) {
       FileMode.read => 0,
       FileMode.write => 1,
       FileMode.append => 2,
@@ -184,7 +226,9 @@ class _AndroidNativePathFuncProxy {
     arr.setAll(0, bytes);
     var ret = _fileWriteAllBytes(descriptor, p, bytes.length, fileModeToInt(m));
     _AndroidNativeAllocator.instance.free(p);
-    if (ret != bytes.length) throw const FileSystemException("Failed to write SAF document");
+    if (ret != bytes.length) {
+      throw const FileSystemException("Failed to write SAF document");
+    }
     return ret;
   }
 }
@@ -213,7 +257,7 @@ void isolateWorker(SendPort sp) {
   sp.send(p.sendPort);
 
   p.listen((mes) async {
-    if(mes is List) {
+    if (mes is List) {
       final task = mes[0] as int;
       final name = mes[1] as Function;
       final args = mes[2] as List<dynamic>;
@@ -222,7 +266,7 @@ void isolateWorker(SendPort sp) {
       dynamic result;
       try {
         result = await Function.apply(name, args);
-      } catch(e) {
+      } catch (e) {
         port.send([task, null, e.toString()]);
         return;
       }
@@ -233,8 +277,7 @@ void isolateWorker(SendPort sp) {
 }
 
 class SAFTaskWorker {
-  factory SAFTaskWorker() =>
-      instance ?? (instance = SAFTaskWorker._());
+  factory SAFTaskWorker() => instance ?? (instance = SAFTaskWorker._());
 
   SAFTaskWorker._();
 
@@ -291,20 +334,22 @@ class SAFTaskWorker {
 
 class _Document {
   static const String mediaPrefix = "android://";
-  String _myPath;//resolved path
+  String _myPath; //resolved path
   int _handle;
   int get _descriptor => _handle;
   set _descriptor(int value) {
     _finalizer.detach(this);
-    if (_handle > 0) _AndroidNativePathFuncProxy.instance.deleteDescriptor(_handle);
+    if (_handle > 0) {
+      _AndroidNativePathFuncProxy.instance.deleteDescriptor(_handle);
+    }
     _handle = value;
     _finalizer.attach(this, value, detach: this);
   }
+
   static final _finalizer = Finalizer<int>((value) {
     if (value > 0) _AndroidNativePathFuncProxy.instance.deleteDescriptor(value);
   });
   _Document(this._myPath, this._handle);
-
 
   static Future<_Document?> _refreshDoc(String path) {
     if (!path.startsWith(mediaPrefix)) {
@@ -338,11 +383,8 @@ class AndroidDirectory extends _Document implements Directory {
 
   static Future<AndroidDirectory?> pickDirectory() async {
     return FlutterSafPlatform.instance.pick().then((result) {
-      if(result != null) {
-        return AndroidDirectory._(
-            result[0],
-            int.parse(result[1])
-        );
+      if (result != null) {
+        return AndroidDirectory._(result[0], int.parse(result[1]));
       }
       return null;
     });
@@ -350,7 +392,7 @@ class AndroidDirectory extends _Document implements Directory {
 
   static AndroidDirectory? fromPathSync(String path) {
     var doc = _Document._refreshDocSync(path);
-    if(doc == null) {
+    if (doc == null) {
       return null;
     }
     return AndroidDirectory._(doc._myPath, doc._descriptor);
@@ -358,7 +400,7 @@ class AndroidDirectory extends _Document implements Directory {
 
   static Future<AndroidDirectory?> fromPath(String path) async {
     return _Document._refreshDoc(path).then((result) {
-      if(result == null) {
+      if (result == null) {
         return null;
       }
       return AndroidDirectory._(result._myPath, result._descriptor);
@@ -370,14 +412,15 @@ class AndroidDirectory extends _Document implements Directory {
 
   @override
   Future<Directory> create({bool recursive = false}) async {
-    if(_descriptor == 0) {
+    if (_descriptor == 0) {
       throw FileSystemException("Cannot create directory specified.", _myPath);
     }
     return SAFTaskWorker().runTask<int>(
         _AndroidNativePathFuncProxy.instance.createDir,
         [_myPath, recursive]).then((result) {
       if (result < 0) {
-        throw FileSystemException("Cannot create directory specified.", _myPath);
+        throw FileSystemException(
+            "Cannot create directory specified.", _myPath);
       }
       _descriptor = result;
       return this;
@@ -386,7 +429,7 @@ class AndroidDirectory extends _Document implements Directory {
 
   @override
   void createSync({bool recursive = false}) {
-    if(_descriptor == 0) {
+    if (_descriptor == 0) {
       return;
     }
     var result =
@@ -421,18 +464,23 @@ class AndroidDirectory extends _Document implements Directory {
   void deleteSync({bool recursive = false}) {
     var result =
         _AndroidNativePathFuncProxy.instance.deleteDir(_descriptor, recursive);
-    switch(result) {
-      case 0 : _descriptor = -1;
-      case -1: throw FileSystemException("Directory path is invalid", _myPath);
-      case -3: throw FileSystemException("Directory is not empty", _myPath);
+    switch (result) {
+      case 0:
+        _descriptor = -1;
+      case -1:
+        throw FileSystemException("Directory path is invalid", _myPath);
+      case -3:
+        throw FileSystemException("Directory is not empty", _myPath);
       //unbelievable
-      case -2: throw FileSystemException("Directory descriptor is invalid", _myPath);
+      case -2:
+        throw FileSystemException("Directory descriptor is invalid", _myPath);
     }
   }
 
   @override
   Future<bool> exists() async {
-    final descriptor = await SAFTaskWorker().runTask<int>(_AndroidNativePathFuncProxy.instance.openDir, [_myPath]);
+    final descriptor = await SAFTaskWorker()
+        .runTask<int>(_AndroidNativePathFuncProxy.instance.openDir, [_myPath]);
     _descriptor = descriptor;
     return descriptor >= 0;
   }
@@ -447,22 +495,26 @@ class AndroidDirectory extends _Document implements Directory {
   bool get isAbsolute => true;
 
   @override
-  Stream<FileSystemEntity> list({bool recursive = false, bool followLinks = true}) async* {
-    if(_descriptor < 0) {
+  Stream<FileSystemEntity> list(
+      {bool recursive = false, bool followLinks = true}) async* {
+    if (_descriptor < 0) {
       throw FileSystemException("Cannot list missing SAF directory", _myPath);
     }
 
     var dc = await SAFTaskWorker()
         .runTask(_AndroidNativePathFuncProxy.instance._listDir, [_descriptor]);
     final Pointer<_DirContent> dirContent = dc.cast<_DirContent>();
-    if (dirContent == nullptr) throw FileSystemException("Failed to list SAF directory", _myPath);
+    if (dirContent == nullptr) {
+      throw FileSystemException("Failed to list SAF directory", _myPath);
+    }
     var f1 = dirContent.ref.folders.toDartString();
     _AndroidNativeAllocator.instance.free(dirContent.ref.folders);
     if (f1.isNotEmpty) {
       var dirs = f1.split('|').map(Uri.decodeComponent).toList();
       // Own the descriptor values before recursive calls or async yields.
       final f1h = dirContent.ref.folderDescriptors
-          .asTypedList(dirs.length).toList(growable: false);
+          .asTypedList(dirs.length)
+          .toList(growable: false);
       _AndroidNativeAllocator.instance.free(dirContent.ref.folderDescriptors);
       for (var i = 0; i < dirs.length; i++) {
         var d = AndroidDirectory._("$_myPath/${dirs[i]}", f1h[i]);
@@ -479,7 +531,8 @@ class AndroidDirectory extends _Document implements Directory {
       var files = f2.split('|').map(Uri.decodeComponent).toList();
       // Own the descriptor values before recursive calls or async yields.
       final f2h = dirContent.ref.fileDescriptors
-          .asTypedList(files.length).toList(growable: false);
+          .asTypedList(files.length)
+          .toList(growable: false);
       _AndroidNativeAllocator.instance.free(dirContent.ref.fileDescriptors);
       for (var i = 0; i < files.length; i++) {
         yield AndroidFile._("$_myPath/${files[i]}", f2h[i]);
@@ -489,21 +542,25 @@ class AndroidDirectory extends _Document implements Directory {
   }
 
   @override
-  List<FileSystemEntity> listSync({bool recursive = false, bool followLinks = true}) {
+  List<FileSystemEntity> listSync(
+      {bool recursive = false, bool followLinks = true}) {
     var result = <FileSystemEntity>[];
-    if(_descriptor < 0) {
+    if (_descriptor < 0) {
       throw FileSystemException("Cannot list missing SAF directory", _myPath);
     }
 
     var contents = _AndroidNativePathFuncProxy.instance._listDir(_descriptor);
-    if (contents == nullptr) throw FileSystemException("Failed to list SAF directory", _myPath);
+    if (contents == nullptr) {
+      throw FileSystemException("Failed to list SAF directory", _myPath);
+    }
     var f1 = contents.ref.folders.toDartString();
     _AndroidNativeAllocator.instance.free(contents.ref.folders);
     if (f1.isNotEmpty) {
       var dirs = f1.split('|').map(Uri.decodeComponent).toList();
       // Own the descriptor values before recursive calls or async yields.
       final f1h = contents.ref.folderDescriptors
-          .asTypedList(dirs.length).toList(growable: false);
+          .asTypedList(dirs.length)
+          .toList(growable: false);
       _AndroidNativeAllocator.instance.free(contents.ref.folderDescriptors);
       for (var i = 0; i < dirs.length; i++) {
         var d = AndroidDirectory._("$_myPath/${dirs[i]}", f1h[i]);
@@ -521,7 +578,8 @@ class AndroidDirectory extends _Document implements Directory {
       var files = f2.split('|').map(Uri.decodeComponent).toList();
       // Own the descriptor values before recursive calls or async yields.
       final f2h = contents.ref.fileDescriptors
-          .asTypedList(files.length).toList(growable: false);
+          .asTypedList(files.length)
+          .toList(growable: false);
       _AndroidNativeAllocator.instance.free(contents.ref.fileDescriptors);
       for (var i = 0; i < files.length; i++) {
         result.add(AndroidFile._("$_myPath/${files[i]}", f2h[i]));
@@ -535,7 +593,8 @@ class AndroidDirectory extends _Document implements Directory {
   Directory get parent {
     final separator = _myPath.lastIndexOf('/');
     final path = separator < _Document.mediaPrefix.length
-        ? _Document.mediaPrefix : _myPath.substring(0, separator);
+        ? _Document.mediaPrefix
+        : _myPath.substring(0, separator);
     return AndroidDirectory.fromPathSync(path)!;
   }
 
@@ -544,11 +603,13 @@ class AndroidDirectory extends _Document implements Directory {
 
   @override
   Future<Directory> rename(String newPath) async {
-    if(_descriptor == -1) {
-      throw FileSystemException("Cannot rename because the directory doesn't exist.", _myPath);
+    if (_descriptor == -1) {
+      throw FileSystemException(
+          "Cannot rename because the directory doesn't exist.", _myPath);
     }
-    if(_descriptor == 0) {
-      throw FileSystemException("Cannot rename because the directory is a root directory.", _myPath);
+    if (_descriptor == 0) {
+      throw FileSystemException(
+          "Cannot rename because the directory is a root directory.", _myPath);
     }
     return SAFTaskWorker().runTask<int>(
         _AndroidNativePathFuncProxy.instance.renameDir,
@@ -567,11 +628,13 @@ class AndroidDirectory extends _Document implements Directory {
 
   @override
   Directory renameSync(String newPath) {
-    if(_descriptor == -1) {
-      throw FileSystemException("Cannot rename because the directory doesn't exist.", _myPath);
+    if (_descriptor == -1) {
+      throw FileSystemException(
+          "Cannot rename because the directory doesn't exist.", _myPath);
     }
-    if(_descriptor == 0) {
-      throw FileSystemException("Cannot rename because the directory is a root directory.", _myPath);
+    if (_descriptor == 0) {
+      throw FileSystemException(
+          "Cannot rename because the directory is a root directory.", _myPath);
     }
     var result =
         _AndroidNativePathFuncProxy.instance.renameDir(_descriptor, newPath);
@@ -608,7 +671,8 @@ class AndroidDirectory extends _Document implements Directory {
   }
 
   @override
-  Future<FileStat> stat() async => SAFTaskWorker().runTask(_readStat, [_descriptor]);
+  Future<FileStat> stat() async =>
+      SAFTaskWorker().runTask(_readStat, [_descriptor]);
 
   @override
   FileStat statSync() => _readStat(_descriptor);
@@ -617,7 +681,8 @@ class AndroidDirectory extends _Document implements Directory {
   Uri get uri => throw UnimplementedError();
 
   @override
-  Stream<FileSystemEvent> watch({int events = FileSystemEvent.all, bool recursive = false}) {
+  Stream<FileSystemEvent> watch(
+      {int events = FileSystemEvent.all, bool recursive = false}) {
     throw UnimplementedError();
   }
 }
@@ -629,7 +694,7 @@ class AndroidFile extends _Document implements File {
 
   static AndroidFile? fromPathSync(String path) {
     var doc = _Document._refreshDocSync(path);
-    if(doc == null) {
+    if (doc == null) {
       return null;
     }
     return AndroidFile._(doc._myPath, doc._descriptor);
@@ -637,7 +702,7 @@ class AndroidFile extends _Document implements File {
 
   static Future<AndroidFile?> fromPath(String path) async {
     return _Document._refreshDoc(path).then((result) {
-      if(result == null) {
+      if (result == null) {
         return null;
       }
       return AndroidFile._(result._myPath, result._descriptor);
@@ -649,11 +714,13 @@ class AndroidFile extends _Document implements File {
 
   @override
   Future<File> copy(String newPath) {
-    if(_descriptor == -1) {
-      throw FileSystemException("Cannot copy because the file doesn't exist.", _myPath);
+    if (_descriptor == -1) {
+      throw FileSystemException(
+          "Cannot copy because the file doesn't exist.", _myPath);
     }
-    if(_descriptor == 0) {
-      throw FileSystemException("Cannot copy because the file is a root directory.", _myPath);
+    if (_descriptor == 0) {
+      throw FileSystemException(
+          "Cannot copy because the file is a root directory.", _myPath);
     }
     return SAFTaskWorker().runTask<int>(
         _AndroidNativePathFuncProxy.instance.renameFile,
@@ -670,11 +737,13 @@ class AndroidFile extends _Document implements File {
 
   @override
   File copySync(String newPath) {
-    if(_descriptor == -1) {
-      throw FileSystemException("Cannot copy because the file doesn't exist.", _myPath);
+    if (_descriptor == -1) {
+      throw FileSystemException(
+          "Cannot copy because the file doesn't exist.", _myPath);
     }
-    if(_descriptor == 0) {
-      throw FileSystemException("Cannot copy because the file is a root directory.", _myPath);
+    if (_descriptor == 0) {
+      throw FileSystemException(
+          "Cannot copy because the file is a root directory.", _myPath);
     }
     var result = _AndroidNativePathFuncProxy.instance
         .renameFile(_descriptor, newPath, true);
@@ -689,7 +758,7 @@ class AndroidFile extends _Document implements File {
 
   @override
   Future<File> create({bool recursive = false, bool exclusive = false}) {
-    if(_descriptor == 0) {
+    if (_descriptor == 0) {
       throw FileSystemException("Cannot create directory specified.", _myPath);
     }
     return SAFTaskWorker().runTask<int>(
@@ -708,7 +777,7 @@ class AndroidFile extends _Document implements File {
 
   @override
   void createSync({bool recursive = false, bool exclusive = false}) {
-    if(_descriptor == 0) {
+    if (_descriptor == 0) {
       return;
     }
     var result =
@@ -742,18 +811,23 @@ class AndroidFile extends _Document implements File {
   @override
   void deleteSync({bool recursive = false}) {
     var result = _AndroidNativePathFuncProxy.instance.deleteFile(_descriptor);
-    switch(result) {
-      case 0 : _descriptor = -1;
-      case -1: throw FileSystemException("Directory path is invalid", _myPath);
-      case -3: throw FileSystemException("Directory is not empty", _myPath);
+    switch (result) {
+      case 0:
+        _descriptor = -1;
+      case -1:
+        throw FileSystemException("Directory path is invalid", _myPath);
+      case -3:
+        throw FileSystemException("Directory is not empty", _myPath);
       //unbelievable
-      case -2: throw FileSystemException("Directory descriptor is invalid", _myPath);
+      case -2:
+        throw FileSystemException("Directory descriptor is invalid", _myPath);
     }
   }
 
   @override
   Future<bool> exists() async {
-    final descriptor = await SAFTaskWorker().runTask<int>(_AndroidNativePathFuncProxy.instance.openDir, [_myPath]);
+    final descriptor = await SAFTaskWorker()
+        .runTask<int>(_AndroidNativePathFuncProxy.instance.openDir, [_myPath]);
     _descriptor = descriptor;
     return descriptor >= 0;
   }
@@ -776,7 +850,7 @@ class AndroidFile extends _Document implements File {
   @override
   Future<RandomAccessFile> open({FileMode mode = FileMode.read}) {
     return AndroidRandomAccessFile.open(_descriptor, _myPath, mode).then((f) {
-      if(f == null) {
+      if (f == null) {
         throw FileSystemException("Cannot open file.", _myPath);
       }
       return f;
@@ -786,7 +860,7 @@ class AndroidFile extends _Document implements File {
   @override
   RandomAccessFile openSync({FileMode mode = FileMode.read}) {
     var f = AndroidRandomAccessFile.openSync(_descriptor, _myPath, mode);
-    if(f == null) {
+    if (f == null) {
       throw FileSystemException("Cannot open file.", _myPath);
     }
     return f;
@@ -796,7 +870,8 @@ class AndroidFile extends _Document implements File {
   Directory get parent {
     final separator = _myPath.lastIndexOf('/');
     final path = separator < _Document.mediaPrefix.length
-        ? _Document.mediaPrefix : _myPath.substring(0, separator);
+        ? _Document.mediaPrefix
+        : _myPath.substring(0, separator);
     return AndroidDirectory.fromPathSync(path)!;
   }
 
@@ -816,11 +891,13 @@ class AndroidFile extends _Document implements File {
 
   @override
   Future<File> rename(String newPath) {
-    if(_descriptor == -1) {
-      throw FileSystemException("Cannot rename because the file doesn't exist.", _myPath);
+    if (_descriptor == -1) {
+      throw FileSystemException(
+          "Cannot rename because the file doesn't exist.", _myPath);
     }
-    if(_descriptor == 0) {
-      throw FileSystemException("Cannot rename because the file is a root directory.", _myPath);
+    if (_descriptor == 0) {
+      throw FileSystemException(
+          "Cannot rename because the file is a root directory.", _myPath);
     }
     return SAFTaskWorker().runTask<int>(
         _AndroidNativePathFuncProxy.instance.renameFile,
@@ -839,11 +916,13 @@ class AndroidFile extends _Document implements File {
 
   @override
   File renameSync(String newPath) {
-    if(_descriptor == -1) {
-      throw FileSystemException("Cannot rename because the file doesn't exist.", _myPath);
+    if (_descriptor == -1) {
+      throw FileSystemException(
+          "Cannot rename because the file doesn't exist.", _myPath);
     }
-    if(_descriptor == 0) {
-      throw FileSystemException("Cannot rename because the file is a root directory.", _myPath);
+    if (_descriptor == 0) {
+      throw FileSystemException(
+          "Cannot rename because the file is a root directory.", _myPath);
     }
     var result = _AndroidNativePathFuncProxy.instance
         .renameFile(_descriptor, newPath, false);
@@ -859,8 +938,9 @@ class AndroidFile extends _Document implements File {
   }
 
   @override
-  Future<File> writeAsBytes(List<int> bytes, {FileMode mode = FileMode.write, bool flush = false}) async {
-    if(_descriptor == -1) {
+  Future<File> writeAsBytes(List<int> bytes,
+      {FileMode mode = FileMode.write, bool flush = false}) async {
+    if (_descriptor == -1) {
       return create(recursive: true).then((_) {
         return SAFTaskWorker().runTask(
             _AndroidNativePathFuncProxy.instance.fileWriteAllBytes,
@@ -878,8 +958,9 @@ class AndroidFile extends _Document implements File {
   }
 
   @override
-  void writeAsBytesSync(List<int> bytes, {FileMode mode = FileMode.write, bool flush = false}) {
-    if(_descriptor == -1) {
+  void writeAsBytesSync(List<int> bytes,
+      {FileMode mode = FileMode.write, bool flush = false}) {
+    if (_descriptor == -1) {
       createSync(recursive: true);
     }
     //Flush is always true
@@ -899,28 +980,41 @@ class AndroidFile extends _Document implements File {
   }
 
   @override
-  Future<List<String>> readAsLines({Encoding encoding = utf8}) async => const LineSplitter().convert(await readAsString(encoding: encoding));
+  Future<List<String>> readAsLines({Encoding encoding = utf8}) async =>
+      const LineSplitter().convert(await readAsString(encoding: encoding));
 
   @override
-  List<String> readAsLinesSync({Encoding encoding = utf8}) => const LineSplitter().convert(readAsStringSync(encoding: encoding));
+  List<String> readAsLinesSync({Encoding encoding = utf8}) =>
+      const LineSplitter().convert(readAsStringSync(encoding: encoding));
 
   @override
-  Future<String> readAsString({Encoding encoding = utf8}) async => encoding.decode(await readAsBytes());
+  Future<String> readAsString({Encoding encoding = utf8}) async =>
+      encoding.decode(await readAsBytes());
 
   @override
-  String readAsStringSync({Encoding encoding = utf8}) => encoding.decode(readAsBytesSync());
+  String readAsStringSync({Encoding encoding = utf8}) =>
+      encoding.decode(readAsBytesSync());
 
   @override
-  Future<File> writeAsString(String contents, {FileMode mode = FileMode.write, Encoding encoding = utf8, bool flush = false}) => writeAsBytes(encoding.encode(contents), mode: mode, flush: flush);
+  Future<File> writeAsString(String contents,
+          {FileMode mode = FileMode.write,
+          Encoding encoding = utf8,
+          bool flush = false}) =>
+      writeAsBytes(encoding.encode(contents), mode: mode, flush: flush);
 
   @override
-  void writeAsStringSync(String contents, {FileMode mode = FileMode.write, Encoding encoding = utf8, bool flush = false}) => writeAsBytesSync(encoding.encode(contents), mode: mode, flush: flush);
+  void writeAsStringSync(String contents,
+          {FileMode mode = FileMode.write,
+          Encoding encoding = utf8,
+          bool flush = false}) =>
+      writeAsBytesSync(encoding.encode(contents), mode: mode, flush: flush);
 
   @override
   Uri get uri => throw UnimplementedError();
 
   @override
-  Stream<FileSystemEvent> watch({int events = FileSystemEvent.all, bool recursive = false}) {
+  Stream<FileSystemEvent> watch(
+      {int events = FileSystemEvent.all, bool recursive = false}) {
     throw UnimplementedError();
   }
 
@@ -971,40 +1065,35 @@ class AndroidFile extends _Document implements File {
   }
 
   @override
-  Future<FileStat> stat() async => SAFTaskWorker().runTask(_readStat, [_descriptor]);
+  Future<FileStat> stat() async =>
+      SAFTaskWorker().runTask(_readStat, [_descriptor]);
 
   @override
   FileStat statSync() => _readStat(_descriptor);
 }
 
-class AndroidRandomAccessFile implements RandomAccessFile{
+class AndroidRandomAccessFile implements RandomAccessFile {
   final String _myPath;
-  int _fd;//file descriptor
+  int _fd; //file descriptor
   bool _isOperationPending = false;
 
   AndroidRandomAccessFile._(this._fd, this._myPath);
 
   static RandomAccessFile? openSync(
-      int descriptor,
-      String path,
-      FileMode mode)
-  {
+      int descriptor, String path, FileMode mode) {
     var fd = _AndroidNativePathFuncProxy.instance.openFile(descriptor, mode);
-    if(fd <= 0) {
+    if (fd <= 0) {
       return null;
     }
     return AndroidRandomAccessFile._(fd, path);
   }
 
   static Future<RandomAccessFile?> open(
-      int descriptor,
-      String path,
-      FileMode mode)
-  async {
+      int descriptor, String path, FileMode mode) async {
     return SAFTaskWorker().runTask<int>(
         _AndroidNativePathFuncProxy.instance.openFile,
         [descriptor, mode]).then((fd) {
-      if(fd <= 0) {
+      if (fd <= 0) {
         return null;
       }
       return AndroidRandomAccessFile._(fd, path);
@@ -1012,26 +1101,26 @@ class AndroidRandomAccessFile implements RandomAccessFile{
   }
 
   int _singleOp(int Function(int d) func) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
     var v = func(_fd);
     _isOperationPending = false;
-    if(v < 0) {
+    if (v < 0) {
       throw FileSystemException("Failed to close file.", _myPath);
     }
     return v;
   }
 
   Future<int> _singleOpAsync(int Function(int d) func) async {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
     return SAFTaskWorker().runTask<int>(func, [_fd]).then((v) {
       _isOperationPending = false;
-      if(v < 0) {
+      if (v < 0) {
         throw FileSystemException("Failed to perform the operation.", _myPath);
       }
       return v;
@@ -1096,12 +1185,12 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   Future<Uint8List> read(int count) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
 
-    if(count == 0) {
+    if (count == 0) {
       return Future.value(<Uint8>[] as FutureOr<Uint8List>?);
     }
 
@@ -1110,7 +1199,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
         _AndroidNativePathFuncProxy.instance.readBytes,
         [_fd, p, count]).then((v) {
       _isOperationPending = false;
-      if(v < 0) {
+      if (v < 0) {
         _AndroidNativeAllocator.instance.free(p);
         throw FileSystemException("$_fd: Operation failed.", _myPath);
       }
@@ -1134,7 +1223,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   Future<int> readInto(List<int> buffer, [int start = 0, int? end]) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
@@ -1143,7 +1232,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
     return SAFTaskWorker().runTask<int>(
         _AndroidNativePathFuncProxy.instance.readBytes,
         [_fd, p, count]).then((ret) {
-      if(ret < 0) {
+      if (ret < 0) {
         _AndroidNativeAllocator.instance.free(p);
         _isOperationPending = false;
         throw FileSystemException("$_fd: Operation failed.", _myPath);
@@ -1160,7 +1249,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   int readIntoSync(List<int> buffer, [int start = 0, int? end]) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
@@ -1168,7 +1257,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
     final p = _AndroidNativeAllocator.instance.allocate<Uint8>(count);
     final ret = _AndroidNativePathFuncProxy.instance.readBytes(_fd, p, count);
     _isOperationPending = false;
-    if(ret < 0) {
+    if (ret < 0) {
       _AndroidNativeAllocator.instance.free(p);
       throw FileSystemException("$_fd: Operation failed.", _myPath);
     }
@@ -1183,14 +1272,14 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   Uint8List readSync(int count) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
     final p = _AndroidNativeAllocator.instance.allocate<Uint8>(count);
     final ret = _AndroidNativePathFuncProxy.instance.readBytes(_fd, p, count);
     _isOperationPending = false;
-    if(ret < 0) {
+    if (ret < 0) {
       _AndroidNativeAllocator.instance.free(p);
       throw FileSystemException("$_fd: Operation failed.", _myPath);
     }
@@ -1201,14 +1290,14 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   Future<RandomAccessFile> setPosition(int position) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
     return SAFTaskWorker().runTask<int>(
         _AndroidNativePathFuncProxy.instance.fseek, [_fd, position]).then((v) {
       _isOperationPending = false;
-      if(v < 0) {
+      if (v < 0) {
         throw FileSystemException("Failed to set position.", _myPath);
       }
       return this;
@@ -1217,27 +1306,27 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   void setPositionSync(int position) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.", _myPath);
     }
     _isOperationPending = true;
     var v = _AndroidNativePathFuncProxy.instance.fseek(_fd, position);
     _isOperationPending = false;
-    if(v < 0) {
+    if (v < 0) {
       throw FileSystemException("Failed to set position.", _myPath);
     }
   }
 
   @override
   Future<RandomAccessFile> writeByte(int value) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     _isOperationPending = true;
     return SAFTaskWorker().runTask(
         _AndroidNativePathFuncProxy.instance.writeByte, [_fd, value]).then((v) {
       _isOperationPending = false;
-      if(v != 1) {
+      if (v != 1) {
         throw FileSystemException("Failed to write byte.", _myPath);
       }
       return this;
@@ -1246,21 +1335,22 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   int writeByteSync(int value) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     _isOperationPending = true;
     var v = _AndroidNativePathFuncProxy.instance.writeByte(_fd, value);
     _isOperationPending = false;
-    if(v != 1) {
+    if (v != 1) {
       throw FileSystemException("Failed to write byte.", _myPath);
     }
     return v;
   }
 
   @override
-  Future<RandomAccessFile> writeFrom(List<int> buffer, [int start = 0, int? end]) {
-    if(_isOperationPending) {
+  Future<RandomAccessFile> writeFrom(List<int> buffer,
+      [int start = 0, int? end]) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     _isOperationPending = true;
@@ -1273,7 +1363,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
         [_fd, p, count]).then((v) {
       _isOperationPending = false;
       _AndroidNativeAllocator.instance.free(p);
-      if(v != count) {
+      if (v != count) {
         throw FileSystemException("$_fd: Failed to write bytes.");
       }
       return this;
@@ -1282,7 +1372,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   void writeFromSync(List<int> buffer, [int start = 0, int? end]) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     _isOperationPending = true;
@@ -1293,15 +1383,16 @@ class AndroidRandomAccessFile implements RandomAccessFile{
     var v = _AndroidNativePathFuncProxy.instance.writeBytes(_fd, p, count);
     _isOperationPending = false;
     _AndroidNativeAllocator.instance.free(p);
-    if(v != count) {
+    if (v != count) {
       throw FileSystemException("$_fd: Failed to write bytes.");
     }
   }
 
   // TODO: region not implement
   @override
-  Future<RandomAccessFile> writeString(String string, {Encoding encoding = utf8}) {
-    if(_isOperationPending) {
+  Future<RandomAccessFile> writeString(String string,
+      {Encoding encoding = utf8}) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     throw UnimplementedError();
@@ -1309,14 +1400,14 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   void writeStringSync(String string, {Encoding encoding = utf8}) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
   }
 
   @override
   Future<RandomAccessFile> truncate(int length) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     throw UnimplementedError();
@@ -1324,29 +1415,31 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   void truncateSync(int length) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
   }
 
   @override
-  Future<RandomAccessFile> lock([FileLock mode = FileLock.exclusive, int start = 0, int end = -1]) {
-    if(_isOperationPending) {
+  Future<RandomAccessFile> lock(
+      [FileLock mode = FileLock.exclusive, int start = 0, int end = -1]) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     throw UnimplementedError();
   }
 
   @override
-  void lockSync([FileLock mode = FileLock.exclusive, int start = 0, int end = -1]) {
-    if(_isOperationPending) {
+  void lockSync(
+      [FileLock mode = FileLock.exclusive, int start = 0, int end = -1]) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
   }
 
   @override
   Future<RandomAccessFile> unlock([int start = 0, int end = -1]) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
     throw UnimplementedError();
@@ -1354,7 +1447,7 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 
   @override
   void unlockSync([int start = 0, int end = -1]) {
-    if(_isOperationPending) {
+    if (_isOperationPending) {
       throw FileSystemException("$_fd: Operation is pending.");
     }
   }
@@ -1363,9 +1456,12 @@ class AndroidRandomAccessFile implements RandomAccessFile{
 FileStat _readStat(int descriptor) {
   final proxy = _AndroidNativePathFuncProxy.instance;
   final pointer = proxy._statDoc(descriptor);
-  if (pointer == nullptr) throw const FileSystemException('Cannot stat SAF document');
+  if (pointer == nullptr) {
+    throw const FileSystemException('Cannot stat SAF document');
+  }
   try {
-    return _SafFileStat(jsonDecode(pointer.toDartString()) as Map<String, dynamic>);
+    return _SafFileStat(
+        jsonDecode(pointer.toDartString()) as Map<String, dynamic>);
   } finally {
     proxy.free(pointer.cast());
   }
@@ -1375,12 +1471,21 @@ class _SafFileStat implements FileStat {
   _SafFileStat(Map<String, dynamic> data)
       : modified = DateTime.fromMillisecondsSinceEpoch(data['modified'] as int),
         size = data['size'] as int,
-        type = data['directory'] == true ? FileSystemEntityType.directory : FileSystemEntityType.file;
-  @override final DateTime modified;
-  @override final int size;
-  @override final FileSystemEntityType type;
-  @override DateTime get accessed => modified;
-  @override DateTime get changed => modified;
-  @override int get mode => 0;
-  @override String modeString() => '---------';
+        type = data['directory'] == true
+            ? FileSystemEntityType.directory
+            : FileSystemEntityType.file;
+  @override
+  final DateTime modified;
+  @override
+  final int size;
+  @override
+  final FileSystemEntityType type;
+  @override
+  DateTime get accessed => modified;
+  @override
+  DateTime get changed => modified;
+  @override
+  int get mode => 0;
+  @override
+  String modeString() => '---------';
 }

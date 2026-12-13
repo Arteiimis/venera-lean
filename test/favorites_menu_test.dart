@@ -82,10 +82,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(SimpleDialog), findsOneWidget);
         await tester.runAsync(
-          () => tester.tap(find.descendant(
-            of: find.byType(SimpleDialog),
-            matching: find.text('Fixture folder'),
-          )),
+          () => tester.tap(
+            find.descendant(
+              of: find.byType(SimpleDialog),
+              matching: find.text('Fixture folder'),
+            ),
+          ),
         );
         await settle();
         expect(exported.existsSync(), isTrue);
@@ -108,7 +110,13 @@ void main() {
         await settle();
         await tester.tap(find.byKey(const Key('favorites-folder-menu')));
         await tester.pumpAndSettle();
-        for (final label in ['Rename', 'Reorder', 'Export', 'Update Comics Info', 'Delete Folder']) {
+        for (final label in [
+          'Rename',
+          'Reorder',
+          'Export',
+          'Update Comics Info',
+          'Delete Folder',
+        ]) {
           expect(find.text(label), findsOneWidget);
         }
         App.rootPop();

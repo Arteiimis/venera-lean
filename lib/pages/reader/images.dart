@@ -1695,9 +1695,7 @@ ImageProvider _createImageProviderFromKey(
     reader.cid,
     reader.eid,
     page,
-    enableResize: reader
-        .mode
-        .isContinuous,
+    enableResize: reader.mode.isContinuous,
   );
 }
 

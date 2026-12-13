@@ -151,10 +151,7 @@ void main() {
       final list = tester.widget<ScrollablePositionedList>(
         find.byType(ScrollablePositionedList),
       );
-      expect(
-        list.itemCount,
-        8,
-      );
+      expect(list.itemCount, 8);
       list.itemScrollController!.jumpTo(index: 2);
       await settle();
       expect(reader.chapter, 1);

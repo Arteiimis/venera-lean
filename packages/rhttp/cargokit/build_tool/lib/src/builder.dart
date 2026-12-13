@@ -17,19 +17,15 @@ import 'util.dart';
 
 final _log = Logger('builder');
 
-enum BuildConfiguration {
-  debug,
-  release,
-  profile,
-}
+enum BuildConfiguration { debug, release, profile }
 
 extension on BuildConfiguration {
   bool get isDebug => this == BuildConfiguration.debug;
   String get rustName => switch (this) {
-        BuildConfiguration.debug => 'debug',
-        BuildConfiguration.release => 'release',
-        BuildConfiguration.profile => 'release',
-      };
+    BuildConfiguration.debug => 'debug',
+    BuildConfiguration.release => 'release',
+    BuildConfiguration.profile => 'release',
+  };
 }
 
 class BuildException implements Exception {
@@ -82,15 +78,12 @@ class BuildEnvironment {
     return buildConfiguration;
   }
 
-  static BuildEnvironment fromEnvironment({
-    required bool isAndroid,
-  }) {
-    final buildConfiguration =
-        parseBuildConfiguration(Environment.configuration);
-    final manifestDir = Environment.manifestDir;
-    final crateOptions = CargokitCrateOptions.load(
-      manifestDir: manifestDir,
+  static BuildEnvironment fromEnvironment({required bool isAndroid}) {
+    final buildConfiguration = parseBuildConfiguration(
+      Environment.configuration,
     );
+    final manifestDir = Environment.manifestDir;
+    final crateOptions = CargokitCrateOptions.load(manifestDir: manifestDir);
     final crateInfo = CrateInfo.load(manifestDir);
     return BuildEnvironment(
       configuration: buildConfiguration,
@@ -101,8 +94,9 @@ class BuildEnvironment {
       isAndroid: isAndroid,
       androidSdkPath: isAndroid ? Environment.sdkPath : null,
       androidNdkVersion: isAndroid ? Environment.ndkVersion : null,
-      androidMinSdkVersion:
-          isAndroid ? int.parse(Environment.minSdkVersion) : null,
+      androidMinSdkVersion: isAndroid
+          ? int.parse(Environment.minSdkVersion)
+          : null,
       javaHome: isAndroid ? Environment.javaHome : null,
     );
   }
@@ -112,14 +106,9 @@ class RustBuilder {
   final Target target;
   final BuildEnvironment environment;
 
-  RustBuilder({
-    required this.target,
-    required this.environment,
-  });
+  RustBuilder({required this.target, required this.environment});
 
-  void prepare(
-    Rustup rustup,
-  ) {
+  void prepare(Rustup rustup) {
     final toolchain = _getToolchainVersion(_toolchain);
     if (rustup.installedTargets(toolchain) == null) {
       rustup.installToolchain(toolchain);
@@ -159,10 +148,7 @@ class RustBuilder {
         '--target-dir',
         environment.targetTempDir,
       ],
-      environment: {
-        ...(await _buildEnvironment()),
-        ..._additionalEnv,
-      },
+      environment: {...(await _buildEnvironment()), ..._additionalEnv},
     );
     return path.join(
       environment.targetTempDir,
@@ -212,7 +198,8 @@ class RustBuilder {
 // The section below are custom adjustments to fit the requirements of the project.
 
 const _additionalEnv = {
-  'RUSTFLAGS': r'--remap-path-prefix=$HOME/.cargo/=/.cargo/ --cfg reqwest_unstable',
+  'RUSTFLAGS':
+      r'--remap-path-prefix=$HOME/.cargo/=/.cargo/ --cfg reqwest_unstable',
 };
 
 /// Regex for 'channel = "1.82.0"' capturing the version number
@@ -228,7 +215,9 @@ String _getToolchainVersion(String fallback) {
   // C:\Users\user\rhttp\rhttp\example
   // taking the parent of the right most "build" directory to get the project root,
   // while removing the "rhttp/build/build_tool" suffix
-  final buildIndex = workingDirectory.replaceAll('rhttp/build/build_tool', '').lastIndexOf('/build/');
+  final buildIndex = workingDirectory
+      .replaceAll('rhttp/build/build_tool', '')
+      .lastIndexOf('/build/');
   if (buildIndex != -1) {
     final parent = workingDirectory.substring(0, buildIndex);
     final toolchainFile = File(path.join(parent, 'rust-toolchain.toml'));

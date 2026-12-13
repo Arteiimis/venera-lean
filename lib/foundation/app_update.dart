@@ -88,7 +88,7 @@ class LatestRelease {
       assets: [
         for (final entry
             in (data['assets'] as List? ?? const []).whereType<Map>())
-          if (ReleaseAsset.fromJson(entry) case final asset?) asset,
+          ?ReleaseAsset.fromJson(entry),
       ],
     );
   }

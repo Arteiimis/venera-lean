@@ -87,9 +87,21 @@ void main() {
       final primary = contrast(scheme.onSurface);
       final secondary = contrast(scheme.textSecondary);
       final tertiary = contrast(scheme.textTertiary);
-      expect(secondary, lessThan(primary), reason: '${brightness.name} secondary');
-      expect(tertiary, lessThan(secondary), reason: '${brightness.name} tertiary');
-      expect(secondary, greaterThan(4.5), reason: '${brightness.name} secondary');
+      expect(
+        secondary,
+        lessThan(primary),
+        reason: '${brightness.name} secondary',
+      );
+      expect(
+        tertiary,
+        lessThan(secondary),
+        reason: '${brightness.name} tertiary',
+      );
+      expect(
+        secondary,
+        greaterThan(4.5),
+        reason: '${brightness.name} secondary',
+      );
       expect(tertiary, greaterThan(3), reason: '${brightness.name} tertiary');
     }
   });

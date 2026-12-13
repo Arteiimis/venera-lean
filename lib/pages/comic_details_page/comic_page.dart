@@ -212,9 +212,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
           buildThumbnails(),
           buildRecommend(),
           SliverPadding(
-            padding: EdgeInsets.only(
-              bottom: context.padding.bottom + 80,
-            ),
+            padding: EdgeInsets.only(bottom: context.padding.bottom + 80),
           ),
         ],
       ),

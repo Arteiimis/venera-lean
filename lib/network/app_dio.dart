@@ -494,7 +494,7 @@ class RHttpAdapter implements HttpClientAdapter {
     }();
     request.then<void>(
       (_) => stopBodyStream?.call(),
-      onError: (Object _, StackTrace __) => stopBodyStream?.call(),
+      onError: (Object _, StackTrace _) => stopBodyStream?.call(),
     );
 
     rhttp.HttpResponse res;

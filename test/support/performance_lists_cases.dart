@@ -38,8 +38,7 @@ void registerListPerformanceTests({bool device = false}) {
       String? previousDataPath;
       try {
         previousDataPath = App.dataPath;
-      } catch (_) {
-      }
+      } catch (_) {}
       final manager = HistoryManager.create();
       Database? seedDatabase;
       void Function()? refreshListener;

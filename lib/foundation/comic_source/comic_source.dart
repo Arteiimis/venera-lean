@@ -335,7 +335,7 @@ class ComicSource {
     final result = previous.then((_) => operation(file));
     final settled = result.then<void>(
       (_) {},
-      onError: (Object _, StackTrace __) {},
+      onError: (Object _, StackTrace _) {},
     );
     _dataFileOperations[file.path] = settled;
     unawaited(
@@ -582,11 +582,7 @@ class ExplorePagePart {
   const ExplorePagePart(this.title, this.comics, this.viewMore);
 }
 
-enum ExplorePageType {
-  multiPageComicList,
-  singlePageWithMultiPart,
-  mixed,
-}
+enum ExplorePageType { multiPageComicList, singlePageWithMultiPart, mixed }
 
 typedef SearchFunction =
     Future<Res<List<Comic>>> Function(

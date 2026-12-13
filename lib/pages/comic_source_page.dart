@@ -407,8 +407,7 @@ class ComicSourcePage extends StatelessWidget {
               if (compareSemVer(candidate.version, selected!.version)) {
                 selected = candidate;
               }
-            } catch (_) {
-            }
+            } catch (_) {}
           }
         }
       }

@@ -579,8 +579,7 @@ class Settings with ChangeNotifier {
     'autoCloseFavoritePanel': false,
     'favoriteFolderTitleAction': 'openSidebar',
     'showChapterComments': true,
-    'showChapterCommentsAtEnd':
-        false,
+    'showChapterCommentsAtEnd': false,
     'readerBackground': 'theme',
     'readerNightMode': 'none',
     'readerNightModeIntensity': 0.25,
@@ -588,7 +587,7 @@ class Settings with ChangeNotifier {
     'hideDuplicateChapters': true,
   };
 
-  operator [](String key) {
+  dynamic operator [](String key) {
     return _data[key];
   }
 

@@ -38,8 +38,7 @@ Future<void> atomicReplaceWithBackup({
     if (movedOldTarget && !await target.exists() && await backup.exists()) {
       try {
         await renameFile(backup.path, target.path);
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     rethrow;
   }

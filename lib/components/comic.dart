@@ -72,7 +72,7 @@ class ComicTile extends StatelessWidget {
     );
   }
 
-  void _onLongPressed(context) {
+  void _onLongPressed(BuildContext context) {
     if (onLongPressed != null) {
       onLongPressed!();
       return;
@@ -1566,7 +1566,7 @@ class _RatingWidgetState extends State<RatingWidget> {
     );
   }
 
-  pointValue(double dx) {
+  void pointValue(double dx) {
     if (!widget.selectable) {
       return;
     }

@@ -104,14 +104,14 @@ extension DirectoryExtension on Directory {
     return File(FilePath.join(path, name));
   }
 
-  void deleteContentsSync({recursive = true}) {
+  void deleteContentsSync({bool recursive = true}) {
     if (!existsSync()) return;
     for (var f in listSync()) {
       f.deleteIfExistsSync(recursive: recursive);
     }
   }
 
-  Future<void> deleteContents({recursive = true}) async {
+  Future<void> deleteContents({bool recursive = true}) async {
     if (!existsSync()) return;
     for (var f in listSync()) {
       await f.deleteIfExists(recursive: recursive);

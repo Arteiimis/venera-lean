@@ -52,7 +52,7 @@ void main() {
     _emit({
       'case': name,
       'frames': total.length,
-      if (startupMs != null) 'startup_ms': startupMs,
+      'startup_ms': ?startupMs,
       'build_p50_us': pick(build, 0.5),
       'build_p95_us': pick(build, 0.95),
       'raster_p50_us': pick(raster, 0.5),

@@ -102,7 +102,7 @@ class CacheManager {
     if (_closed) return Future.error(StateError('CacheManager is closed'));
     final operation = _tail.then((_) => action());
     // A failed operation must not poison subsequent reads or maintenance.
-    _tail = operation.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _tail = operation.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return operation;
   }
 

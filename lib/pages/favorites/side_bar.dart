@@ -36,7 +36,8 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
 
   @override
   void initState() {
-    favPage = widget.favPage ??
+    favPage =
+        widget.favPage ??
         context.findAncestorStateOfType<_FavoritesPageState>()!;
     favPage.folderList = this;
     folders = LocalFavoritesManager().folderNames;
@@ -76,10 +77,7 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
                   const SizedBox(width: 8),
                   const CloseButton(),
                   const SizedBox(width: 8),
-                  Text(
-                    "Folders".tl,
-                    style: ts.s18,
-                  ),
+                  Text("Folders".tl, style: ts.s18),
                 ],
               ),
             ).paddingTop(context.padding.top),
@@ -113,7 +111,7 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
                 return buildNetworkFolder(networkFolders[index]);
               },
             ),
-          )
+          ),
         ],
       ),
     );
@@ -137,8 +135,9 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
               : null,
           border: Border(
             left: BorderSide(
-              color:
-                  isSelected ? context.colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? context.colorScheme.primary
+                  : Colors.transparent,
               width: 2,
             ),
           ),
@@ -146,8 +145,10 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
-            Icon(Icons.dashboard_outlined,
-                color: context.colorScheme.secondary),
+            Icon(
+              Icons.dashboard_outlined,
+              color: context.colorScheme.secondary,
+            ),
             const SizedBox(width: 12),
             Text("Overview".tl),
           ],
@@ -161,10 +162,7 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Icon(
-            Icons.local_activity,
-            color: context.colorScheme.secondary,
-          ),
+          Icon(Icons.local_activity, color: context.colorScheme.secondary),
           const SizedBox(width: 12),
           Text("Local".tl),
           const Spacer(),
@@ -213,20 +211,14 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.cloud,
-            color: context.colorScheme.secondary,
-          ),
+          Icon(Icons.cloud, color: context.colorScheme.secondary),
           const SizedBox(width: 12),
           Text("Network".tl),
           const Spacer(),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
-              showPopUpWidget(
-                App.rootContext,
-                setFavoritesPagesWidget(),
-              );
+              showPopUpWidget(App.rootContext, setFavoritesPagesWidget());
             },
           ),
         ],
@@ -262,8 +254,9 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
               : null,
           border: Border(
             left: BorderSide(
-              color:
-                  isSelected ? context.colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? context.colorScheme.primary
+                  : Colors.transparent,
               width: 2,
             ),
           ),
@@ -281,10 +274,7 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
             ),
             Container(
               margin: EdgeInsets.only(right: 8),
-              padding: EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 2,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
                 color: context.colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(8),
@@ -320,18 +310,15 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
               : null,
           border: Border(
             left: BorderSide(
-              color:
-                  isSelected ? context.colorScheme.primary : Colors.transparent,
+              color: isSelected
+                  ? context.colorScheme.primary
+                  : Colors.transparent,
               width: 2,
             ),
           ),
         ),
         padding: const EdgeInsets.only(left: 16),
-        child: Text(
-          data.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        child: Text(data.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
   }

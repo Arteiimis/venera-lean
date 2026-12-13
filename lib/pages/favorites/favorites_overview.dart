@@ -18,11 +18,12 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
 
   @override
   void initState() {
-    _columns = (int.tryParse(
-              appdata.implicitData['favoritesOverviewColumns'].toString(),
-            ) ??
-            2)
-        .clamp(1, 4);
+    _columns =
+        (int.tryParse(
+                  appdata.implicitData['favoritesOverviewColumns'].toString(),
+                ) ??
+                2)
+            .clamp(1, 4);
     appdata.settings.addListener(_update);
     LocalFavoritesManager().addListener(_update);
     super.initState();

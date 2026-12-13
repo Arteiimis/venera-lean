@@ -32,10 +32,7 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
         SelectSetting(
           title: "Add new favorite to".tl,
           settingKey: "newFavoriteAddTo",
-          optionTranslation: {
-            "start": "Start".tl,
-            "end": "End".tl,
-          },
+          optionTranslation: {"start": "Start".tl, "end": "End".tl},
         ).toSliver(),
         SelectSetting(
           title: "Move favorite after reading".tl,
@@ -53,23 +50,30 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
               "Long press on the favorite button to quickly add to this folder"
                   .tl,
           optionTranslation: {
-            for (var e in LocalFavoritesManager().folderNames) e: e
+            for (var e in LocalFavoritesManager().folderNames) e: e,
           },
         ).toSliver(),
         _CallbackSetting(
           title: "Delete all unavailable local favorite items".tl,
           callback: () async {
-            final controller = showLoadingDialog(context,
-              allowCancel: false, allowBackground: true,
-              message: 'Delete all unavailable local favorite items'.tl);
+            final controller = showLoadingDialog(
+              context,
+              allowCancel: false,
+              allowBackground: true,
+              message: 'Delete all unavailable local favorite items'.tl,
+            );
             try {
               final count = await LocalFavoritesManager().removeInvalid();
-              final message = "Deleted @a favorite items".tlParams({'a': count});
+              final message = "Deleted @a favorite items".tlParams({
+                'a': count,
+              });
               controller.setMessage(message);
               if (context.mounted) context.showMessage(message: message);
             } catch (error) {
               controller.fail(error);
-              if (context.mounted) context.showMessage(message: error.toString());
+              if (context.mounted) {
+                context.showMessage(message: error.toString());
+              }
             } finally {
               controller.close();
             }

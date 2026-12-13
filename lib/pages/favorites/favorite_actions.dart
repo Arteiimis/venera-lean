@@ -22,11 +22,7 @@ Future<void> exportFavoriteFolder([String? folder]) async {
         for (final name in LocalFavoritesManager().folderNames)
           SimpleDialogOption(
             onPressed: () => Navigator.of(context).pop(name),
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
       ],
     ),
@@ -46,12 +42,13 @@ Future<void> exportFavoriteFolder([String? folder]) async {
 
 Future<void> newFolder() async {
   return showDialog(
-      context: App.rootContext,
-      builder: (context) {
-        var controller = TextEditingController();
-        String? error;
+    context: App.rootContext,
+    builder: (context) {
+      var controller = TextEditingController();
+      String? error;
 
-        return StatefulBuilder(builder: (context, setState) {
+      return StatefulBuilder(
+        builder: (context, setState) {
           return ContentDialog(
             title: "New Folder".tl,
             content: Column(
@@ -97,8 +94,10 @@ Future<void> newFolder() async {
               ),
             ],
           );
-        });
-      });
+        },
+      );
+    },
+  );
 }
 
 String? validateFolderName(String newFolderName) {
@@ -121,49 +120,53 @@ void addFavorite(List<Comic> comics) {
     builder: (context) {
       String? selectedFolder = appdata.settings['quickFavorite'];
 
-      return StatefulBuilder(builder: (context, setState) {
-        return ContentDialog(
-          title: "Select a folder".tl,
-          content: ListTile(
-            title: Text("Folder".tl),
-            trailing: Select(
-              current: selectedFolder,
-              values: folders,
-              minWidth: 112,
-              onTap: (v) {
-                setState(() {
-                  selectedFolder = folders[v];
-                });
-              },
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return ContentDialog(
+            title: "Select a folder".tl,
+            content: ListTile(
+              title: Text("Folder".tl),
+              trailing: Select(
+                current: selectedFolder,
+                values: folders,
+                minWidth: 112,
+                onTap: (v) {
+                  setState(() {
+                    selectedFolder = folders[v];
+                  });
+                },
+              ),
             ),
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () {
-                if (selectedFolder != null) {
-                  for (var comic in comics) {
-                    LocalFavoritesManager().addComic(
-                      selectedFolder!,
-                      FavoriteItem(
-                        id: comic.id,
-                        name: comic.title,
-                        coverPath: comic.cover,
-                        author: comic.subtitle ?? '',
-                        type: ComicType((comic.sourceKey == 'local'
-                            ? 0
-                            : comic.sourceKey.hashCode)),
-                        tags: comic.tags ?? [],
-                      ),
-                    );
+            actions: [
+              FilledButton(
+                onPressed: () {
+                  if (selectedFolder != null) {
+                    for (var comic in comics) {
+                      LocalFavoritesManager().addComic(
+                        selectedFolder!,
+                        FavoriteItem(
+                          id: comic.id,
+                          name: comic.title,
+                          coverPath: comic.cover,
+                          author: comic.subtitle ?? '',
+                          type: ComicType(
+                            (comic.sourceKey == 'local'
+                                ? 0
+                                : comic.sourceKey.hashCode),
+                          ),
+                          tags: comic.tags ?? [],
+                        ),
+                      );
+                    }
+                    context.pop();
                   }
-                  context.pop();
-                }
-              },
-              child: Text("Confirm".tl),
-            ),
-          ],
-        );
-      });
+                },
+                child: Text("Confirm".tl),
+              ),
+            ],
+          );
+        },
+      );
     },
   );
 }
@@ -188,11 +191,11 @@ Future<List<FavoriteItem>> updateComicsInfo(String? folder) {
     }
     final comics = memberships.keys.toList();
     var completed = 0;
-      task.update(
-        completed: 0,
-        total: comics.length,
-        message: folder ?? 'All'.tl,
-      );
+    task.update(
+      completed: 0,
+      total: comics.length,
+      message: folder ?? 'All'.tl,
+    );
 
     Future<void> updateSingleComic(int index) async {
       final comic = comics[index];
@@ -208,7 +211,11 @@ Future<List<FavoriteItem>> updateComicsInfo(String? folder) {
           if (task.cancelRequested) return;
           final newTags = <String>[];
           for (final entry in newInfo.tags.entries) {
-            if (['author', 'artist', 'time'].contains(entry.key.toLowerCase())) {
+            if ([
+              'author',
+              'artist',
+              'time',
+            ].contains(entry.key.toLowerCase())) {
               continue;
             }
             for (final tag in entry.value) {
@@ -286,45 +293,47 @@ Future<void> sortFolders() async {
 
   await showPopUpWidget(
     App.rootContext,
-    StatefulBuilder(builder: (context, setState) {
-      return PopUpWidgetScaffold(
-        title: "Sort".tl,
-        tailing: [
-          Tooltip(
-            message: "Help".tl,
-            child: IconButton(
-              icon: const Icon(Icons.help_outline),
-              onPressed: () {
-                showInfoDialog(
-                  context: context,
-                  title: "Reorder".tl,
-                  content: "Long press and drag to reorder.".tl,
-                );
-              },
-            ),
-          )
-        ],
-        body: ReorderableListView.builder(
-          onReorderItem: (oldIndex, newIndex) {
-            setState(() {
-              var item = folders.removeAt(oldIndex);
-              folders.insert(newIndex, item);
-            });
-          },
-          itemCount: folders.length,
-          itemBuilder: (context, index) {
-            return ListTile(
-              key: ValueKey(folders[index]),
-              title: Text(
-                folders[index],
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    StatefulBuilder(
+      builder: (context, setState) {
+        return PopUpWidgetScaffold(
+          title: "Sort".tl,
+          tailing: [
+            Tooltip(
+              message: "Help".tl,
+              child: IconButton(
+                icon: const Icon(Icons.help_outline),
+                onPressed: () {
+                  showInfoDialog(
+                    context: context,
+                    title: "Reorder".tl,
+                    content: "Long press and drag to reorder.".tl,
+                  );
+                },
               ),
-            );
-          },
-        ),
-      );
-    }),
+            ),
+          ],
+          body: ReorderableListView.builder(
+            onReorderItem: (oldIndex, newIndex) {
+              setState(() {
+                var item = folders.removeAt(oldIndex);
+                folders.insert(newIndex, item);
+              });
+            },
+            itemCount: folders.length,
+            itemBuilder: (context, index) {
+              return ListTile(
+                key: ValueKey(folders[index]),
+                title: Text(
+                  folders[index],
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              );
+            },
+          ),
+        );
+      },
+    ),
   );
 
   LocalFavoritesManager().updateOrder(folders);
@@ -338,16 +347,21 @@ Future<void> importNetworkFolder(
 ) async {
   final comicSource = ComicSource.find(source);
   if (comicSource == null || updatePageNum <= 0) return;
-  final resultName = folder == null || folder.isEmpty ? comicSource.name : folder;
+  final resultName = folder == null || folder.isEmpty
+      ? comicSource.name
+      : folder;
   final manager = LocalFavoritesManager();
   if (manager.existsFolder(resultName) &&
       !manager.isLinkedToNetworkFolder(resultName, source, folderID ?? '')) {
     App.rootContext.showMessage(message: "Folder already exists".tl);
     return;
   }
-  final key = 'network-favorites-import:${jsonEncode([source, folderID, resultName])}';
+  final key =
+      'network-favorites-import:${jsonEncode([source, folderID, resultName])}';
   final future = BackgroundTasks.instance.run<void>(
-    key, '${"Importing".tl}: $resultName', (task) async {
+    key,
+    '${"Importing".tl}: $resultName',
+    (task) async {
       if (task.cancelRequested) return;
       if (!manager.existsFolder(resultName)) {
         manager.createFolder(resultName);
@@ -369,13 +383,17 @@ Future<void> importNetworkFolder(
       var comics = <FavoriteItem>[];
       Res<List<Comic>>? firstPage;
 
-      Future<Res<List<Comic>>?> request(Future<Res<List<Comic>>> Function() load) async {
+      Future<Res<List<Comic>>?> request(
+        Future<Res<List<Comic>>> Function() load,
+      ) async {
         for (var attempt = 0; attempt < 3; attempt++) {
           if (task.cancelRequested) return null;
           try {
             final result = await load();
             if (task.cancelRequested) return null;
-            if (result.error) throw StateError(result.errorMessage ?? 'Network error');
+            if (result.error) {
+              throw StateError(result.errorMessage ?? 'Network error');
+            }
             return result;
           } catch (_) {
             if (task.cancelRequested) return null;
@@ -387,14 +405,18 @@ Future<void> importNetworkFolder(
 
       String progressMessage(int count) =>
           "Imported @a comics, loaded @b pages, received @c comics".tlParams({
-            'a': count, 'b': pages, 'c': received,
+            'a': count,
+            'b': pages,
+            'c': received,
           });
       task.update(message: progressMessage(0));
       try {
         if (oldToNew && data.loadComic != null) {
           firstPage = await request(() => data.loadComic!(1, folderID));
           if (firstPage != null) {
-            final totalPages = firstPage.subData is int ? firstPage.subData as int : 1;
+            final totalPages = firstPage.subData is int
+                ? firstPage.subData as int
+                : 1;
             page = max(1, totalPages - updatePageNum + 1);
           }
         }
@@ -411,16 +433,27 @@ Future<void> importNetworkFolder(
           if (result == null || task.cancelRequested) break;
           // User changes made while minimized must not recreate/rebind a folder.
           if (!manager.existsFolder(resultName) ||
-              !manager.isLinkedToNetworkFolder(resultName, source, folderID ?? '')) {
+              !manager.isLinkedToNetworkFolder(
+                resultName,
+                source,
+                folderID ?? '',
+              )) {
             throw StateError('Favorite folder was removed or its link changed');
           }
           received += result.data.length;
           for (final comic in result.data) {
-            if (seen.add(comic.id) && !manager.comicExists(resultName, comic.id, type)) {
-              comics.add(FavoriteItem(
-                id: comic.id, name: comic.title, coverPath: comic.cover,
-                type: type, author: comic.subtitle ?? '', tags: comic.tags ?? [],
-              ));
+            if (seen.add(comic.id) &&
+                !manager.comicExists(resultName, comic.id, type)) {
+              comics.add(
+                FavoriteItem(
+                  id: comic.id,
+                  name: comic.title,
+                  coverPath: comic.cover,
+                  type: type,
+                  author: comic.subtitle ?? '',
+                  tags: comic.tags ?? [],
+                ),
+              );
             }
           }
           pages++;
@@ -428,7 +461,9 @@ Future<void> importNetworkFolder(
           if (data.loadComic != null) {
             if (result.subData is int && result.subData > 0) {
               final totalPages = result.subData as int;
-              task.update(total: min(updatePageNum, pages + max(0, totalPages - page)));
+              task.update(
+                total: min(updatePageNum, pages + max(0, totalPages - page)),
+              );
               finished = finished || page >= totalPages;
             }
             page++;
@@ -440,14 +475,21 @@ Future<void> importNetworkFolder(
             }
             cursor = next;
           }
-          task.update(completed: pages, message: progressMessage(comics.length));
+          task.update(
+            completed: pages,
+            message: progressMessage(comics.length),
+          );
         }
       } catch (error, stack) {
         task.addError(error.toString());
         Log.error('Import network favorites', error, stack);
       }
       if (!manager.existsFolder(resultName) ||
-          !manager.isLinkedToNetworkFolder(resultName, source, folderID ?? '')) {
+          !manager.isLinkedToNetworkFolder(
+            resultName,
+            source,
+            folderID ?? '',
+          )) {
         throw StateError('Favorite folder was removed or its link changed');
       }
       if (appdata.settings['newFavoriteAddTo'] == 'start' && !oldToNew) {
@@ -455,7 +497,8 @@ Future<void> importNetworkFolder(
       }
       final inserted = manager.addComics(resultName, comics);
       task.update(completed: pages, message: progressMessage(inserted));
-    }, cancellable: true,
+    },
+    cancellable: true,
   );
   showBackgroundTask(App.rootContext, BackgroundTasks.instance.latest(key)!);
   try {

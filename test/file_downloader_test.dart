@@ -55,7 +55,7 @@ void main() {
       );
       final subscription = downloader.start().listen(
         (_) {},
-        onError: (Object _, StackTrace __) {
+        onError: (Object _, StackTrace _) {
           if (!transferError.isCompleted) transferError.complete();
         },
       );

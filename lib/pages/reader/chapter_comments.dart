@@ -3,7 +3,7 @@ part of 'reader.dart';
 bool _shouldBlockComment(Comment comment) {
   var blockedWords = appdata.settings["blockedCommentWords"] as List;
   if (blockedWords.isEmpty) return false;
-  
+
   var content = comment.content.toLowerCase();
   for (var word in blockedWords) {
     if (content.contains(word.toString().toLowerCase())) {
@@ -57,7 +57,9 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
         _loading = false;
       });
     } else if (mounted) {
-      var filteredComments = res.data.where((c) => !_shouldBlockComment(c)).toList();
+      var filteredComments = res.data
+          .where((c) => !_shouldBlockComment(c))
+          .toList();
       setState(() {
         _comments = filteredComments;
         _loading = false;
@@ -76,7 +78,9 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
     if (res.error) {
       context.showMessage(message: res.errorMessage ?? "Unknown Error");
     } else {
-      var filteredComments = res.data.where((c) => !_shouldBlockComment(c)).toList();
+      var filteredComments = res.data
+          .where((c) => !_shouldBlockComment(c))
+          .toList();
       setState(() {
         _comments!.addAll(filteredComments);
         _page++;
@@ -97,10 +101,7 @@ class _ChapterCommentsPageState extends State<ChapterCommentsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text("Chapter Comments".tl, style: ts.s18),
-            Text(
-              widget.chapterTitle,
-              style: ts.s12.secondary(context),
-            ),
+            Text(widget.chapterTitle, style: ts.s12.secondary(context)),
           ],
         ),
         style: AppbarStyle.shadow,
@@ -347,10 +348,7 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
               children: [
                 Text(widget.comment.userName, style: ts.bold),
                 if (widget.comment.time != null)
-                  Text(
-                    widget.comment.time!,
-                    style: ts.s12.secondary(context),
-                  ),
+                  Text(widget.comment.time!, style: ts.s12.secondary(context)),
                 const SizedBox(height: 4),
                 _CommentContent(text: widget.comment.content),
                 buildActions(),
@@ -380,7 +378,7 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
           if (widget.comment.score != null &&
               widget.source.likeCommentFunc != null)
             buildLike(),
-          if (widget.comment.replyCount != null && widget.comment.id != null) 
+          if (widget.comment.replyCount != null && widget.comment.id != null)
             buildReply(),
         ],
       ),
@@ -400,7 +398,8 @@ class _ChapterCommentTileState extends State<_ChapterCommentTile> {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {
-          var parentState = context.findAncestorStateOfType<_ChapterCommentsPageState>();
+          var parentState = context
+              .findAncestorStateOfType<_ChapterCommentsPageState>();
           showSideBar(
             context,
             ChapterCommentsPage(
@@ -641,8 +640,9 @@ class _EmbeddedChapterCommentsPageState
         });
       }
     } else if (mounted) {
-      var filteredComments =
-          res.data.where((c) => !_shouldBlockComment(c)).toList();
+      var filteredComments = res.data
+          .where((c) => !_shouldBlockComment(c))
+          .toList();
       setState(() {
         _comments = filteredComments;
         _loading = false;
@@ -663,8 +663,9 @@ class _EmbeddedChapterCommentsPageState
         context.showMessage(message: res.errorMessage ?? "Unknown Error");
       }
     } else if (mounted) {
-      var filteredComments =
-          res.data.where((c) => !_shouldBlockComment(c)).toList();
+      var filteredComments = res.data
+          .where((c) => !_shouldBlockComment(c))
+          .toList();
       setState(() {
         _comments!.addAll(filteredComments);
         _page++;
@@ -722,10 +723,7 @@ class _EmbeddedChapterCommentsPageState
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text("Chapter Comments".tl, style: ts.s18),
-                Text(
-                  widget.chapterTitle,
-                  style: ts.s12.secondary(context),
-                ),
+                Text(widget.chapterTitle, style: ts.s12.secondary(context)),
               ],
             ),
           ),
@@ -750,9 +748,7 @@ class _EmbeddedChapterCommentsPageState
         withAppbar: false,
       );
     } else if (_comments == null || _comments!.isEmpty) {
-      return Center(
-        child: Text("No comments yet".tl, style: ts.s14),
-      );
+      return Center(child: Text("No comments yet".tl, style: ts.s14));
     } else {
       var showAvatar = _comments!.any((e) => e.avatar != null);
       return _buildCommentsList(showAvatar);
@@ -760,10 +756,11 @@ class _EmbeddedChapterCommentsPageState
   }
 
   Widget _buildCommentsList(bool showAvatar) {
-    final isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscape =
+        MediaQuery.of(context).orientation == Orientation.landscape;
     final crossAxisCount = isLandscape ? 2 : 1;
     final scrollController = ScrollController();
-    
+
     return Scrollbar(
       controller: scrollController,
       thumbVisibility: true,

@@ -1524,8 +1524,7 @@ class ArchiveDownloadTask extends DownloadTask {
       await _downloader?.stop();
       try {
         await _extracting;
-      } catch (_) {
-      }
+      } catch (_) {}
       if (_createdDownloadDirectory &&
           path != null &&
           LocalManager().isManagedPath(path!)) {

@@ -1,7 +1,12 @@
 part of 'comic_source.dart';
 
-typedef AddOrDelFavFunc = Future<Res<bool>> Function(
-    String comicId, String folderId, bool isAdding, String? favId);
+typedef AddOrDelFavFunc =
+    Future<Res<bool>> Function(
+      String comicId,
+      String folderId,
+      bool isAdding,
+      String? favId,
+    );
 
 class FavoriteData {
   final String key;
@@ -15,25 +20,27 @@ class FavoriteData {
   final bool? isOldToNewSort;
 
   final Future<Res<List<Comic>>> Function(int page, [String? folder])?
-      loadComic;
+  loadComic;
 
   final Future<Res<List<Comic>>> Function(String? next, [String? folder])?
-      loadNext;
+  loadNext;
 
   final Future<Res<List<Comic>>> Function(
     String keyword,
     int page, [
     String? folder,
-  ])? search;
+  ])?
+  search;
 
   final Future<Res<List<Comic>>> Function(
     String keyword,
     String? next, [
     String? folder,
-  ])? searchNext;
+  ])?
+  searchNext;
 
   final Future<Res<Map<String, String>>> Function([String? comicId])?
-      loadFolders;
+  loadFolders;
 
   final Future<Res<bool>> Function(String key)? deleteFolder;
 

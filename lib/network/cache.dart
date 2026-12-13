@@ -137,8 +137,7 @@ class NetworkCacheManager implements Interceptor {
             ),
           );
         }
-      } catch (_) {
-      }
+      } catch (_) {}
     }
     removeCache(options.uri);
     handler.next(options);

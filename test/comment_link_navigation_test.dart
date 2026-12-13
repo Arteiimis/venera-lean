@@ -72,7 +72,7 @@ class _CornerOverlay extends PopupRoute<void> {
 
 Widget _commentPage() => Scaffold(
   body: Center(
-    child: CommentContent(
+    child: RichCommentContent(
       text: '<a href="https://e-hentai.org/g/4393474/41319ce8a6/">see this</a>',
     ),
   ),

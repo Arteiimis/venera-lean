@@ -183,8 +183,6 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
   bool get enableResize => false;
 }
 
-typedef FileDecoderCallback = Future<ui.Codec> Function(Uint8List);
-
 class _ImageLoadingStopException implements Exception {
   const _ImageLoadingStopException();
 }

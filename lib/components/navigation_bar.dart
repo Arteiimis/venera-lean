@@ -577,16 +577,6 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
 class NaviObserver extends NavigatorObserver implements Listenable {
   var routes = Queue<Route>();
 
-  int get pageCount {
-    int count = 0;
-    for (var route in routes) {
-      if (route is AppPageRoute) {
-        count++;
-      }
-    }
-    return count;
-  }
-
   @override
   void didPop(Route route, Route? previousRoute) {
     routes.removeLast();

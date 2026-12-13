@@ -108,13 +108,6 @@ class OverlayWidgetState extends State<OverlayWidget> {
     }
   }
 
-  void removeAll() {
-    for (var entry in entries) {
-      entry.remove();
-    }
-    entries.clear();
-  }
-
   @override
   Widget build(BuildContext context) {
     return Overlay(

@@ -96,16 +96,6 @@ class ComicSourceManager with ChangeNotifier, Init {
     });
   }
 
-  Future<void> reorder(String key, int newIndex) async {
-    final keys = _sources.map((source) => source.key).toList();
-    final oldIndex = keys.indexOf(key);
-    if (oldIndex < 0) return;
-    keys.removeAt(oldIndex);
-    if (newIndex > keys.length) newIndex = keys.length;
-    keys.insert(newIndex, key);
-    await setOrder(keys);
-  }
-
   Future<void> sortByName() async {
     final keys = _sources.map((source) => source.key).toList();
     keys.sort((a, b) {
@@ -197,12 +187,6 @@ class ComicSourceManager with ChangeNotifier, Init {
     notifyListeners();
   }
 
-  void clearUpdateState(String key) {
-    if (_updateStates.remove(key) != null) {
-      notifyListeners();
-    }
-  }
-
   void replace(ComicSource source) {
     final index = _sources.indexWhere((element) => element.key == source.key);
     if (index < 0) {
@@ -229,11 +213,6 @@ class ComicSourceManager with ChangeNotifier, Init {
 
   void updateProvenance(String key, SourceProvenance provenance) {
     ComicSourceLibraryManager.setProvenance(key, provenance);
-    notifyListeners();
-  }
-
-  void updateAvailableUpdates(Map<String, String> updates) {
-    _availableUpdates.addAll(updates);
     notifyListeners();
   }
 
@@ -280,10 +259,6 @@ class ComicSource {
   final String name;
 
   final String key;
-
-  int get intKey {
-    return key.hashCode;
-  }
 
   final AccountConfig? account;
 
@@ -574,14 +549,6 @@ class AccountInfoItem {
   AccountInfoItem({required this.title, this.data, this.onTap, this.builder});
 }
 
-class LoadImageRequest {
-  String url;
-
-  Map<String, String> headers;
-
-  LoadImageRequest(this.url, this.headers);
-}
-
 class ExplorePageData {
   final String title;
 
@@ -619,7 +586,6 @@ enum ExplorePageType {
   multiPageComicList,
   singlePageWithMultiPart,
   mixed,
-  override,
 }
 
 typedef SearchFunction =

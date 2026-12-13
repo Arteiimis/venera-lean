@@ -138,8 +138,6 @@ class _CategoriesPageState extends State<CategoriesPage>
   bool get wantKeepAlive => true;
 }
 
-typedef ClickTagCallback = void Function(String, String?);
-
 class _CategoryPage extends StatelessWidget {
   const _CategoryPage(this.category);
 

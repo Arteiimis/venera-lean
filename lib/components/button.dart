@@ -1,39 +1,5 @@
 part of 'components.dart';
 
-class HoverBox extends StatefulWidget {
-  const HoverBox(
-      {super.key, required this.child, this.borderRadius = BorderRadius.zero});
-
-  final Widget child;
-
-  final BorderRadius borderRadius;
-
-  @override
-  State<HoverBox> createState() => _HoverBoxState();
-}
-
-class _HoverBoxState extends State<HoverBox> {
-  bool isHover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => isHover = true),
-      onExit: (_) => setState(() => isHover = false),
-      cursor: SystemMouseCursors.click,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        decoration: BoxDecoration(
-            color: isHover
-                ? Theme.of(context).colorScheme.surfaceContainerLow
-                : null,
-            borderRadius: widget.borderRadius),
-        child: widget.child,
-      ),
-    );
-  }
-}
-
 enum ButtonType { filled, outlined, text, normal }
 
 class Button extends StatefulWidget {

@@ -98,12 +98,6 @@ abstract class ListOrNull{
   }
 }
 
-abstract class MapOrNull{
-  static Map<K, V>? from<K, V>(Map<dynamic, dynamic>? i){
-    return i == null ? null : Map<K, V>.from(i);
-  }
-}
-
 extension FutureExt<T> on Future<T>{
   Future<T> minTime(Duration duration) async {
     var res = await Future.wait([

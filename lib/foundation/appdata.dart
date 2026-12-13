@@ -197,17 +197,6 @@ class Appdata with Init {
     }
   }
 
-  void addSearchHistory(String keyword) {
-    if (searchHistory.contains(keyword)) {
-      searchHistory.remove(keyword);
-    }
-    searchHistory.insert(0, keyword);
-    if (searchHistory.length > 50) {
-      searchHistory.removeLast();
-    }
-    saveData();
-  }
-
   void removeSearchHistory(String keyword) {
     searchHistory.remove(keyword);
     searchRecords.removeWhere((e) => e.keyword == keyword);

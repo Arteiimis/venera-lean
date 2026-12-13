@@ -50,7 +50,6 @@ class CacheManager {
 
   int get currentSize => _currentSize;
   ValueListenable<int> get sizeListenable => _size;
-  int get retentionDays => _retentionDays;
 
   /// Completes when startup has reconciled legacy sizes and orphan files.
   Future<void> get ready => _reconciling;

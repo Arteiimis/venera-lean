@@ -19,7 +19,6 @@ class BackgroundTask extends ChangeNotifier {
   final String title;
   final bool cancellable;
   final VoidCallback _changed;
-  final DateTime startedAt = DateTime.now();
   DateTime? finishedAt;
   BackgroundTaskStatus status = BackgroundTaskStatus.running;
   String message = '';

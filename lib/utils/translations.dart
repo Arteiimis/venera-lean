@@ -50,11 +50,3 @@ extension AppTranslation on String {
         this;
   }
 }
-
-extension ListTranslation on List<String> {
-  List<String> _translate() {
-    return List.generate(length, (index) => this[index].tl);
-  }
-
-  List<String> get tl => _translate();
-}

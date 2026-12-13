@@ -86,10 +86,6 @@ class PopupIndicatorWidget extends InheritedWidget {
 
   @override
   bool updateShouldNotify(covariant InheritedWidget oldWidget) => false;
-
-  static PopupIndicatorWidget? maybeOf(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<PopupIndicatorWidget>();
-  }
 }
 
 Future<T> showPopUpWidget<T>(BuildContext context, Widget widget) async {

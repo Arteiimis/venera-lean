@@ -414,7 +414,7 @@ class CacheManager {
     _closed = true;
     await _tail;
     _flushTouches();
-    _db.dispose();
+    _db.close();
     _size.dispose();
   }
 }

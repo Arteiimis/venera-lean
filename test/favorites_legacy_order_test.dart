@@ -35,7 +35,7 @@ void main() {
     for (final folder in folders.take(32)) {
       db.execute('INSERT INTO folder_order VALUES (?, 0)', [folder]);
     }
-    db.dispose();
+    db.close();
     await manager.init();
     expect(manager.folderNames, folders);
     final reordered = folders.reversed.toList();

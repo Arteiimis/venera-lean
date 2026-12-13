@@ -36,7 +36,7 @@ void registerDataSyncTransportTests({bool device = false}) {
     App.cachePath = '${root.path}/cache';
     Directory(App.cachePath).createSync();
     for (final name in ['history.db', 'local_favorite.db']) {
-      sqlite3.open('${root.path}/$name').dispose();
+      sqlite3.open('${root.path}/$name').close();
     }
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('window_manager'),

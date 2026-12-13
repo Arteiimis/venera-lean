@@ -178,7 +178,7 @@ void main() {
         'missing',
         expires,
       ]);
-      db.dispose();
+      db.close();
       cache = CacheManager.open(
         directory: '${root.path}/legacy',
         databasePath: '${root.path}/legacy.db',
@@ -359,7 +359,7 @@ void main() {
         ]);
       }
       db.execute('COMMIT');
-      db.dispose();
+      db.close();
       File('${directory.path}/orphan').writeAsBytesSync(List.filled(9, 0));
       cache = CacheManager.open(
         directory: directory.path,

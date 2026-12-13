@@ -67,7 +67,7 @@ void main() {
     for (final folder in folders.take(32)) {
       db.execute('INSERT INTO folder_order VALUES (?, 0)', [folder]);
     }
-    db.dispose();
+    db.close();
     final archive = Archive();
     for (final name in ['history.db', 'local_favorite.db']) {
       archive.addFile(

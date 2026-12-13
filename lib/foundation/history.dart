@@ -253,7 +253,7 @@ class HistoryManager with ChangeNotifier {
       cachedHistories.clear();
       _badges.clear();
       try {
-        _db.dispose();
+        _db.close();
       } catch (_) {}
       rethrow;
     }
@@ -290,7 +290,7 @@ class HistoryManager with ChangeNotifier {
         s,
       );
       try {
-        _db.dispose();
+        _db.close();
       } catch (_) {}
       final backup = File(
         '$dbPath.corrupt.${DateTime.now().millisecondsSinceEpoch}',
@@ -565,7 +565,7 @@ class HistoryManager with ChangeNotifier {
   void close() {
     if (!isInitialized) return;
     isInitialized = false;
-    _db.dispose();
+    _db.close();
     _cachedHistoryIds = null;
     cachedHistories.clear();
     _badges.clear();

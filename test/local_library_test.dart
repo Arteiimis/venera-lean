@@ -12,7 +12,7 @@ void main() {
     );
     library = LocalLibrary(db);
   });
-  tearDown(() => db.dispose());
+  tearDown(() => db.close());
 
   test(
     'folders and ordering persist across model recreation without conflating sources',

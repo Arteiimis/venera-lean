@@ -55,7 +55,7 @@ Future<File> _archive(String path, Map<String, List<int>> files) async {
 
 List<int> _emptyDatabase(String path) {
   final db = sqlite3.open(path);
-  db.dispose();
+  db.close();
   return File(path).readAsBytesSync();
 }
 
@@ -95,7 +95,7 @@ void main() {
         try {
           expect(mainOnly.select('SELECT * FROM backup_probe;'), isEmpty);
         } finally {
-          mainOnly.dispose();
+          mainOnly.close();
         }
       }
       for (final sync in [true, false]) {
@@ -112,13 +112,13 @@ void main() {
               reason: '$name (sync=$sync)',
             );
           } finally {
-            snapshot.dispose();
+            snapshot.close();
           }
         }
       }
     } finally {
       for (final db in databases.values) {
-        db.dispose();
+        db.close();
       }
       await directory.delete(recursive: true);
     }
@@ -399,7 +399,7 @@ class BackupPreserved extends ComicSource {
         INSERT INTO read_later VALUES
           ('old-backup', 0, 'Old backup', NULL, 'cover', 'local', 123);
       ''');
-      oldReadLater.dispose();
+      oldReadLater.close();
       final legacySchemaBackup = await _archive(
         '${directory.path}/legacy-schema.venera',
         {

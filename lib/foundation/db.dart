@@ -19,7 +19,7 @@ Database openAppDatabase(String path) {
   } catch (_) {
     // A damaged file throws here; release the handle so the caller can move
     // the file aside on platforms that lock open databases.
-    db.dispose();
+    db.close();
     rethrow;
   }
   return db;

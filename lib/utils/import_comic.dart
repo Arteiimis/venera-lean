@@ -245,7 +245,7 @@ class ImportComic {
           LocalFavoritesManager().createFolder(folderName);
         }
       }
-      db.dispose();
+      db.close();
       openedDatabase = null;
       var cache = FilePath.join(App.cachePath, dbFile.name);
       await File(cache).deleteIgnoreError();
@@ -255,7 +255,7 @@ class ImportComic {
       App.rootContext.showMessage(message: e.toString());
       return false;
     } finally {
-      openedDatabase?.dispose();
+      openedDatabase?.close();
     }
     if (cancelled) {
       controller.close();

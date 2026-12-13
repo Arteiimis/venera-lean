@@ -50,7 +50,7 @@ void main() {
         1,
       ],
     );
-    db.dispose();
+    db.close();
 
     final manager = LocalManager();
     manager.close();
@@ -65,7 +65,7 @@ void main() {
           .any((row) => row['name'] == 'description'),
       isTrue,
     );
-    migratedDb.dispose();
+    migratedDb.close();
     manager.close();
     await directory.delete(recursive: true);
   });
@@ -113,7 +113,7 @@ void main() {
         1,
       ],
     );
-    db.dispose();
+    db.close();
 
     final manager = LocalManager();
     manager.close();
@@ -133,7 +133,7 @@ void main() {
         .map((row) => row['name'])
         .toSet();
     expect(columns, containsAll(['size_bytes', 'size_checked_at']));
-    migratedDb.dispose();
+    migratedDb.close();
     manager.close();
     await directory.delete(recursive: true);
   });

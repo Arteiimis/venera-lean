@@ -24,14 +24,14 @@ void main() {
     db.execute(
       "CREATE TABLE read_later (id TEXT); INSERT INTO read_later VALUES ('keep');",
     );
-    db.dispose();
+    db.close();
     await expectLater(manager.init(), throwsFormatException);
     expect(manager.isInitialized, isFalse);
     final preserved = sqlite3.open(path);
     try {
       expect(preserved.select('SELECT id FROM read_later;').single[0], 'keep');
     } finally {
-      preserved.dispose();
+      preserved.close();
     }
     expect(
       directory.listSync().where((file) => file.path.contains('.corrupt.')),
@@ -78,7 +78,7 @@ void main() {
           ]);
         }
       }
-      db.dispose();
+      db.close();
 
       await manager.init();
       expect(
@@ -103,7 +103,7 @@ void main() {
           populated ? [10, 20] : isEmpty,
         );
       } finally {
-        migrated.dispose();
+        migrated.close();
       }
       final original = manager.getAll();
       const added = Comic(
@@ -201,7 +201,7 @@ void main() {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?);''',
       ['legacy', ComicType.local.value, 'local', 'Legacy', '', '[]', '', 1],
     );
-    oldDb.dispose();
+    oldDb.close();
 
     final manager = ReadLaterManager();
     manager.close();

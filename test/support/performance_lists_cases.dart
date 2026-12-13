@@ -45,7 +45,7 @@ void registerListPerformanceTests({bool device = false}) {
       addTearDown(() async {
         if (refreshListener != null) manager.removeListener(refreshListener);
         manager.close();
-        seedDatabase?.dispose();
+        seedDatabase?.close();
         HistoryManager.cache = previousManager;
         if (previousDataPath != null) App.dataPath = previousDataPath;
         await directory.delete(recursive: true);
@@ -69,7 +69,7 @@ void registerListPerformanceTests({bool device = false}) {
               statement.execute(['$i', 'Comic $i']);
             }
           } finally {
-            statement.dispose();
+            statement.close();
           }
           db.execute('COMMIT');
         } catch (_) {

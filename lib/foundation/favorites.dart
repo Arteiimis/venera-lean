@@ -263,7 +263,7 @@ class LocalFavoritesManager with ChangeNotifier {
       _hashedIdsReady = false;
       _folderNamesCache = null;
       try {
-        _db.dispose();
+        _db.close();
       } catch (_) {}
       rethrow;
     }
@@ -378,7 +378,7 @@ class LocalFavoritesManager with ChangeNotifier {
         }
         return hashedIds;
       } finally {
-        db.dispose();
+        db.close();
       }
     });
   }
@@ -531,7 +531,7 @@ class LocalFavoritesManager with ChangeNotifier {
         ''');
         return rows.map((element) => FavoriteItem.fromRow(element)).toList();
       } finally {
-        db.dispose();
+        db.close();
       }
     });
   }
@@ -567,7 +567,7 @@ class LocalFavoritesManager with ChangeNotifier {
         }
         return res.toList();
       } finally {
-        db.dispose();
+        db.close();
       }
     });
   }
@@ -1435,7 +1435,7 @@ class LocalFavoritesManager with ChangeNotifier {
 
   void close() {
     if (!isInitialized) return;
-    _db.dispose();
+    _db.close();
     isInitialized = false;
     counts = {};
     _hashedIds = {};

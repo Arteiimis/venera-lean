@@ -225,7 +225,7 @@ class CookieJarSql {
 
   void dispose() {
     if (!_isOpen) return;
-    _db.dispose();
+    _db.close();
     _isOpen = false;
   }
 }

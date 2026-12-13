@@ -18,7 +18,7 @@ void main() {
   test('app databases commit through a write-ahead log', () {
     final path = '${directory.path}/history.db';
     final db = openAppDatabase(path);
-    addTearDown(db.dispose);
+    addTearDown(db.close);
 
     expect(db.select('PRAGMA journal_mode;').first[0], 'wal');
     expect(db.select('PRAGMA synchronous;').first[0], 1);
@@ -32,7 +32,7 @@ void main() {
   test('verification succeeds once and records the verified file state', () {
     final path = '${directory.path}/local_favorite.db';
     final db = openAppDatabase(path);
-    addTearDown(db.dispose);
+    addTearDown(db.close);
     db.execute('CREATE TABLE favorites (id TEXT);');
 
     expect(verifyAppDatabase(db, path), isTrue);

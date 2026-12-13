@@ -107,7 +107,7 @@ Future<File> exportAppData([bool sync = true]) async {
             db.execute('VACUUM main INTO ?;', [snapshotPath]);
             addStableFile(name, snapshotPath);
           } finally {
-            db.dispose();
+            db.close();
             final snapshot = File(snapshotPath);
             if (snapshot.existsSync()) snapshot.deleteSync();
           }
@@ -221,7 +221,7 @@ Future<List<String>> importAppData(
           'SELECT name, value, domain, path, expires, secure, httpOnly FROM cookies LIMIT 0;',
         );
       } finally {
-        db.dispose();
+        db.close();
       }
     }
     if (await readLaterFile.exists()) {
@@ -362,7 +362,7 @@ void _validateBackupDatabase(File file, String name) {
       throw FormatException('Backup $name database failed integrity_check');
     }
   } finally {
-    db.dispose();
+    db.close();
   }
 }
 
@@ -573,7 +573,7 @@ Future<void> importPicaData(File file) async {
       } catch (e) {
         Log.error("Import Data", "Failed to import local favorite: $e");
       } finally {
-        db.dispose();
+        db.close();
       }
     }
     var historyFile = cacheDir.joinFile("history.db");
@@ -675,7 +675,7 @@ Future<void> importPicaData(File file) async {
       } catch (e, stack) {
         Log.error("Import Data", "Failed to import history: $e", stack);
       } finally {
-        db.dispose();
+        db.close();
       }
     }
   } finally {

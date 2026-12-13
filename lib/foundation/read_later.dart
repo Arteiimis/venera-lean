@@ -90,7 +90,7 @@ class ReadLaterManager with ChangeNotifier {
       _initializing = null;
       isInitialized = false;
       try {
-        _db.dispose();
+        _db.close();
       } catch (_) {}
       rethrow;
     }
@@ -111,7 +111,7 @@ class ReadLaterManager with ChangeNotifier {
         s,
       );
       try {
-        _db.dispose();
+        _db.close();
       } catch (_) {}
       final backup = File(
         '$dbPath.corrupt.${DateTime.now().millisecondsSinceEpoch}',
@@ -319,7 +319,7 @@ class ReadLaterManager with ChangeNotifier {
 
   void close() {
     if (!isInitialized) return;
-    _db.dispose();
+    _db.close();
     isInitialized = false;
     _initializing = null;
   }

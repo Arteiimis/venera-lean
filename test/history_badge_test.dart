@@ -81,7 +81,7 @@ void main() {
           .map((row) => row['name'] as String);
       expect(indexes, contains('history_time'));
     } finally {
-      db.dispose();
+      db.close();
     }
   });
 }

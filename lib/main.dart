@@ -30,30 +30,29 @@ void main(List<String> args) {
     runZonedGuarded(
       () async {
         WidgetsFlutterBinding.ensureInitialized();
+        if (App.isDesktop) currentWindow?.hide();
         final initializationFailure = await init();
         runApp(MyApp(initializationFailure: initializationFailure));
         if (initializationFailure == null && App.isDesktop) {
-          await windowManager.ensureInitialized();
-          windowManager.waitUntilReadyToShow().then((_) async {
-            await windowManager.setTitleBarStyle(
-              TitleBarStyle.hidden,
-              windowButtonVisibility: App.isMacOS,
-            );
+          var window = currentWindow;
+          if (window != null) {
+            window.titleBarStyle = TitleBarStyle.hidden;
+            window.isWindowControlButtonsVisible = App.isMacOS;
             if (App.isLinux) {
-              await windowManager.setBackgroundColor(Colors.transparent);
+              window.backgroundColor = Colors.transparent.toNative();
             }
-            await windowManager.setMinimumSize(const Size(500, 600));
+            window.minimumSize = const Size(500, 600).toNative();
             var placement = await WindowPlacement.loadFromFile();
             if (App.isLinux) {
-              await windowManager.show();
-              await placement.applyToWindow();
+              window.show();
+              placement.applyToWindow();
             } else {
-              await placement.applyToWindow();
-              await windowManager.show();
+              placement.applyToWindow();
+              window.show();
             }
 
             WindowPlacement.loop();
-          });
+          }
         }
       },
       (error, stack) {

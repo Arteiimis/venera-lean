@@ -10,6 +10,8 @@ import 'package:window_manager/window_manager.dart';
 
 const _kTitleBarHeight = 36.0;
 
+Window? get currentWindow => WindowManager.instance.getCurrent();
+
 class WindowFrameController extends InheritedWidget {
   final bool isWindowFrameHidden;
 
@@ -177,42 +179,49 @@ class _WindowButtons extends StatefulWidget {
   State<_WindowButtons> createState() => _WindowButtonsState();
 }
 
-class _WindowButtonsState extends State<_WindowButtons> with WindowListener {
+class _WindowButtonsState extends State<_WindowButtons> {
   bool isMaximized = false;
+
+  Window? _window;
+  ListenerId? _listener;
 
   @override
   void initState() {
-    windowManager.addListener(this);
-    windowManager.isMaximized().then((value) {
-      if (value) {
-        setState(() {
-          isMaximized = true;
-        });
-      }
-    });
+    var window = currentWindow;
+    _window = window;
+    if (window != null) {
+      isMaximized = window.isMaximized;
+      _listener = window.addListener(_onWindowEvent);
+    }
     super.initState();
   }
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
+    var listener = _listener;
+    if (listener != null) _window?.removeListener(listener);
     super.dispose();
   }
 
-  @override
-  void onWindowMaximize() {
-    setState(() {
-      isMaximized = true;
-    });
-    super.onWindowMaximize();
-  }
-
-  @override
-  void onWindowUnmaximize() {
-    setState(() {
-      isMaximized = false;
-    });
-    super.onWindowUnmaximize();
+  // The native core reports a single "restored" event for leaving the
+  // maximized and the minimized state alike, so the maximized flag is read
+  // back from the window instead of being derived from the event.
+  void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowMaximizedEvent():
+        setState(() {
+          isMaximized = true;
+        });
+      case WindowRestoredEvent():
+        var isMaximizedNow = _window?.isMaximized ?? false;
+        if (isMaximizedNow != isMaximized) {
+          setState(() {
+            isMaximized = isMaximizedNow;
+          });
+        }
+      default:
+        break;
+    }
   }
 
   @override
@@ -229,12 +238,13 @@ class _WindowButtonsState extends State<_WindowButtons> with WindowListener {
           WindowButton(
             icon: MinimizeIcon(color: color),
             hoverColor: hoverColor,
-            onPressed: () async {
-              bool isMinimized = await windowManager.isMinimized();
-              if (isMinimized) {
-                windowManager.restore();
+            onPressed: () {
+              var window = currentWindow;
+              if (window == null) return;
+              if (window.isMinimized) {
+                window.restore();
               } else {
-                windowManager.minimize();
+                window.minimize();
               }
             },
           ),
@@ -243,7 +253,7 @@ class _WindowButtonsState extends State<_WindowButtons> with WindowListener {
               icon: RestoreIcon(color: color),
               hoverColor: hoverColor,
               onPressed: () {
-                windowManager.unmaximize();
+                currentWindow?.unmaximize();
               },
             )
           else
@@ -251,7 +261,7 @@ class _WindowButtonsState extends State<_WindowButtons> with WindowListener {
               icon: MaximizeIcon(color: color),
               hoverColor: hoverColor,
               onPressed: () {
-                windowManager.maximize();
+                currentWindow?.maximize();
               },
             ),
           WindowButton(
@@ -443,15 +453,17 @@ class WindowPlacement {
 
   const WindowPlacement(this.rect, this.isMaximized);
 
-  Future<void> applyToWindow() async {
-    await windowManager.setBounds(rect);
+  void applyToWindow() {
+    var window = currentWindow;
+    if (window == null) return;
+    window.bounds = rect.toNative();
 
     if (!validate(rect)) {
-      await windowManager.center();
+      window.center();
     }
 
     if (isMaximized) {
-      await windowManager.maximize();
+      window.maximize();
     }
   }
 
@@ -489,15 +501,15 @@ class WindowPlacement {
 
   static Rect? lastValidRect;
 
-  static Future<WindowPlacement> get current async {
-    var rect = await windowManager.getBounds();
+  static WindowPlacement get current {
+    var window = currentWindow;
+    var rect = window?.bounds.toRect() ?? defaultPlacement.rect;
     if (validate(rect)) {
       lastValidRect = rect;
     } else {
       rect = lastValidRect ?? defaultPlacement.rect;
     }
-    var isMaximized = await windowManager.isMaximized();
-    return WindowPlacement(rect, isMaximized);
+    return WindowPlacement(rect, window?.isMaximized ?? false);
   }
 
   static const defaultPlacement = WindowPlacement(
@@ -511,7 +523,7 @@ class WindowPlacement {
 
   static void loop() async {
     timer ??= Timer.periodic(const Duration(milliseconds: 100), (timer) async {
-      var placement = await WindowPlacement.current;
+      var placement = WindowPlacement.current;
       if (placement.rect != cache.rect ||
           placement.isMaximized != cache.isMaximized) {
         cache = placement;
@@ -534,22 +546,66 @@ class VirtualWindowFrame extends StatefulWidget {
   State<StatefulWidget> createState() => _VirtualWindowFrameState();
 }
 
-class _VirtualWindowFrameState extends State<VirtualWindowFrame>
-    with WindowListener {
+class _VirtualWindowFrameState extends State<VirtualWindowFrame> {
   bool _isFocused = true;
   bool _isMaximized = false;
   bool _isFullScreen = false;
 
+  Window? _window;
+  ListenerId? _listener;
+
   @override
   void initState() {
-    windowManager.addListener(this);
+    var window = currentWindow;
+    _window = window;
+    if (window != null) {
+      _isFocused = window.isFocused;
+      _isMaximized = window.isMaximized;
+      _isFullScreen = window.isFullScreen;
+      _listener = window.addListener(_onWindowEvent);
+    }
     super.initState();
   }
 
   @override
   void dispose() {
-    windowManager.removeListener(this);
+    var listener = _listener;
+    if (listener != null) _window?.removeListener(listener);
     super.dispose();
+  }
+
+  void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowFocusedEvent():
+        setState(() {
+          _isFocused = true;
+        });
+      case WindowBlurredEvent():
+        setState(() {
+          _isFocused = false;
+        });
+      case WindowMaximizedEvent():
+        setState(() {
+          _isMaximized = true;
+        });
+      case WindowRestoredEvent():
+        var isMaximized = _window?.isMaximized ?? false;
+        if (isMaximized != _isMaximized) {
+          setState(() {
+            _isMaximized = isMaximized;
+          });
+        }
+      case WindowEnteredFullScreenEvent():
+        setState(() {
+          _isFullScreen = true;
+        });
+      case WindowExitedFullScreenEvent():
+        setState(() {
+          _isFullScreen = false;
+        });
+      default:
+        break;
+    }
   }
 
   Widget _buildVirtualWindowFrame(BuildContext context) {
@@ -578,48 +634,6 @@ class _VirtualWindowFrameState extends State<VirtualWindowFrame>
         child: _buildVirtualWindowFrame(context),
       ),
     );
-  }
-
-  @override
-  void onWindowFocus() {
-    setState(() {
-      _isFocused = true;
-    });
-  }
-
-  @override
-  void onWindowBlur() {
-    setState(() {
-      _isFocused = false;
-    });
-  }
-
-  @override
-  void onWindowMaximize() {
-    setState(() {
-      _isMaximized = true;
-    });
-  }
-
-  @override
-  void onWindowUnmaximize() {
-    setState(() {
-      _isMaximized = false;
-    });
-  }
-
-  @override
-  void onWindowEnterFullScreen() {
-    setState(() {
-      _isFullScreen = true;
-    });
-  }
-
-  @override
-  void onWindowLeaveFullScreen() {
-    setState(() {
-      _isFullScreen = false;
-    });
   }
 }
 

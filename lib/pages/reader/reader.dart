@@ -52,7 +52,6 @@ import 'package:venera/utils/reader_appearance.dart';
 import 'package:venera/utils/reader_page_layout.dart';
 import 'package:venera/utils/reader_spread_geometry.dart';
 import 'package:venera/utils/volume.dart';
-import 'package:window_manager/window_manager.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
@@ -1187,11 +1186,13 @@ mixin class _ReaderWindow {
     _isInit = true;
   }
 
-  void fullscreen() async {
+  void fullscreen() {
     if (!App.isDesktop) return;
-    await windowManager.hide();
-    await windowManager.setFullScreen(!isFullscreen);
-    await windowManager.show();
+    var window = currentWindow;
+    if (window == null) return;
+    window.hide();
+    window.isFullScreen = !isFullscreen;
+    window.show();
     isFullscreen = !isFullscreen;
     WindowFrame.of(App.rootContext).setWindowFrame(!isFullscreen);
   }

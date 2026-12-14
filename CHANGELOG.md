@@ -4,6 +4,12 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.5] - 2026-12-14
+
+### Fixed
+
+- Reader: toggling fullscreen with F12 no longer flashes a white screen.
+
 ## [2026.12.4] - 2026-12-14
 
 ### Changed
@@ -124,6 +130,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.5]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.4...v2026.12.5
 [2026.12.4]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.3...v2026.12.4
 [2026.12.3]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.2...v2026.12.3
 [2026.12.2]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.1...v2026.12.2

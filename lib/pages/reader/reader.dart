@@ -1190,9 +1190,10 @@ mixin class _ReaderWindow {
     if (!App.isDesktop) return;
     var window = currentWindow;
     if (window == null) return;
-    window.hide();
+    // Hiding the window around the switch exposes an unpainted surface until
+    // the next Flutter frame, which flashes white when leaving fullscreen; the
+    // native fullscreen transition already restores placement and repaints.
     window.isFullScreen = !isFullscreen;
-    window.show();
     isFullscreen = !isFullscreen;
     WindowFrame.of(App.rootContext).setWindowFrame(!isFullscreen);
   }

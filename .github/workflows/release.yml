@@ -28,6 +28,10 @@ jobs:
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
+      - name: GTK and X11 headers
+        # cnativeapi builds the window core for the host before a test run,
+        # and its hook asks pkg-config for GTK 3, Xlib and Xi.
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
       - name: Test
         # Default concurrency on purpose: the suite has load-sensitive teardown
         # races that crash flutter_tester when more suites run at once.

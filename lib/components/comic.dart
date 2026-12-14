@@ -48,7 +48,7 @@ class ComicTile extends StatelessWidget {
 
   final Widget Function()? footer;
 
-  final List<MenuEntry>? menuOptions;
+  final List<MenuEntry> Function()? menuOptions;
 
   final VoidCallback? onTap;
 
@@ -147,7 +147,7 @@ class ComicTile extends StatelessWidget {
         text: 'Block'.tl,
         onClick: () => block(context),
       ),
-      ...?menuOptions,
+      ...?menuOptions?.call(),
     ]);
   }
 
@@ -614,21 +614,7 @@ class _ComicDescription extends StatelessWidget {
                   height: 21 + cnt * 24,
                   width: double.infinity,
                   decoration: const BoxDecoration(),
-                  child: Wrap(
-                    runAlignment: WrapAlignment.start,
-                    clipBehavior: Clip.antiAlias,
-                    crossAxisAlignment: WrapCrossAlignment.end,
-                    spacing: 4,
-                    runSpacing: 3,
-                    children: [
-                      for (var s in tags)
-                        _TagChip(
-                          s,
-                          translate: enableTranslate,
-                          maxWidth: constraints.maxWidth * 0.45,
-                        ),
-                    ],
-                  ),
+                  child: _TagCloud(tags: tags, translate: enableTranslate),
                 ).toAlign(Alignment.topCenter);
               },
             ),
@@ -643,14 +629,15 @@ class _ComicDescription extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (rating != null) StarRating(value: rating!, size: 18),
-                  Text(
-                    displayDescription,
-                    style: ts.s12.secondary(context),
-                    maxLines: (displayTags == null || displayTags.isEmpty)
-                        ? 3
-                        : 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  if (displayDescription.isNotEmpty)
+                    Text(
+                      displayDescription,
+                      style: ts.s12.secondary(context),
+                      maxLines: (displayTags == null || displayTags.isEmpty)
+                          ? 3
+                          : 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                 ],
               ),
             ),
@@ -689,50 +676,418 @@ class _ComicDescription extends StatelessWidget {
   }
 }
 
-class _TagChip extends StatelessWidget {
-  const _TagChip(this.tag, {required this.translate, required this.maxWidth});
+class _TagCloud extends LeafRenderObjectWidget {
+  const _TagCloud({required this.tags, required this.translate});
 
-  final String tag;
+  final List<String> tags;
 
   final bool translate;
 
+  @override
+  _RenderTagCloud createRenderObject(BuildContext context) {
+    final defaultStyle = DefaultTextStyle.of(context);
+    final colors = Theme.of(context).colorScheme;
+    return _RenderTagCloud(
+      tags: tags,
+      translate: translate,
+      style: defaultStyle.style.merge(const TextStyle(fontSize: 12)),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      locale: Localizations.maybeLocaleOf(context),
+      color: colors.secondaryContainer,
+      unavailableColor: colors.errorContainer,
+    );
+  }
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTagCloud renderObject) {
+    final defaultStyle = DefaultTextStyle.of(context);
+    final colors = Theme.of(context).colorScheme;
+    renderObject.update(
+      tags: tags,
+      translate: translate,
+      style: defaultStyle.style.merge(const TextStyle(fontSize: 12)),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      locale: Localizations.maybeLocaleOf(context),
+      color: colors.secondaryContainer,
+      unavailableColor: colors.errorContainer,
+    );
+  }
+}
+
+class _TagTextKey {
+  const _TagTextKey(
+    this.text,
+    this.style,
+    this.textScaler,
+    this.textDirection,
+    this.locale,
+    this.maxWidth,
+  );
+
+  final String text;
+  final TextStyle style;
+  final TextScaler textScaler;
+  final TextDirection textDirection;
+  final Locale? locale;
   final double maxWidth;
 
   @override
-  Widget build(BuildContext context) {
-    var icon = translate ? TagIcons.imageOfTag(tag) : null;
-    return Container(
-      height: 21,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      decoration: BoxDecoration(
-        color: tag == "Unavailable"
-            ? context.colorScheme.errorContainer
-            : context.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Center(
-        widthFactor: 1,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[icon, const SizedBox(width: 3)],
-            Flexible(
-              child: Text(
-                (translate
-                        ? TagsTranslation.translateTag(tag)
-                        : tag.split(':').last)
-                    .displayText,
-                style: const TextStyle(fontSize: 12),
-                softWrap: true,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
-            ),
-          ],
-        ),
-      ),
+  bool operator ==(Object other) =>
+      other is _TagTextKey &&
+      other.text == text &&
+      other.style == style &&
+      other.textScaler == textScaler &&
+      other.textDirection == textDirection &&
+      other.locale == locale &&
+      other.maxWidth == maxWidth;
+
+  @override
+  int get hashCode =>
+      Object.hash(text, style, textScaler, textDirection, locale, maxWidth);
+}
+
+/// Laid-out tag labels are reused across tiles, frames and page opens.
+/// Building a widget tree per chip and laying its text out again was the
+/// largest part of opening the local page on a library with hundreds of tags.
+final _tagTextCache = <_TagTextKey, TextPainter>{};
+const _tagTextCacheLimit = 768;
+
+TextPainter _tagTextPainter(_TagTextKey key, {required TextStyle style}) {
+  final cached = _tagTextCache.remove(key);
+  if (cached != null) {
+    _tagTextCache[key] = cached;
+    return cached;
+  }
+  final painter = TextPainter(
+    text: TextSpan(text: key.text, style: style),
+    textDirection: key.textDirection,
+    textScaler: key.textScaler,
+    locale: key.locale,
+    maxLines: 1,
+    ellipsis: '…',
+  )..layout(maxWidth: key.maxWidth);
+  if (_tagTextCache.length >= _tagTextCacheLimit) {
+    _tagTextCache.remove(_tagTextCache.keys.first);
+  }
+  _tagTextCache[key] = painter;
+  return painter;
+}
+
+class _TagLayoutKey {
+  _TagLayoutKey({
+    required List<String> tags,
+    required this.translate,
+    required this.style,
+    required this.textScaler,
+    required this.textDirection,
+    required this.locale,
+    required this.width,
+    required this.height,
+    required this.color,
+    required this.unavailableColor,
+  }) : tags = List.unmodifiable(tags),
+       hashCode = Object.hashAll([
+         ...tags,
+         translate,
+         style,
+         textScaler,
+         textDirection,
+         locale,
+         width,
+         height,
+         color,
+         unavailableColor,
+       ]);
+
+  final List<String> tags;
+  final bool translate;
+  final TextStyle style;
+  final TextScaler textScaler;
+  final TextDirection textDirection;
+  final Locale? locale;
+  final double width;
+  final double height;
+  final Color color;
+  final Color unavailableColor;
+  @override
+  final int hashCode;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! _TagLayoutKey ||
+        other.hashCode != hashCode ||
+        other.translate != translate ||
+        other.style != style ||
+        other.textScaler != textScaler ||
+        other.textDirection != textDirection ||
+        other.locale != locale ||
+        other.width != width ||
+        other.height != height ||
+        other.color != color ||
+        other.unavailableColor != unavailableColor ||
+        other.tags.length != tags.length) {
+      return false;
+    }
+    for (var i = 0; i < tags.length; i++) {
+      if (other.tags[i] != tags[i]) return false;
+    }
+    return true;
+  }
+}
+
+class _TagLayout {
+  const _TagLayout(this.placed, this.semanticsLabel);
+
+  final List<_PlacedTag> placed;
+  final String semanticsLabel;
+}
+
+final _tagLayoutCache = <_TagLayoutKey, _TagLayout>{};
+const _tagLayoutCacheLimit = 256;
+
+class _PlacedTag {
+  const _PlacedTag({
+    required this.painter,
+    required this.chip,
+    required this.textOffset,
+    required this.color,
+    required this.icon,
+    required this.iconRect,
+  });
+
+  final TextPainter painter;
+  final Rect chip;
+  final Offset textOffset;
+  final Color color;
+  final ui.Image? icon;
+  final Rect? iconRect;
+}
+
+class _RenderTagCloud extends RenderBox {
+  static bool _sameTags(List<String> a, List<String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  _RenderTagCloud({
+    required List<String> tags,
+    required bool translate,
+    required TextStyle style,
+    required TextScaler textScaler,
+    required TextDirection textDirection,
+    required Locale? locale,
+    required Color color,
+    required Color unavailableColor,
+  }) : _tags = List.of(tags),
+       _translate = translate,
+       _style = style,
+       _textScaler = textScaler,
+       _textDirection = textDirection,
+       _locale = locale,
+       _color = color,
+       _unavailableColor = unavailableColor;
+
+  List<String> _tags;
+  bool _translate;
+  TextStyle _style;
+  TextScaler _textScaler;
+  TextDirection _textDirection;
+  Locale? _locale;
+  Color _color;
+  Color _unavailableColor;
+  List<_PlacedTag> _placed = const [];
+  String _semanticsLabel = '';
+
+  void update({
+    required List<String> tags,
+    required bool translate,
+    required TextStyle style,
+    required TextScaler textScaler,
+    required TextDirection textDirection,
+    required Locale? locale,
+    required Color color,
+    required Color unavailableColor,
+  }) {
+    var changed = false;
+    if (!_sameTags(_tags, tags)) {
+      _tags = List.of(tags);
+      changed = true;
+    }
+    if (_translate != translate) {
+      _translate = translate;
+      changed = true;
+    }
+    if (_style != style) {
+      _style = style;
+      changed = true;
+    }
+    if (_textScaler != textScaler) {
+      _textScaler = textScaler;
+      changed = true;
+    }
+    if (_textDirection != textDirection) {
+      _textDirection = textDirection;
+      changed = true;
+    }
+    if (_locale != locale) {
+      _locale = locale;
+      changed = true;
+    }
+    if (_color != color) {
+      _color = color;
+      changed = true;
+    }
+    if (_unavailableColor != unavailableColor) {
+      _unavailableColor = unavailableColor;
+      changed = true;
+    }
+    if (changed) {
+      markNeedsLayout();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final width = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
+    final height = constraints.hasBoundedHeight ? constraints.maxHeight : 21.0;
+    size = Size(width, height);
+    final layoutKey = _TagLayoutKey(
+      tags: _tags,
+      translate: _translate,
+      style: _style,
+      textScaler: _textScaler,
+      textDirection: _textDirection,
+      locale: _locale,
+      width: width,
+      height: height,
+      color: _color,
+      unavailableColor: _unavailableColor,
     );
+    final cachedLayout = _tagLayoutCache.remove(layoutKey);
+    if (cachedLayout != null) {
+      _tagLayoutCache[layoutKey] = cachedLayout;
+      _placed = cachedLayout.placed;
+      _semanticsLabel = cachedLayout.semanticsLabel;
+      return;
+    }
+    final placed = <_PlacedTag>[];
+    final labels = <String>[];
+    final visibleRows = math.max(0, ((height + 3) / 24).floor());
+    final maxChipWidth = width * 0.45;
+    if (visibleRows == 0 || maxChipWidth <= 0) {
+      _placed = placed;
+      _semanticsLabel = '';
+      return;
+    }
+    var row = 0;
+    var x = 0.0;
+    for (final rawTag in _tags) {
+      final text =
+          (_translate
+                  ? TagsTranslation.translateTag(rawTag)
+                  : rawTag.split(':').last)
+              .displayText;
+      final icon = _translate ? TagIcons.imageDataOfTag(rawTag) : null;
+      final iconWidth = icon?.width ?? 0.0;
+      final textMaxWidth = math.max(
+        1.0,
+        maxChipWidth - 8 - (icon != null ? iconWidth + 3 : 0),
+      );
+      final key = _TagTextKey(
+        text,
+        _style,
+        _textScaler,
+        _textDirection,
+        _locale,
+        textMaxWidth,
+      );
+      final painter = _tagTextPainter(key, style: _style);
+      final chipWidth = math.min(
+        maxChipWidth,
+        8 + (icon != null ? iconWidth + 3 : 0) + painter.width,
+      );
+      if (x > 0 && x + chipWidth > width) {
+        row++;
+        x = 0;
+      }
+      if (row >= visibleRows) {
+        break;
+      }
+      final left = _textDirection == TextDirection.rtl
+          ? width - x - chipWidth
+          : x;
+      final top = row * 24.0;
+      final chip = Rect.fromLTWH(left, top, chipWidth, 21);
+      final iconRect = icon == null
+          ? null
+          : Rect.fromLTWH(left + 4, top + (21 - 12) / 2, iconWidth, 12);
+      placed.add(
+        _PlacedTag(
+          painter: painter,
+          chip: chip,
+          textOffset: Offset(
+            left + 4 + (icon != null ? iconWidth + 3 : 0),
+            top + (21 - painter.height) / 2,
+          ),
+          color: rawTag == 'Unavailable' ? _unavailableColor : _color,
+          icon: icon?.image,
+          iconRect: iconRect,
+        ),
+      );
+      labels.add(text);
+      x += chipWidth + 4;
+    }
+    _placed = placed;
+    _semanticsLabel = labels.join(', ');
+    if (_tagLayoutCache.length >= _tagLayoutCacheLimit) {
+      _tagLayoutCache.remove(_tagLayoutCache.keys.first);
+    }
+    _tagLayoutCache[layoutKey] = _TagLayout(_placed, _semanticsLabel);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final canvas = context.canvas;
+    final paint = Paint();
+    final imagePaint = Paint()..filterQuality = FilterQuality.medium;
+    for (final tag in _placed) {
+      paint.color = tag.color;
+      final chip = tag.chip.shift(offset);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(chip, const Radius.circular(8)),
+        paint,
+      );
+      if (tag.icon != null && tag.iconRect != null) {
+        final dst = tag.iconRect!.shift(offset);
+        canvas.drawImageRect(
+          tag.icon!,
+          Rect.fromLTWH(
+            0,
+            0,
+            tag.icon!.width.toDouble(),
+            tag.icon!.height.toDouble(),
+          ),
+          dst,
+          imagePaint,
+        );
+      }
+      tag.painter.paint(canvas, tag.textOffset + offset);
+    }
+  }
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    if (_semanticsLabel.isNotEmpty) {
+      config.label = _semanticsLabel;
+    }
   }
 }
 
@@ -822,9 +1177,12 @@ class SliverGridComics extends StatefulWidget {
     this.onLongPressed,
     this.selections,
     this.footerBuilder,
+    this.tileWrapper,
   });
 
   final List<Comic> comics;
+
+  final Widget Function(BuildContext, int, Widget)? tileWrapper;
 
   final Widget Function(Comic comic)? footerBuilder;
 
@@ -916,6 +1274,7 @@ class _SliverGridComicsState extends State<SliverGridComics> {
       menuBuilder: widget.menuBuilder,
       onTap: widget.onTap,
       onLongPressed: widget.onLongPressed,
+      tileWrapper: widget.tileWrapper,
     );
   }
 }
@@ -931,9 +1290,12 @@ class _SliverGridComics extends StatelessWidget {
     this.onLongPressed,
     this.selection,
     this.footerBuilder,
+    this.tileWrapper,
   });
 
   final List<Comic> comics;
+
+  final Widget Function(BuildContext, int, Widget)? tileWrapper;
 
   final Widget Function(Comic comic)? footerBuilder;
 
@@ -962,13 +1324,15 @@ class _SliverGridComics extends StatelessWidget {
         var isSelected = selection == null
             ? false
             : selection![comics[index]] ?? false;
-        var comic = ComicTile(
+        Widget tile = ComicTile(
           comic: comics[index],
           badge: badge,
           footer: footerBuilder == null
               ? null
               : () => footerBuilder!(comics[index]),
-          menuOptions: menuBuilder?.call(comics[index]),
+          menuOptions: menuBuilder == null
+              ? null
+              : () => menuBuilder!(comics[index]),
           onTap: onTap != null
               ? () => onTap!(comics[index], heroIDs[index])
               : null,
@@ -977,8 +1341,15 @@ class _SliverGridComics extends StatelessWidget {
               : null,
           heroID: heroIDs[index],
         );
-        if (selection == null) {
-          return comic;
+        if (tileWrapper != null) {
+          tile = tileWrapper!(context, index, tile);
+        }
+        if (selection == null || selection!.isEmpty) {
+          return Padding(
+            key: ValueKey(comics[index].id),
+            padding: const EdgeInsets.all(4),
+            child: tile,
+          );
         }
         final selectedTile = AnimatedContainer(
           key: ValueKey(comics[index].id),
@@ -992,7 +1363,7 @@ class _SliverGridComics extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           margin: const EdgeInsets.all(4),
-          child: comic,
+          child: tile,
         );
         return selectedTile;
       }, childCount: comics.length),

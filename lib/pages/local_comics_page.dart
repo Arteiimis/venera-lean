@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
@@ -26,6 +27,137 @@ class LocalComicsPage extends StatefulWidget {
   State<LocalComicsPage> createState() => _LocalComicsPageState();
 }
 
+class _SizeRequest {
+  _SizeRequest(this.comic);
+
+  final LocalComic comic;
+  final completer = Completer<int>();
+  bool started = false;
+}
+
+bool _localTilesWarm = false;
+
+class _TilePacer {
+  _TilePacer(this.onWarm) {
+    SchedulerBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  final void Function() onWarm;
+  static const _firstBatch = 3;
+  static const _batchSize = 4;
+  int _budget = _firstBatch;
+  bool _disposed = false;
+  bool _done = false;
+  final _waiting = <_PacedTileState>{};
+
+  bool allows(int index) => _done || index < _budget;
+
+  void register(_PacedTileState tile) {
+    if (allows(tile.widget.index)) return;
+    _waiting.add(tile);
+  }
+
+  void unregister(_PacedTileState tile) => _waiting.remove(tile);
+
+  void _start() {
+    if (_disposed) return;
+    if (_waiting.isEmpty) {
+      _finish();
+      return;
+    }
+    _releaseNext();
+  }
+
+  void _releaseNext() {
+    if (_disposed) return;
+    _budget += _batchSize;
+    final ready = [
+      for (final tile in _waiting)
+        if (allows(tile.widget.index)) tile,
+    ];
+    _waiting.removeAll(ready);
+    for (final tile in ready) {
+      tile._release();
+    }
+    if (_waiting.isEmpty) {
+      _finish();
+      return;
+    }
+    if (ready.isEmpty) {
+      SchedulerBinding.instance.scheduleFrame();
+    }
+    SchedulerBinding.instance.addPostFrameCallback((_) => _releaseNext());
+  }
+
+  void _finish() {
+    _done = true;
+    onWarm();
+  }
+
+  void dispose() {
+    _disposed = true;
+    _waiting.clear();
+  }
+}
+
+class _PacedTile extends StatefulWidget {
+  const _PacedTile({
+    required this.pacer,
+    required this.index,
+    required this.child,
+  });
+
+  final _TilePacer pacer;
+  final int index;
+  final Widget child;
+
+  @override
+  State<_PacedTile> createState() => _PacedTileState();
+}
+
+class _PacedTileState extends State<_PacedTile> {
+  bool _released = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _released = widget.pacer.allows(widget.index);
+    if (!_released) {
+      widget.pacer.register(this);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _PacedTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pacer != widget.pacer || oldWidget.index != widget.index) {
+      oldWidget.pacer.unregister(this);
+      _released = widget.pacer.allows(widget.index);
+      if (!_released) {
+        widget.pacer.register(this);
+      }
+    }
+  }
+
+  void _release() {
+    if (!mounted) return;
+    setState(() {
+      _released = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.pacer.unregister(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _released ? widget.child : const SizedBox.expand();
+  }
+}
+
 class _LocalComicsPageState extends State<LocalComicsPage> {
   late List<LocalComic> comics;
 
@@ -44,9 +176,19 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   /// Sizes measured during this page session, keyed by base directory, kept
   /// so filtering and rebuilding never measure a comic twice. Measured values
   /// are also stored in the database, so the next opening shows them at once.
-  final _sizes = <String, Future<int>>{};
+  final _sizeRequests = <String, _SizeRequest>{};
 
   final _measuredSizes = <String, int>{};
+
+  final _unavailableSizes = <String>{};
+
+  bool _drainingSizes = false;
+  bool _sizeDrainScheduled = false;
+  bool _routeReady = false;
+  bool _sortMeasurePending = false;
+  Animation<double>? _routeAnimation;
+
+  _TilePacer? _tilePacer;
 
   bool _measuringSizes = false;
   int _measuredCount = 0;
@@ -68,10 +210,11 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     // size (they were written to since) or that are gone; the others still
     // equal the database and would be measured again for nothing.
     final current = {for (final comic in _all) comic.baseDir: comic};
-    _sizes.removeWhere((dir, _) => current[dir]?.sizeBytes == null);
+    _sizeRequests.removeWhere((dir, _) => current[dir]?.sizeBytes == null);
     // The same applies to the values a size sort collected: a cleared row
     // means the files changed, so the old number can no longer rank it.
     _measuredSizes.removeWhere((dir, _) => current[dir]?.sizeBytes == null);
+    _unavailableSizes.removeWhere((dir) => current[dir]?.sizeBytes == null);
     _applyFilter();
   }
 
@@ -86,7 +229,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   /// [_measuredSizes] rather than on the comic object.
   bool _needsSize(LocalComic comic) =>
       _measuredSizes[comic.baseDir] == null &&
-      !LocalManager.hasFreshSize(comic);
+      !LocalManager.hasFreshSize(comic) &&
+      !_unavailableSizes.contains(comic.baseDir);
 
   int _compareSizes(LocalComic a, LocalComic b) {
     final x = _sizeOf(a);
@@ -106,11 +250,15 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   /// Measures the comics in the current list until a size sort has a number
   /// for each of them, re-sorting after every result so the order settles
-  /// while the pass runs. Tiles and this pass share [_sizes], so a comic is
-  /// never measured twice. Leaving the size sort or the page stops the pass at
-  /// the next comic.
+  /// while the pass runs. Tiles and this pass share [_sizeRequests], so a
+  /// comic is never measured twice. Leaving the size sort or the page stops
+  /// the pass at the next comic.
   Future<void> _measureSizes() async {
     if (_measuringSizes || !_sortsBySize || customOrder) return;
+    if (!_routeReady) {
+      _sortMeasurePending = true;
+      return;
+    }
     if (!comics.any(_needsSize)) return;
     _measuringSizes = true;
     _measuredCount = 0;
@@ -130,10 +278,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         for (final comic in pending) {
           if (!mounted || !_sortsBySize || customOrder) return;
           try {
-            final measure = _sizes.putIfAbsent(
-              comic.baseDir,
-              () => LocalManager().measureSize(comic),
-            );
+            final measure = _requestSize(comic);
             _measuredSizes[comic.baseDir] = await measure;
           } catch (_) {
             failed.add(comic.baseDir);
@@ -147,6 +292,114 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     } finally {
       _measuringSizes = false;
       if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routeReady) return;
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.isCompleted) {
+      _markRouteReady();
+      return;
+    }
+    if (!identical(_routeAnimation, animation)) {
+      _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
+      _routeAnimation = animation;
+      animation.addStatusListener(_onRouteAnimationStatus);
+    }
+  }
+
+  void _onRouteAnimationStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
+      _routeAnimation = null;
+      _markRouteReady();
+    }
+  }
+
+  /// Starts background work only after the enter transition settles so the
+  /// first painted frames of the page stay free for layout and covers.
+  void _markRouteReady() {
+    if (_routeReady) return;
+    _routeReady = true;
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      if (_sortMeasurePending) {
+        _sortMeasurePending = false;
+        unawaited(_measureSizes());
+      }
+      _scheduleSizeDrain();
+    });
+  }
+
+  Future<int> _requestSize(LocalComic comic) {
+    final dir = comic.baseDir;
+    final existing = _sizeRequests[dir];
+    if (existing != null) return existing.completer.future;
+    final request = _SizeRequest(comic);
+    _sizeRequests[dir] = request;
+    _scheduleSizeDrain();
+    return request.completer.future;
+  }
+
+  void _scheduleSizeDrain() {
+    if (!_routeReady ||
+        _drainingSizes ||
+        _sizeDrainScheduled ||
+        _sizeRequests.isEmpty) {
+      return;
+    }
+    _sizeDrainScheduled = true;
+    scheduleMicrotask(() {
+      _sizeDrainScheduled = false;
+      if (!mounted || !_routeReady) return;
+      unawaited(_drainSizes());
+    });
+  }
+
+  Future<void> _drainSizes() async {
+    if (_drainingSizes) return;
+    _drainingSizes = true;
+    try {
+      while (mounted && _routeReady) {
+        _SizeRequest? request;
+        for (final entry in _sizeRequests.values) {
+          if (!entry.started) {
+            request = entry;
+            break;
+          }
+        }
+        if (request == null) break;
+        request.started = true;
+        final dir = request.comic.baseDir;
+        try {
+          final bytes = await LocalManager().measureSize(request.comic);
+          if (mounted && identical(_sizeRequests[dir], request)) {
+            _measuredSizes[dir] = bytes;
+            _sizeRequests.remove(dir);
+          }
+          if (!request.completer.isCompleted) {
+            request.completer.complete(bytes);
+          }
+        } catch (error, stack) {
+          if (mounted && identical(_sizeRequests[dir], request)) {
+            _sizeRequests.remove(dir);
+            _unavailableSizes.add(dir);
+          }
+          if (!request.completer.isCompleted) {
+            request.completer.completeError(error, stack);
+          }
+        }
+      }
+    } catch (error, stack) {
+      Log.error('Local page', error, stack);
+    } finally {
+      _drainingSizes = false;
+      if (mounted && _sizeRequests.isNotEmpty) {
+        _scheduleSizeDrain();
+      }
     }
   }
 
@@ -333,6 +586,9 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     sortType = LocalSortType.fromString(sort);
     customOrder = appdata.implicitData['local_custom_order'] == true;
     comics = [];
+    _tilePacer = _localTilesWarm
+        ? null
+        : _TilePacer(() => _localTilesWarm = true);
     update();
     LocalManager().addListener(update);
     super.initState();
@@ -340,6 +596,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   @override
   void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
+    _tilePacer?.dispose();
     LocalManager().removeListener(update);
     super.dispose();
   }
@@ -571,6 +829,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
     var body = Scaffold(
       body: SmoothCustomScrollView(
+        cacheExtent: 0,
         slivers: [
           if (!searchMode)
             SliverAppbar(
@@ -703,6 +962,10 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
               ),
             ),
           SliverGridComics(
+            tileWrapper: _tilePacer == null
+                ? null
+                : (context, index, tile) =>
+                      _PacedTile(pacer: _tilePacer!, index: index, child: tile),
             footerBuilder: (c) {
               final comic = c as LocalComic;
               final source =
@@ -715,12 +978,20 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
               if (cached != null && LocalManager.hasFreshSize(comic)) {
                 return Text('$prefix${bytesToReadableString(cached)}');
               }
+              final dir = comic.baseDir;
+              final measured = _measuredSizes[dir];
+              if (measured != null) {
+                return Text('$prefix${bytesToReadableString(measured)}');
+              }
+              if (_unavailableSizes.contains(dir)) {
+                return Text('$prefix${"Unavailable".tl}');
+              }
               // Unknown, or older than the TTL: show the stored value at once
-              // and measure again on a worker isolate.
-              final measure = _sizes.putIfAbsent(
-                comic.baseDir,
-                () => LocalManager().measureSize(comic),
-              );
+              // and queue one measurement after the enter transition. The
+              // queue is shared by every tile and runs one directory walk at a
+              // time, so entering a page with many stale rows cannot spawn a
+              // burst of isolates on the frame the page is painted.
+              final measure = _requestSize(comic);
               // A tile unmounted before a late failure must not turn it into
               // an unhandled error.
               measure.ignore();

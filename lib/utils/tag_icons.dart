@@ -41,17 +41,49 @@ class TagIcons {
     _images[file] = frame.image;
   }
 
-  /// The icon that goes before a namespaced tag's translated name, drawn
-  /// [height] logical pixels tall, or null when the tag has none.
-  static Widget? image(String namespace, String tag, {double height = 12}) {
+  /// The icon that goes before a namespaced tag's translated name.
+  ///
+  /// Returns the decoded [ui.Image] and the width it should take at [height], so
+  /// a custom painter can draw the icon without building an image widget.
+  static ({ui.Image image, double width})? imageData(
+    String namespace,
+    String tag, {
+    double height = 12,
+  }) {
     var file = _files[namespace.toLowerCase()]?[tag.toLowerCase()];
     var image = file == null ? null : _images[file];
     if (image == null) {
       return null;
     }
+    return (image: image, width: image.width * height / image.height);
+  }
+
+  /// The icon that goes before a tag written as `namespace:tag`, or null.
+  static ({ui.Image image, double width})? imageDataOfTag(
+    String tag, {
+    double height = 12,
+  }) {
+    var colon = tag.indexOf(':');
+    if (colon <= 0 || colon != tag.lastIndexOf(':')) {
+      return null;
+    }
+    return imageData(
+      tag.substring(0, colon),
+      tag.substring(colon + 1),
+      height: height,
+    );
+  }
+
+  /// The icon that goes before a namespaced tag's translated name, drawn
+  /// [height] logical pixels tall, or null when the tag has none.
+  static Widget? image(String namespace, String tag, {double height = 12}) {
+    var data = imageData(namespace, tag, height: height);
+    if (data == null) {
+      return null;
+    }
     return RawImage(
-      image: image,
-      width: image.width * height / image.height,
+      image: data.image,
+      width: data.width,
       height: height,
       filterQuality: FilterQuality.medium,
     );
@@ -59,14 +91,15 @@ class TagIcons {
 
   /// The icon for a tag written as `namespace:tag`, or null.
   static Widget? imageOfTag(String tag, {double height = 12}) {
-    var colon = tag.indexOf(':');
-    if (colon <= 0 || colon != tag.lastIndexOf(':')) {
+    var data = imageDataOfTag(tag, height: height);
+    if (data == null) {
       return null;
     }
-    return image(
-      tag.substring(0, colon),
-      tag.substring(colon + 1),
+    return RawImage(
+      image: data.image,
+      width: data.width,
       height: height,
+      filterQuality: FilterQuality.medium,
     );
   }
 }

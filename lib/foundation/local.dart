@@ -572,11 +572,28 @@ class LocalManager with ChangeNotifier {
     );
   }
 
+  Future<void> _sizeQueue = Future<void>.value();
+  int _sizeGeneration = 0;
+
   /// Measures the comic directory on a worker isolate and records the result.
-  Future<int> measureSize(LocalComic comic) async {
-    final bytes = await directorySizeIsolate(comic.baseDir);
-    setSize(comic.id, comic.comicType, bytes);
-    return bytes;
+  ///
+  /// Measurements are serialized: a page with many stale tiles used to spawn
+  /// one directory walk per visible tile at once, saturating the disk and CPU
+  /// while the user was still entering the page.
+  Future<int> measureSize(LocalComic comic) {
+    final generation = _sizeGeneration;
+    final result = _sizeQueue.then((_) async {
+      final bytes = await directorySizeIsolate(comic.baseDir);
+      if (generation == _sizeGeneration && isInitialized) {
+        setSize(comic.id, comic.comicType, bytes);
+      }
+      return bytes;
+    });
+    _sizeQueue = result.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return result;
   }
 
   late LocalLibrary library;
@@ -615,6 +632,8 @@ class LocalManager with ChangeNotifier {
   }
 
   void close() {
+    _sizeGeneration++;
+    _sizeQueue = Future<void>.value();
     if (!isInitialized) return;
     _db.close();
     isInitialized = false;

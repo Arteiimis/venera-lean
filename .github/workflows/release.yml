@@ -40,10 +40,11 @@ jobs:
           # A tag is normally pushed right after the commit went to master, so
           # ci.yml has already analyzed and tested this exact tree. Reuse that
           # verdict, and fall back to running the checks here when there is none.
-          reused=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&status=success" --jq '.total_count')
+          sha=$(git rev-parse HEAD)
+          reused=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$sha&status=success" --jq '.total_count')
           if [ "${reused:-0}" -gt 0 ]; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "ci.yml already passed for ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
+            echo "ci.yml already passed for $sha" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Dependencies
         if: steps.ci.outputs.skip != 'true'

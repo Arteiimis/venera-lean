@@ -1,31 +1,35 @@
 part of 'components.dart';
 
 ImageProvider? _findImageProvider(Comic comic) {
-  ImageProvider image;
   if (comic is LocalComic) {
-    image = LocalComicImageProvider(comic);
-  } else if (comic is History) {
-    image = HistoryImageProvider(comic);
-  } else if (comic is ReadLaterComic && comic.type == ComicType.local) {
-    final local = LocalManager().find(comic.id, ComicType.local);
-    if (local == null) return null;
-    image = LocalComicImageProvider(local);
-  } else if (comic.sourceKey == 'local') {
-    var localComic = LocalManager().find(comic.id, ComicType.local);
-    if (localComic == null) {
-      return null;
-    }
-    image = LocalComicImageProvider(localComic);
-  } else {
-    image = CachedImageProvider(
-      comic.cover,
-      sourceKey: comic.sourceKey,
-      cid: comic.id,
-      fallbackToLocalCover: comic is FavoriteItem,
-    );
+    return LocalComicImageProvider(comic);
   }
-  return image;
+  if (comic is History) {
+    return HistoryImageProvider(comic);
+  }
+  if (comic is ReadLaterComic && comic.type == ComicType.local) {
+    final local = LocalManager().find(comic.id, ComicType.local);
+    return local == null ? null : LocalComicImageProvider(local);
+  }
+  if (comic.sourceKey == 'local') {
+    final localComic = LocalManager().find(comic.id, ComicType.local);
+    return localComic == null ? null : LocalComicImageProvider(localComic);
+  }
+  return CachedImageProvider(
+    comic.cover,
+    sourceKey: comic.sourceKey,
+    cid: comic.id,
+    fallbackToLocalCover: comic is FavoriteItem,
+  );
 }
+
+Widget _comicPage(Comic comic, {int? heroID}) => ComicPage(
+  id: comic.id,
+  sourceKey: comic.sourceKey,
+  cover: comic.cover,
+  title: comic.title,
+  heroID: heroID,
+);
 
 class ComicTile extends StatelessWidget {
   const ComicTile({
@@ -62,13 +66,7 @@ class ComicTile extends StatelessWidget {
       return;
     }
     App.mainNavigatorKey?.currentContext?.to(
-      () => ComicPage(
-        id: comic.id,
-        sourceKey: comic.sourceKey,
-        cover: comic.cover,
-        title: comic.title,
-        heroID: heroID,
-      ),
+      () => _comicPage(comic, heroID: heroID),
     );
   }
 
@@ -99,14 +97,7 @@ class ComicTile extends StatelessWidget {
         icon: Icons.chrome_reader_mode_outlined,
         text: 'Details'.tl,
         onClick: () {
-          App.mainNavigatorKey?.currentContext?.to(
-            () => ComicPage(
-              id: comic.id,
-              sourceKey: comic.sourceKey,
-              cover: comic.cover,
-              title: comic.title,
-            ),
-          );
+          App.mainNavigatorKey?.currentContext?.to(() => _comicPage(comic));
         },
       ),
       MenuEntry(
@@ -2121,15 +2112,7 @@ class SimpleComicTile extends StatelessWidget {
       onTap:
           onTap ??
           () {
-            context.to(
-              () => ComicPage(
-                id: comic.id,
-                sourceKey: comic.sourceKey,
-                cover: comic.cover,
-                title: comic.title,
-                heroID: heroID,
-              ),
-            );
+            context.to(() => _comicPage(comic, heroID: heroID));
           },
       child: child,
     );

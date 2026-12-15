@@ -133,26 +133,11 @@ class ImageFavoritesProvider
     StreamController<ImageChunkEvent>? chunkEvents,
     void Function()? checkStop,
   ) async {
-    await for (var progress in ImageDownloader.loadComicImage(
-      imageKey,
-      sourceKey,
-      cid,
-      eid,
-    )) {
-      checkStop?.call();
-      if (chunkEvents != null) {
-        chunkEvents.add(
-          ImageChunkEvent(
-            cumulativeBytesLoaded: progress.currentBytes,
-            expectedTotalBytes: progress.totalBytes,
-          ),
-        );
-      }
-      if (progress.imageBytes != null) {
-        return progress.imageBytes!;
-      }
-    }
-    throw "Error: Empty response body.";
+    return readImageProgress(
+      ImageDownloader.loadComicImage(imageKey, sourceKey, cid, eid),
+      chunkEvents,
+      checkStop,
+    );
   }
 
   Future<String> getImageKey() async {

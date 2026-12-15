@@ -5,10 +5,11 @@ import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/global_state.dart';
 import 'package:venera/foundation/res.dart';
-import 'package:venera/pages/comic_source_page.dart';
 import 'package:venera/pages/settings/settings_page.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/translations.dart';
+
+import 'source_empty_state.dart';
 
 class ExplorePage extends StatefulWidget {
   const ExplorePage({super.key});
@@ -134,32 +135,15 @@ class _ExplorePageState extends State<ExplorePage>
     child: _SingleExplorePage(i, key: PageStorageKey(pageDefinitions[i])),
   );
 
-  Widget buildEmpty() {
-    var msg = "No Explore Pages".tl;
-    msg += '\n';
-    VoidCallback onTap;
-    if (ComicSource.isEmpty) {
-      msg += "Please add some sources".tl;
-      onTap = () {
-        context.to(() => ComicSourcePage());
-      };
-    } else {
-      msg += "Please check your settings".tl;
-      onTap = addPage;
-    }
-    return NetworkError(
-      message: msg,
-      retry: onTap,
-      withAppbar: false,
-      buttonText: "Manage".tl,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
     if (pages.isEmpty) {
-      return buildEmpty();
+      return buildSourceEmptyState(
+        context: context,
+        title: "No Explore Pages",
+        onManage: addPage,
+      );
     }
 
     Widget tabBar = Material(

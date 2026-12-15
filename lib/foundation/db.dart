@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
+import 'package:venera/foundation/log.dart';
 
 /// Opens a database that lives in the app data directory.
 ///
@@ -22,6 +23,42 @@ Database openAppDatabase(String path) {
     db.close();
     rethrow;
   }
+  return db;
+}
+
+Future<Database> openAppDatabaseWithRecovery({
+  required String path,
+  required String integrityCheckFailedMessage,
+  required String logTag,
+  required void Function(Database db) createSchema,
+}) async {
+  Database? db;
+  try {
+    db = openAppDatabase(path);
+    if (!verifyAppDatabase(db, path)) {
+      throw StateError(integrityCheckFailedMessage);
+    }
+  } catch (e, s) {
+    Log.error(
+      logTag,
+      'Database is corrupt; preserving it and creating a new one: $e',
+      s,
+    );
+    try {
+      db?.close();
+    } catch (_) {
+      // ignore: empty_catches
+    }
+    final backup = File(
+      '$path.corrupt.${DateTime.now().millisecondsSinceEpoch}',
+    );
+    final old = File(path);
+    if (old.existsSync()) {
+      await old.rename(backup.path);
+    }
+    db = openAppDatabase(path);
+  }
+  createSchema(db);
   return db;
 }
 

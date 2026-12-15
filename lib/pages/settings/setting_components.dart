@@ -1,5 +1,36 @@
 part of 'settings_page.dart';
 
+dynamic _readSetting(
+  String key, {
+  String? comicId,
+  String? comicSource,
+  bool useDeviceSettings = false,
+}) {
+  if (comicId != null) {
+    return appdata.settings.getReaderSetting(comicId, comicSource!, key);
+  }
+  if (useDeviceSettings) {
+    return appdata.settings.getDeviceReaderSetting(key);
+  }
+  return appdata.settings[key];
+}
+
+void _writeSetting(
+  String key,
+  dynamic value, {
+  String? comicId,
+  String? comicSource,
+  bool useDeviceSettings = false,
+}) {
+  if (comicId != null) {
+    appdata.settings.setReaderSetting(comicId, comicSource!, key, value);
+  } else if (useDeviceSettings) {
+    appdata.settings.setDeviceReaderSetting(key, value);
+  } else {
+    appdata.settings[key] = value;
+  }
+}
+
 class _SwitchSetting extends StatefulWidget {
   const _SwitchSetting({
     required this.title,
@@ -32,15 +63,12 @@ class _SwitchSetting extends StatefulWidget {
 class _SwitchSettingState extends State<_SwitchSetting> {
   @override
   Widget build(BuildContext context) {
-    var value = widget.comicId != null
-        ? appdata.settings.getReaderSetting(
-            widget.comicId!,
-            widget.comicSource!,
-            widget.settingKey,
-          )
-        : widget.useDeviceSettings
-        ? appdata.settings.getDeviceReaderSetting(widget.settingKey)
-        : appdata.settings[widget.settingKey];
+    var value = _readSetting(
+      widget.settingKey,
+      comicId: widget.comicId,
+      comicSource: widget.comicSource,
+      useDeviceSettings: widget.useDeviceSettings,
+    );
 
     assert(value is bool);
 
@@ -51,18 +79,13 @@ class _SwitchSettingState extends State<_SwitchSetting> {
         value: value,
         onChanged: (value) {
           setState(() {
-            if (widget.comicId != null) {
-              appdata.settings.setReaderSetting(
-                widget.comicId!,
-                widget.comicSource!,
-                widget.settingKey,
-                value,
-              );
-            } else if (widget.useDeviceSettings) {
-              appdata.settings.setDeviceReaderSetting(widget.settingKey, value);
-            } else {
-              appdata.settings[widget.settingKey] = value;
-            }
+            _writeSetting(
+              widget.settingKey,
+              value,
+              comicId: widget.comicId,
+              comicSource: widget.comicSource,
+              useDeviceSettings: widget.useDeviceSettings,
+            );
           });
           widget.onChanged?.call();
           unawaited(appdata.saveData());
@@ -136,6 +159,48 @@ class SelectSetting extends StatelessWidget {
   }
 }
 
+class _SettingTitleWithHelp extends StatelessWidget {
+  const _SettingTitleWithHelp({required this.title, this.help});
+
+  final String title;
+
+  final String? help;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(title),
+        const SizedBox(width: 4),
+        if (help != null)
+          Button.icon(
+            size: 18,
+            icon: const Icon(Icons.help_outline),
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) {
+                  return ContentDialog(
+                    title: "Help".tl,
+                    content: Text(
+                      help!,
+                    ).paddingHorizontal(16).fixWidth(double.infinity),
+                    actions: [
+                      Button.filled(
+                        onPressed: context.pop,
+                        child: Text("OK".tl),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
 class _DoubleLineSelectSettings extends StatefulWidget {
   const _DoubleLineSelectSettings({
     required this.title,
@@ -172,47 +237,15 @@ class _DoubleLineSelectSettings extends StatefulWidget {
 class _DoubleLineSelectSettingsState extends State<_DoubleLineSelectSettings> {
   @override
   Widget build(BuildContext context) {
-    var value = widget.comicId != null
-        ? appdata.settings.getReaderSetting(
-            widget.comicId!,
-            widget.comicSource!,
-            widget.settingKey,
-          )
-        : widget.useDeviceSettings
-        ? appdata.settings.getDeviceReaderSetting(widget.settingKey)
-        : appdata.settings[widget.settingKey];
+    var value = _readSetting(
+      widget.settingKey,
+      comicId: widget.comicId,
+      comicSource: widget.comicSource,
+      useDeviceSettings: widget.useDeviceSettings,
+    );
 
     return ListTile(
-      title: Row(
-        children: [
-          Text(widget.title),
-          const SizedBox(width: 4),
-          if (widget.help != null)
-            Button.icon(
-              size: 18,
-              icon: const Icon(Icons.help_outline),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (context) {
-                    return ContentDialog(
-                      title: "Help".tl,
-                      content: Text(
-                        widget.help!,
-                      ).paddingHorizontal(16).fixWidth(double.infinity),
-                      actions: [
-                        Button.filled(
-                          onPressed: context.pop,
-                          child: Text("OK".tl),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            ),
-        ],
-      ),
+      title: _SettingTitleWithHelp(title: widget.title, help: widget.help),
       subtitle: Text(widget.optionTranslation[value] ?? "None"),
       trailing: const Icon(Icons.arrow_drop_down),
       onTap: () {
@@ -242,21 +275,13 @@ class _DoubleLineSelectSettingsState extends State<_DoubleLineSelectSettings> {
         ).then((value) {
           if (value != null) {
             setState(() {
-              if (widget.comicId != null) {
-                appdata.settings.setReaderSetting(
-                  widget.comicId!,
-                  widget.comicSource!,
-                  widget.settingKey,
-                  value,
-                );
-              } else if (widget.useDeviceSettings) {
-                appdata.settings.setDeviceReaderSetting(
-                  widget.settingKey,
-                  value,
-                );
-              } else {
-                appdata.settings[widget.settingKey] = value;
-              }
+              _writeSetting(
+                widget.settingKey,
+                value,
+                comicId: widget.comicId,
+                comicSource: widget.comicSource,
+                useDeviceSettings: widget.useDeviceSettings,
+              );
             });
             appdata.saveData();
             widget.onChanged?.call();
@@ -304,46 +329,14 @@ class _EndSelectorSelectSettingState extends State<_EndSelectorSelectSetting> {
   @override
   Widget build(BuildContext context) {
     var options = widget.optionTranslation;
-    var value = widget.comicId != null
-        ? appdata.settings.getReaderSetting(
-            widget.comicId!,
-            widget.comicSource!,
-            widget.settingKey,
-          )
-        : widget.useDeviceSettings
-        ? appdata.settings.getDeviceReaderSetting(widget.settingKey)
-        : appdata.settings[widget.settingKey];
+    var value = _readSetting(
+      widget.settingKey,
+      comicId: widget.comicId,
+      comicSource: widget.comicSource,
+      useDeviceSettings: widget.useDeviceSettings,
+    );
     return ListTile(
-      title: Row(
-        children: [
-          Text(widget.title),
-          const SizedBox(width: 4),
-          if (widget.help != null)
-            Button.icon(
-              size: 18,
-              icon: const Icon(Icons.help_outline),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (context) {
-                    return ContentDialog(
-                      title: "Help".tl,
-                      content: Text(
-                        widget.help!,
-                      ).paddingHorizontal(16).fixWidth(double.infinity),
-                      actions: [
-                        Button.filled(
-                          onPressed: context.pop,
-                          child: Text("OK".tl),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            ),
-        ],
-      ),
+      title: _SettingTitleWithHelp(title: widget.title, help: widget.help),
       trailing: Select(
         current: options[value],
         values: options.values.toList(),
@@ -351,18 +344,13 @@ class _EndSelectorSelectSettingState extends State<_EndSelectorSelectSetting> {
         onTap: (index) {
           setState(() {
             var value = options.keys.elementAt(index);
-            if (widget.comicId != null) {
-              appdata.settings.setReaderSetting(
-                widget.comicId!,
-                widget.comicSource!,
-                widget.settingKey,
-                value,
-              );
-            } else if (widget.useDeviceSettings) {
-              appdata.settings.setDeviceReaderSetting(widget.settingKey, value);
-            } else {
-              appdata.settings[widget.settingKey] = value;
-            }
+            _writeSetting(
+              widget.settingKey,
+              value,
+              comicId: widget.comicId,
+              comicSource: widget.comicSource,
+              useDeviceSettings: widget.useDeviceSettings,
+            );
           });
           appdata.saveData();
           widget.onChanged?.call();
@@ -410,62 +398,29 @@ class _SliderSetting extends StatefulWidget {
 class _SliderSettingState extends State<_SliderSetting> {
   @override
   Widget build(BuildContext context) {
-    var value =
-        (widget.comicId != null
-                ? appdata.settings.getReaderSetting(
-                    widget.comicId!,
-                    widget.comicSource!,
-                    widget.settingsIndex,
-                  )
-                : widget.useDeviceSettings
-                ? appdata.settings.getDeviceReaderSetting(widget.settingsIndex)
-                : appdata.settings[widget.settingsIndex])
-            .toDouble();
+    var value = _readSetting(
+      widget.settingsIndex,
+      comicId: widget.comicId,
+      comicSource: widget.comicSource,
+      useDeviceSettings: widget.useDeviceSettings,
+    ).toDouble();
     return ListTile(
       title: Text(widget.title, softWrap: true, maxLines: 2),
       trailing: Text(value.toString(), style: ts.s12),
       subtitle: Slider(
         value: value,
         onChanged: (value) {
-          if (value.toInt() == value) {
-            setState(() {
-              if (widget.comicId != null) {
-                appdata.settings.setReaderSetting(
-                  widget.comicId!,
-                  widget.comicSource!,
-                  widget.settingsIndex,
-                  value.toInt(),
-                );
-              } else if (widget.useDeviceSettings) {
-                appdata.settings.setDeviceReaderSetting(
-                  widget.settingsIndex,
-                  value.toInt(),
-                );
-              } else {
-                appdata.settings[widget.settingsIndex] = value.toInt();
-              }
-              appdata.saveData();
-            });
-          } else {
-            setState(() {
-              if (widget.comicId != null) {
-                appdata.settings.setReaderSetting(
-                  widget.comicId!,
-                  widget.comicSource!,
-                  widget.settingsIndex,
-                  value,
-                );
-              } else if (widget.useDeviceSettings) {
-                appdata.settings.setDeviceReaderSetting(
-                  widget.settingsIndex,
-                  value,
-                );
-              } else {
-                appdata.settings[widget.settingsIndex] = value;
-              }
-              appdata.saveData();
-            });
-          }
+          final storedValue = value.toInt() == value ? value.toInt() : value;
+          setState(() {
+            _writeSetting(
+              widget.settingsIndex,
+              storedValue,
+              comicId: widget.comicId,
+              comicSource: widget.comicSource,
+              useDeviceSettings: widget.useDeviceSettings,
+            );
+            appdata.saveData();
+          });
           widget.onChanged?.call();
         },
         divisions: ((widget.max - widget.min) / widget.interval).toInt(),

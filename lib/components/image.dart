@@ -1,78 +1,20 @@
 part of 'components.dart';
 
-class AnimatedImage extends StatefulWidget {
-  AnimatedImage({
-    required ImageProvider image,
-    super.key,
-    double scale = 1.0,
-    this.semanticLabel,
-    this.excludeFromSemantics = false,
-    this.width,
-    this.height,
-    this.color,
-    this.opacity,
-    this.colorBlendMode,
-    this.fit,
-    this.alignment = Alignment.center,
-    this.repeat = ImageRepeat.noRepeat,
-    this.centerSlice,
-    this.matchTextDirection = false,
-    this.gaplessPlayback = false,
-    this.filterQuality = FilterQuality.medium,
-    this.isAntiAlias = false,
-    this.part,
-    this.onError,
-    Map<String, String>? headers,
-    int? cacheWidth,
-    int? cacheHeight,
-  }) : image = ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, image),
-       assert(cacheWidth == null || cacheWidth > 0),
-       assert(cacheHeight == null || cacheHeight > 0);
+/// The widget surface [ImageStreamLifecycle] reads while resolving an image.
+abstract interface class ImageStreamWidget implements StatefulWidget {
+  ImageProvider get image;
 
-  final ImageProvider image;
+  double? get width;
 
-  final String? semanticLabel;
+  double? get height;
 
-  final bool excludeFromSemantics;
-
-  final double? width;
-
-  final double? height;
-
-  final bool gaplessPlayback;
-
-  final bool matchTextDirection;
-
-  final Rect? centerSlice;
-
-  final ImageRepeat repeat;
-
-  final AlignmentGeometry alignment;
-
-  final BoxFit? fit;
-
-  final BlendMode? colorBlendMode;
-
-  final FilterQuality filterQuality;
-
-  final Animation<double>? opacity;
-
-  final Color? color;
-
-  final bool isAntiAlias;
-
-  final ImagePart? part;
-
-  final Function? onError;
-
-  static void clear() => _AnimatedImageState.clear();
-
-  @override
-  State<AnimatedImage> createState() => _AnimatedImageState();
+  bool get gaplessPlayback;
 }
 
-class _AnimatedImageState extends State<AnimatedImage>
-    with WidgetsBindingObserver {
+/// Resolves [ImageStreamWidget.image] and keeps the pixels, loading progress and
+/// error of the last frame for the image widget state that applies it.
+mixin ImageStreamLifecycle<T extends ImageStreamWidget>
+    on State<T>, WidgetsBindingObserver {
   ImageStream? _imageStream;
   ImageInfo? _imageInfo;
   ImageChunkEvent? _loadingProgress;
@@ -80,30 +22,47 @@ class _AnimatedImageState extends State<AnimatedImage>
   late bool _invertColors;
   int? _frameNumber;
   bool _wasSynchronouslyLoaded = false;
-  late DisposableBuildContext<State<AnimatedImage>> _scrollAwareContext;
-  Object? _lastException;
+  late DisposableBuildContext<State<T>> _scrollAwareContext;
+  Object? _imageError;
   ImageStreamCompleterHandle? _completerHandle;
+  ImageStreamListener? _imageStreamListener;
+  Timer? _loadingProgressTimer;
+  ImageChunkEvent? _pendingLoadingProgress;
 
-  static final Map<int, Size> _cache = {};
+  /// Chunk events are coalesced for this long before they reach
+  /// [loadingProgress]; `null` reports every chunk as it arrives.
+  Duration? get loadingProgressDelay => null;
 
-  static void clear() => _cache.clear();
+  ImageInfo? get imageInfo => _imageInfo;
 
-  @override
-  void initState() {
-    super.initState();
+  ImageChunkEvent? get loadingProgress => _loadingProgress;
+
+  Object? get imageError => _imageError;
+
+  bool get invertColors => _invertColors;
+
+  /// Whether the stream already delivered pixels or a terminal error.
+  bool get hasImageResult => _imageInfo != null || _imageError != null;
+
+  /// Called after [imageInfo] replaced the displayed pixels.
+  void onImageFrame(ImageInfo imageInfo) {}
+
+  /// Called with the stream error before the error state is displayed.
+  void onImageError(Object error, StackTrace? stackTrace) {}
+
+  void initImageStream() {
     WidgetsBinding.instance.addObserver(this);
-    _scrollAwareContext = DisposableBuildContext<State<AnimatedImage>>(this);
+    _scrollAwareContext = DisposableBuildContext<State<T>>(this);
   }
 
-  @override
-  void dispose() {
+  void disposeImageStream() {
     assert(_imageStream != null);
+    _clearPendingLoadingProgress();
     WidgetsBinding.instance.removeObserver(this);
     _stopListeningToStream();
     _completerHandle?.dispose();
     _scrollAwareContext.dispose();
     _replaceImage(info: null);
-    super.dispose();
   }
 
   @override
@@ -121,7 +80,7 @@ class _AnimatedImageState extends State<AnimatedImage>
   }
 
   @override
-  void didUpdateWidget(AnimatedImage oldWidget) {
+  void didUpdateWidget(T oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.image != oldWidget.image) {
       _resolveImage();
@@ -140,6 +99,34 @@ class _AnimatedImageState extends State<AnimatedImage>
   void reassemble() {
     _resolveImage(); // in case the image cache was flushed
     super.reassemble();
+  }
+
+  /// Clears the previous error and resolves the image again, keeping the
+  /// listener attached to the current stream.
+  void retryImageStream() {
+    setState(() {
+      _loadingProgress = null;
+      _imageError = null;
+    });
+    _resolveImage();
+  }
+
+  /// Detaches from the current stream and resolves [ImageStreamWidget.image]
+  /// again.
+  void reloadImageStream() {
+    _clearPendingLoadingProgress();
+    _stopListeningToStream();
+    _completerHandle?.dispose();
+    _completerHandle = null;
+    _imageStream = null;
+    _imageStreamListener = null;
+    setState(() {
+      _replaceImage(info: null);
+      _imageError = null;
+      _loadingProgress = null;
+    });
+    _resolveImage();
+    _listenToStream();
   }
 
   void _updateInvertColors() {
@@ -164,38 +151,64 @@ class _AnimatedImageState extends State<AnimatedImage>
     _updateSourceStream(newStream);
   }
 
-  ImageStreamListener? _imageStreamListener;
-
   ImageStreamListener _getListener({bool recreateListener = false}) {
     if (_imageStreamListener == null || recreateListener) {
-      _lastException = null;
+      _imageError = null;
       _imageStreamListener = ImageStreamListener(
         _handleImageFrame,
         onChunk: _handleImageChunk,
-        onError: (Object error, StackTrace? stackTrace) {
-          widget.onError?.call(error, stackTrace);
-          setState(() {
-            _lastException = error;
-          });
-        },
+        onError: _handleImageStreamError,
       );
     }
     return _imageStreamListener!;
   }
 
   void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
+    _clearPendingLoadingProgress();
     setState(() {
       _replaceImage(info: imageInfo);
       _loadingProgress = null;
-      _lastException = null;
+      _imageError = null;
       _frameNumber = _frameNumber == null ? 0 : _frameNumber! + 1;
       _wasSynchronouslyLoaded = _wasSynchronouslyLoaded | synchronousCall;
+    });
+    onImageFrame(imageInfo);
+  }
+
+  void _handleImageStreamError(Object error, StackTrace? stackTrace) {
+    _clearPendingLoadingProgress();
+    onImageError(error, stackTrace);
+    setState(() {
+      _imageError = error;
     });
   }
 
   void _handleImageChunk(ImageChunkEvent event) {
-    _loadingProgress = event;
-    _lastException = null;
+    final delay = loadingProgressDelay;
+    if (delay == null) {
+      _loadingProgress = event;
+      _imageError = null;
+      return;
+    }
+    _pendingLoadingProgress = event;
+    _loadingProgressTimer ??= Timer(delay, () {
+      _loadingProgressTimer = null;
+      final progress = _pendingLoadingProgress;
+      _pendingLoadingProgress = null;
+      if (!mounted || progress == null) {
+        return;
+      }
+      setState(() {
+        _loadingProgress = progress;
+        _imageError = null;
+      });
+    });
+  }
+
+  void _clearPendingLoadingProgress() {
+    _loadingProgressTimer?.cancel();
+    _loadingProgressTimer = null;
+    _pendingLoadingProgress = null;
   }
 
   void _replaceImage({required ImageInfo? info}) {
@@ -220,6 +233,8 @@ class _AnimatedImageState extends State<AnimatedImage>
         _replaceImage(info: null);
       });
     }
+
+    _clearPendingLoadingProgress();
 
     setState(() {
       _loadingProgress = null;
@@ -268,15 +283,131 @@ class _AnimatedImageState extends State<AnimatedImage>
   }
 
   @override
+  void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    super.debugFillProperties(properties);
+    properties.add(DiagnosticsProperty<ImageStream>('stream', _imageStream));
+    properties.add(DiagnosticsProperty<ImageInfo>('pixels', _imageInfo));
+    properties.add(
+      DiagnosticsProperty<ImageChunkEvent>('loadingProgress', _loadingProgress),
+    );
+    properties.add(DiagnosticsProperty<int>('frameNumber', _frameNumber));
+    properties.add(
+      DiagnosticsProperty<bool>(
+        'wasSynchronouslyLoaded',
+        _wasSynchronouslyLoaded,
+      ),
+    );
+  }
+}
+
+class AnimatedImage extends StatefulWidget implements ImageStreamWidget {
+  AnimatedImage({
+    required ImageProvider image,
+    super.key,
+    double scale = 1.0,
+    this.semanticLabel,
+    this.excludeFromSemantics = false,
+    this.width,
+    this.height,
+    this.color,
+    this.opacity,
+    this.colorBlendMode,
+    this.fit,
+    this.alignment = Alignment.center,
+    this.repeat = ImageRepeat.noRepeat,
+    this.centerSlice,
+    this.matchTextDirection = false,
+    this.gaplessPlayback = false,
+    this.filterQuality = FilterQuality.medium,
+    this.isAntiAlias = false,
+    this.part,
+    this.onError,
+    Map<String, String>? headers,
+    int? cacheWidth,
+    int? cacheHeight,
+  }) : image = ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, image),
+       assert(cacheWidth == null || cacheWidth > 0),
+       assert(cacheHeight == null || cacheHeight > 0);
+
+  @override
+  final ImageProvider image;
+
+  final String? semanticLabel;
+
+  final bool excludeFromSemantics;
+
+  @override
+  final double? width;
+
+  @override
+  final double? height;
+
+  @override
+  final bool gaplessPlayback;
+
+  final bool matchTextDirection;
+
+  final Rect? centerSlice;
+
+  final ImageRepeat repeat;
+
+  final AlignmentGeometry alignment;
+
+  final BoxFit? fit;
+
+  final BlendMode? colorBlendMode;
+
+  final FilterQuality filterQuality;
+
+  final Animation<double>? opacity;
+
+  final Color? color;
+
+  final bool isAntiAlias;
+
+  final ImagePart? part;
+
+  final Function? onError;
+
+  static void clear() => _AnimatedImageState.clear();
+
+  @override
+  State<AnimatedImage> createState() => _AnimatedImageState();
+}
+
+class _AnimatedImageState extends State<AnimatedImage>
+    with WidgetsBindingObserver, ImageStreamLifecycle<AnimatedImage> {
+  static final Map<int, Size> _cache = {};
+
+  static void clear() => _cache.clear();
+
+  @override
+  void initState() {
+    super.initState();
+    initImageStream();
+  }
+
+  @override
+  void dispose() {
+    disposeImageStream();
+    super.dispose();
+  }
+
+  @override
+  void onImageError(Object error, StackTrace? stackTrace) {
+    widget.onError?.call(error, stackTrace);
+  }
+
+  @override
   Widget build(BuildContext context) {
     Widget result;
 
-    if (_imageInfo != null) {
+    if (imageInfo != null) {
       if (widget.part != null) {
         result = CustomPaint(
           isComplex: true,
           painter: ImagePainter(
-            image: _imageInfo!.image,
+            image: imageInfo!.image,
             part: widget.part!,
             fit: widget.fit ?? BoxFit.cover,
           ),
@@ -284,11 +415,11 @@ class _AnimatedImageState extends State<AnimatedImage>
         );
       } else {
         result = RawImage(
-          image: _imageInfo?.image,
+          image: imageInfo?.image,
           width: widget.width,
           height: widget.height,
-          debugImageLabel: _imageInfo?.debugLabel,
-          scale: _imageInfo?.scale ?? 1.0,
+          debugImageLabel: imageInfo?.debugLabel,
+          scale: imageInfo?.scale ?? 1.0,
           color: widget.color,
           opacity: widget.opacity,
           colorBlendMode: widget.colorBlendMode,
@@ -297,12 +428,12 @@ class _AnimatedImageState extends State<AnimatedImage>
           repeat: widget.repeat,
           centerSlice: widget.centerSlice,
           matchTextDirection: widget.matchTextDirection,
-          invertColors: _invertColors,
+          invertColors: invertColors,
           isAntiAlias: widget.isAntiAlias,
           filterQuality: widget.filterQuality,
         );
       }
-    } else if (_lastException != null) {
+    } else if (imageError != null) {
       result = const Center(child: Icon(Icons.error));
 
       if (!widget.excludeFromSemantics) {
@@ -321,23 +452,6 @@ class _AnimatedImageState extends State<AnimatedImage>
       duration: const Duration(milliseconds: 200),
       reverseDuration: const Duration(milliseconds: 200),
       child: result,
-    );
-  }
-
-  @override
-  void debugFillProperties(DiagnosticPropertiesBuilder description) {
-    super.debugFillProperties(description);
-    description.add(DiagnosticsProperty<ImageStream>('stream', _imageStream));
-    description.add(DiagnosticsProperty<ImageInfo>('pixels', _imageInfo));
-    description.add(
-      DiagnosticsProperty<ImageChunkEvent>('loadingProgress', _loadingProgress),
-    );
-    description.add(DiagnosticsProperty<int>('frameNumber', _frameNumber));
-    description.add(
-      DiagnosticsProperty<bool>(
-        'wasSynchronouslyLoaded',
-        _wasSynchronouslyLoaded,
-      ),
     );
   }
 }

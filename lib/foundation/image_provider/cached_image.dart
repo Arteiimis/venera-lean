@@ -46,23 +46,11 @@ class CachedImageProvider
         // as the chunked branch below already does.
         return await file.readAsBytes();
       }
-      await for (var progress in ImageDownloader.loadThumbnail(
-        url,
-        sourceKey,
-        cid,
-      )) {
-        checkStop();
-        chunkEvents.add(
-          ImageChunkEvent(
-            cumulativeBytesLoaded: progress.currentBytes,
-            expectedTotalBytes: progress.totalBytes,
-          ),
-        );
-        if (progress.imageBytes != null) {
-          return progress.imageBytes!;
-        }
-      }
-      throw "Error: Empty response body.";
+      return await readImageProgress(
+        ImageDownloader.loadThumbnail(url, sourceKey, cid),
+        chunkEvents,
+        checkStop,
+      );
     } catch (e) {
       if (fallbackToLocalCover && sourceKey != null && cid != null) {
         final localComic = LocalManager().find(

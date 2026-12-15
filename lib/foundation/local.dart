@@ -379,15 +379,8 @@ class LocalManager with ChangeNotifier {
     }
   }
 
-  Future<void> _initInternal() async {
-    if (isInitialized) return;
-    final dbPath = '${App.dataPath}/local.db';
-    try {
-      _db = openAppDatabase(dbPath);
-      if (!verifyAppDatabase(_db, dbPath)) {
-        throw StateError('local database integrity check failed');
-      }
-      _db.execute('''
+  void _createComicsTable(Database db) {
+    db.execute('''
       CREATE TABLE IF NOT EXISTS comics (
         id TEXT NOT NULL,
         title TEXT NOT NULL,
@@ -398,58 +391,51 @@ class LocalManager with ChangeNotifier {
         chapters TEXT NOT NULL,
         cover TEXT NOT NULL,
         comic_type INTEGER NOT NULL,
-          downloadedChapters TEXT NOT NULL,
-          created_at INTEGER,
-          managed_by_app INTEGER NOT NULL DEFAULT 1,
-          size_bytes INTEGER,
-          size_checked_at INTEGER,
-          PRIMARY KEY (id, comic_type)
+        downloadedChapters TEXT NOT NULL,
+        created_at INTEGER,
+        managed_by_app INTEGER NOT NULL DEFAULT 1,
+        size_bytes INTEGER,
+        size_checked_at INTEGER,
+        PRIMARY KEY (id, comic_type)
       );
     ''');
-    } catch (e, s) {
-      Log.error(
-        'Local',
-        'Database is corrupt; preserving it and creating a new one: $e',
-        s,
-      );
-      try {
-        _db.close();
-      } catch (_) {}
-      final backup = File(
-        '$dbPath.corrupt.${DateTime.now().millisecondsSinceEpoch}',
-      );
-      File(dbPath).renameSync(backup.path);
-      _db = openAppDatabase(dbPath);
-      _db.execute('''
-        CREATE TABLE comics (
-          id TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT NOT NULL,
-          description TEXT NOT NULL DEFAULT '',
-          tags TEXT NOT NULL, directory TEXT NOT NULL, chapters TEXT NOT NULL,
-          cover TEXT NOT NULL, comic_type INTEGER NOT NULL,
-          downloadedChapters TEXT NOT NULL, created_at INTEGER,
-          managed_by_app INTEGER NOT NULL DEFAULT 1,
-          size_bytes INTEGER, size_checked_at INTEGER,
-          PRIMARY KEY (id, comic_type)
-        );
-      ''');
-    }
+  }
+
+  Future<void> _initInternal() async {
+    if (isInitialized) return;
+    final dbPath = '${App.dataPath}/local.db';
+    _db = await openAppDatabaseWithRecovery(
+      path: dbPath,
+      integrityCheckFailedMessage: 'local database integrity check failed',
+      logTag: 'Local',
+      createSchema: _createComicsTable,
+    );
     library = LocalLibrary(_db);
     final columns = _db.select('PRAGMA table_info(comics);');
-    if (!columns.any((row) => row['name'] == 'description')) {
-      _db.execute(
-        "ALTER TABLE comics ADD COLUMN description TEXT NOT NULL DEFAULT '';",
-      );
-    }
-    if (!columns.any((row) => row['name'] == 'managed_by_app')) {
-      _db.execute(
-        'ALTER TABLE comics ADD COLUMN managed_by_app INTEGER NOT NULL DEFAULT 1;',
-      );
-    }
-    if (!columns.any((row) => row['name'] == 'size_bytes')) {
-      _db.execute('ALTER TABLE comics ADD COLUMN size_bytes INTEGER;');
-    }
-    if (!columns.any((row) => row['name'] == 'size_checked_at')) {
-      _db.execute('ALTER TABLE comics ADD COLUMN size_checked_at INTEGER;');
+    const columnMigrations = [
+      (
+        column: 'description',
+        sql:
+            "ALTER TABLE comics ADD COLUMN description TEXT NOT NULL DEFAULT '';",
+      ),
+      (
+        column: 'managed_by_app',
+        sql:
+            'ALTER TABLE comics ADD COLUMN managed_by_app INTEGER NOT NULL DEFAULT 1;',
+      ),
+      (
+        column: 'size_bytes',
+        sql: 'ALTER TABLE comics ADD COLUMN size_bytes INTEGER;',
+      ),
+      (
+        column: 'size_checked_at',
+        sql: 'ALTER TABLE comics ADD COLUMN size_checked_at INTEGER;',
+      ),
+    ];
+    for (final migration in columnMigrations) {
+      if (!columns.any((row) => row['name'] == migration.column)) {
+        _db.execute(migration.sql);
+      }
     }
     if (File(FilePath.join(App.dataPath, 'local_path')).existsSync()) {
       final pathFile = File(FilePath.join(App.dataPath, 'local_path'));

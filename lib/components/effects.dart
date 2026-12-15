@@ -29,3 +29,30 @@ class BlurEffect extends StatelessWidget {
     );
   }
 }
+
+/// Text with a stroked outline drawn from the theme's inverse surface color,
+/// keeping it readable over any reader background.
+class StrokedText extends StatelessWidget {
+  const StrokedText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Text(
+          text,
+          style: TextStyle(
+            fontSize: 14,
+            foreground: Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4
+              ..color = context.colorScheme.onInverseSurface,
+          ),
+        ),
+        Text(text),
+      ],
+    );
+  }
+}

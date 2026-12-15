@@ -37,21 +37,13 @@ class LocalFavoriteImageProvider
       await file.create(recursive: true);
     }
     checkStop();
-    await for (var progress in ImageDownloader.loadThumbnail(url, sourceKey)) {
-      checkStop();
-      chunkEvents.add(
-        ImageChunkEvent(
-          cumulativeBytesLoaded: progress.currentBytes,
-          expectedTotalBytes: progress.totalBytes,
-        ),
-      );
-      if (progress.imageBytes != null) {
-        var data = progress.imageBytes!;
-        await file.writeAsBytes(data);
-        return data;
-      }
-    }
-    throw "Error: Empty response body.";
+    final data = await readImageProgress(
+      ImageDownloader.loadThumbnail(url, sourceKey),
+      chunkEvents,
+      checkStop,
+    );
+    await file.writeAsBytes(data);
+    return data;
   }
 
   @override

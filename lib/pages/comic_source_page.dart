@@ -1612,6 +1612,7 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
     bool hasUpdate =
         newVersion != null && compareSemVer(newVersion, source.version);
     final updateState = ComicSourceManager().updateStates[source.key];
+    final provenanceText = _provenanceText();
     final stateLabel = switch (updateState) {
       ComicSourceUpdateState.downloading => 'Downloading'.tl,
       ComicSourceUpdateState.parsing => 'Parsing'.tl,
@@ -1691,10 +1692,10 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
                 );
               },
             ),
-            subtitle: _provenanceText() == null
+            subtitle: provenanceText == null
                 ? null
                 : Text(
-                    _provenanceText()!,
+                    provenanceText,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1760,98 +1761,99 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
     } else if (source.data['settings'] == null) {
       source.data['settings'] = {};
     }
+
+    void writeSetting(String key, dynamic value) {
+      source.data['settings'][key] = value;
+      source.saveData();
+      setState(() {});
+    }
+
     for (var item in settingsMap.entries) {
       var key = item.key;
       String type = item.value['type'];
       try {
-        if (type == "select") {
-          var current = source.data['settings'][key];
-          if (current == null) {
-            var d = item.value['default'];
-            for (var option in item.value['options']) {
-              if (option['value'] == d) {
-                current = option['text'] ?? option['value'];
-                break;
+        switch (type) {
+          case "select":
+            var current = source.data['settings'][key];
+            if (current == null) {
+              var d = item.value['default'];
+              for (var option in item.value['options']) {
+                if (option['value'] == d) {
+                  current = option['text'] ?? option['value'];
+                  break;
+                }
               }
+            } else {
+              current =
+                  item.value['options'].firstWhere(
+                    (e) => e['value'] == current,
+                    orElse: () => <String, dynamic>{},
+                  )['text'] ??
+                  current;
             }
-          } else {
-            current =
-                item.value['options'].firstWhere(
-                  (e) => e['value'] == current,
-                  orElse: () => <String, dynamic>{},
-                )['text'] ??
-                current;
-          }
-          yield ListTile(
-            title: Text((item.value['title'] as String).ts(source.key)),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Select(
-                  current: current?.toString().ts(source.key),
-                  values: (item.value['options'] as List)
-                      .map<String>(
-                        (e) => ((e['text'] ?? e['value']) as String).ts(
-                          source.key,
-                        ),
-                      )
-                      .toList(),
-                  onTap: (i) {
-                    source.data['settings'][key] =
-                        item.value['options'][i]['value'];
-                    source.saveData();
-                    setState(() {});
-                  },
+            yield ListTile(
+              title: Text((item.value['title'] as String).ts(source.key)),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Select(
+                    current: current?.toString().ts(source.key),
+                    values: (item.value['options'] as List)
+                        .map<String>(
+                          (e) => ((e['text'] ?? e['value']) as String).ts(
+                            source.key,
+                          ),
+                        )
+                        .toList(),
+                    onTap: (i) {
+                      writeSetting(key, item.value['options'][i]['value']);
+                    },
+                  ),
                 ),
               ),
-            ),
-          );
-        } else if (type == "switch") {
-          var current = source.data['settings'][key] ?? item.value['default'];
-          yield ListTile(
-            title: Text((item.value['title'] as String).ts(source.key)),
-            trailing: Switch(
-              value: current,
-              onChanged: (v) {
-                source.data['settings'][key] = v;
-                source.saveData();
-                setState(() {});
-              },
-            ),
-          );
-        } else if (type == "input") {
-          var current =
-              source.data['settings'][key] ?? item.value['default'] ?? '';
-          yield ListTile(
-            title: Text((item.value['title'] as String).ts(source.key)),
-            subtitle: Text(
-              current,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () {
-                showInputDialog(
-                  context: context,
-                  title: (item.value['title'] as String).ts(source.key),
-                  initialValue: current,
-                  inputValidator: item.value['validator'] == null
-                      ? null
-                      : RegExp(item.value['validator']),
-                  onConfirm: (value) {
-                    source.data['settings'][key] = value;
-                    source.saveData();
-                    setState(() {});
-                    return null;
-                  },
-                );
-              },
-            ),
-          );
-        } else if (type == "callback") {
-          yield _CallbackSetting(setting: item, sourceKey: source.key);
+            );
+          case "switch":
+            var current = source.data['settings'][key] ?? item.value['default'];
+            yield ListTile(
+              title: Text((item.value['title'] as String).ts(source.key)),
+              trailing: Switch(
+                value: current,
+                onChanged: (v) {
+                  writeSetting(key, v);
+                },
+              ),
+            );
+          case "input":
+            var current =
+                source.data['settings'][key] ?? item.value['default'] ?? '';
+            yield ListTile(
+              title: Text((item.value['title'] as String).ts(source.key)),
+              subtitle: Text(
+                current,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.edit),
+                onPressed: () {
+                  showInputDialog(
+                    context: context,
+                    title: (item.value['title'] as String).ts(source.key),
+                    initialValue: current,
+                    inputValidator: item.value['validator'] == null
+                        ? null
+                        : RegExp(item.value['validator']),
+                    onConfirm: (value) {
+                      writeSetting(key, value);
+                      return null;
+                    },
+                  );
+                },
+              ),
+            );
+          case "callback":
+            yield _CallbackSetting(setting: item, sourceKey: source.key);
         }
       } catch (e, s) {
         Log.error("ComicSourcePage", "Failed to build a setting\n$e\n$s");

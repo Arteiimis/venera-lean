@@ -831,70 +831,54 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
       body: SmoothCustomScrollView(
         cacheExtent: 0,
         slivers: [
-          if (!searchMode)
-            SliverAppbar(
-              leading: Tooltip(
-                message: multiSelectMode ? "Cancel".tl : "Back".tl,
-                child: IconButton(
-                  onPressed: () {
-                    if (multiSelectMode) {
-                      setState(() {
-                        multiSelectMode = false;
-                        selectedComics.clear();
-                      });
-                    } else {
-                      context.pop();
-                    }
-                  },
-                  icon: multiSelectMode
-                      ? const Icon(Icons.close)
-                      : const Icon(Icons.arrow_back),
-                ),
+          SliverAppbar(
+            leading: Tooltip(
+              message: !searchMode && !multiSelectMode
+                  ? "Back".tl
+                  : "Cancel".tl,
+              child: IconButton(
+                onPressed: () {
+                  if (multiSelectMode) {
+                    setState(() {
+                      multiSelectMode = false;
+                      selectedComics.clear();
+                    });
+                  } else if (searchMode) {
+                    setState(() {
+                      searchMode = false;
+                      keyword = "";
+                    });
+                    _applyFilter();
+                  } else {
+                    context.pop();
+                  }
+                },
+                icon: multiSelectMode || searchMode
+                    ? const Icon(Icons.close)
+                    : const Icon(Icons.arrow_back),
               ),
-              title: multiSelectMode
-                  ? Text(selectedComics.length.toString())
-                  : Text("Local".tl),
-              actions: multiSelectMode ? selectActions : normalActions,
-            )
-          else if (searchMode)
-            SliverAppbar(
-              leading: Tooltip(
-                message: multiSelectMode ? "Cancel".tl : "Cancel".tl,
-                child: IconButton(
-                  icon: multiSelectMode
-                      ? const Icon(Icons.close)
-                      : const Icon(Icons.close),
-                  onPressed: () {
-                    if (multiSelectMode) {
-                      setState(() {
-                        multiSelectMode = false;
-                        selectedComics.clear();
-                      });
-                    } else {
-                      setState(() {
-                        searchMode = false;
-                        keyword = "";
-                      });
-                      _applyFilter();
-                    }
-                  },
-                ),
-              ),
-              title: multiSelectMode
-                  ? Text(selectedComics.length.toString())
-                  : TextField(
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        hintText: "Search".tl,
-                        border: InputBorder.none,
-                      ),
-                      onChanged: (v) {
-                        keyword = v;
-                        _applyFilter();
-                      },
-                    ),
-              actions: multiSelectMode ? selectActions : null,
             ),
+            title: multiSelectMode
+                ? Text(selectedComics.length.toString())
+                : searchMode
+                ? TextField(
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: "Search".tl,
+                      border: InputBorder.none,
+                    ),
+                    onChanged: (v) {
+                      keyword = v;
+                      _applyFilter();
+                    },
+                  )
+                : Text("Local".tl),
+            actions: multiSelectMode
+                ? selectActions
+                : searchMode
+                ? null
+                : normalActions,
+          ),
           SliverToBoxAdapter(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,

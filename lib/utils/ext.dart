@@ -43,15 +43,13 @@ extension StringExt on String {
 
   List<String> toList() => [this];
 
-  String _nums() {
+  String get nums {
     String res = "";
     for (int i = 0; i < length; i++) {
       res += this[i].isNum ? this[i] : "";
     }
     return res;
   }
-
-  String get nums => _nums();
 
   String setValueAt(String value, int index) {
     return replaceRange(index, index + 1, value);
@@ -79,15 +77,13 @@ extension StringExt on String {
     return '$before$to$after';
   }
 
-  bool _isURL() {
+  bool get isURL {
     final regex = RegExp(
       r'^((http|https|ftp)://)[\w-]+(\.[\w-]+)+([\w.,@?^=%&:/~+#-|]*[\w@?^=%&/~+#-])?$',
       caseSensitive: false,
     );
     return regex.hasMatch(this);
   }
-
-  bool get isURL => _isURL();
 
   bool get isNum => double.tryParse(this) != null;
 

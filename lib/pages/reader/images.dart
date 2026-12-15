@@ -704,17 +704,10 @@ class _GalleryModeState extends State<_GalleryMode>
     _longPressController = photoViewController;
     _longPressInitialScale = initial;
     double target = initial * 1.75;
-    var size = reader.size;
-    Offset zoomPosition;
-    if (appdata.settings['longPressZoomPosition'] != 'center') {
-      zoomPosition = Offset(
-        size.width / 2 - location.dx,
-        size.height / 2 - location.dy,
-      );
-    } else {
-      zoomPosition = Offset(0, 0);
-    }
-    photoViewController.animateScale?.call(target, zoomPosition);
+    photoViewController.animateScale?.call(
+      target,
+      _longPressZoomOffset(reader, location),
+    );
     isLongPressing = true;
   }
 
@@ -812,15 +805,7 @@ class _GalleryModeState extends State<_GalleryMode>
 
   @override
   Future<Uint8List?> getImageByOffset(Offset offset) async {
-    var imageKey = getImageKeyByOffset(offset);
-    if (imageKey == null) return null;
-    if (imageKey.startsWith("file://")) {
-      return await File(imageKey.substring(7)).readAsBytes();
-    } else {
-      return CacheManager().readCache(
-        "$imageKey@${context.reader.type.sourceKey}@${context.reader.cid}@${context.reader.eid}",
-      );
-    }
+    return _loadImageBytes(getImageKeyByOffset(offset), reader);
   }
 
   @override
@@ -901,9 +886,7 @@ class _ContinuousModeState extends State<_ContinuousMode>
   bool get _visibleImagesReady =>
       imageStates.isNotEmpty &&
       imageStates.every(
-        (state) =>
-            state is _ComicImageState &&
-            (state._imageInfo != null || state._lastException != null),
+        (state) => state is _ComicImageState && state.hasImageResult,
       );
 
   bool scrollWithinPage({required bool forward}) {
@@ -1572,17 +1555,10 @@ class _ContinuousModeState extends State<_ContinuousMode>
     _longPressChapter = reader.eid;
     _longPressInitialScale = initial;
     double target = initial * 1.75;
-    var size = reader.size;
-    Offset zoomPosition;
-    if (appdata.settings['longPressZoomPosition'] != 'center') {
-      zoomPosition = Offset(
-        size.width / 2 - location.dx,
-        size.height / 2 - location.dy,
-      );
-    } else {
-      zoomPosition = Offset(0, 0);
-    }
-    photoViewController.animateScale?.call(target, zoomPosition);
+    photoViewController.animateScale?.call(
+      target,
+      _longPressZoomOffset(reader, location),
+    );
     onScaleUpdate(target);
     isLongPressing = true;
   }
@@ -1660,15 +1636,7 @@ class _ContinuousModeState extends State<_ContinuousMode>
 
   @override
   Future<Uint8List?> getImageByOffset(Offset offset) async {
-    var imageKey = getImageKeyByOffset(offset);
-    if (imageKey == null) return null;
-    if (imageKey.startsWith("file://")) {
-      return await File(imageKey.substring(7)).readAsBytes();
-    } else {
-      return CacheManager().readCache(
-        "$imageKey@${context.reader.type.sourceKey}@${context.reader.cid}@${context.reader.eid}",
-      );
-    }
+    return _loadImageBytes(getImageKeyByOffset(offset), reader);
   }
 
   @override
@@ -1681,6 +1649,27 @@ class _ContinuousModeState extends State<_ContinuousMode>
     }
     return imageKey;
   }
+}
+
+Future<Uint8List?> _loadImageBytes(
+  String? imageKey,
+  _ReaderState reader,
+) async {
+  if (imageKey == null) return null;
+  if (imageKey.startsWith("file://")) {
+    return await File(imageKey.substring(7)).readAsBytes();
+  }
+  return CacheManager().readCache(
+    "$imageKey@${reader.type.sourceKey}@${reader.cid}@${reader.eid}",
+  );
+}
+
+Offset _longPressZoomOffset(_ReaderState reader, Offset location) {
+  if (appdata.settings['longPressZoomPosition'] == 'center') {
+    return Offset.zero;
+  }
+  var size = reader.size;
+  return Offset(size.width / 2 - location.dx, size.height / 2 - location.dy);
 }
 
 ImageProvider _createImageProviderFromKey(

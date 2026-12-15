@@ -255,6 +255,46 @@ class ComicSourceParser {
     return JsEngine().runCode("ComicSource.sources.$_registryKey.$index");
   }
 
+  Future<Res<T>> _runJs<T>(
+    String js,
+    T Function(dynamic result) parse, {
+    dynamic Function(dynamic result)? subData,
+    String logCategory = "Network",
+  }) async {
+    try {
+      var res = await JsEngine().runCode(js);
+      return Res(parse(res), subData: subData?.call(res));
+    } catch (e, s) {
+      Log.error(logCategory, "$e\n$s");
+      return Res.error(e.toString());
+    }
+  }
+
+  Future<Res<List<Comic>>> _loadComicList(String js, String subDataKey) {
+    return _runJs<List<Comic>>(
+      js,
+      (res) => List.generate(
+        res["comics"].length,
+        (index) => Comic.fromJson(res["comics"][index], _key!),
+      ),
+      subData: (res) => res[subDataKey],
+    );
+  }
+
+  LinkedHashMap<String, String> _parseOptionMap(dynamic options) {
+    LinkedHashMap<String, String> map = LinkedHashMap<String, String>();
+    for (var option in options) {
+      if (option.isEmpty || !option.contains("-")) {
+        continue;
+      }
+      var split = option.split("-");
+      var key = split.removeAt(0);
+      var value = split.join("-");
+      map[key] = value;
+    }
+    return map;
+  }
+
   AccountConfig? _loadAccountConfig() {
     if (!_checkExists("account")) {
       return null;
@@ -349,99 +389,55 @@ class ComicSourceParser {
       Future<Res<List<Comic>>> Function(String? next)? loadNext;
       Future<Res<List<Object>>> Function(int index)? loadMixed;
       if (type == "singlePageWithMultiPart") {
-        loadMultiPart = () async {
-          try {
-            var res = await JsEngine().runCode(
-              "ComicSource.sources.$_registryKey.explore[$i].load()",
-            );
-            return Res(
-              List.from(
-                res.keys
-                    .map(
-                      (e) => ExplorePagePart(
-                        e,
-                        (res[e] as List)
-                            .map<Comic>((e) => Comic.fromJson(e, _key!))
-                            .toList(),
-                        null,
-                      ),
-                    )
-                    .toList(),
-              ),
-            );
-          } catch (e, s) {
-            Log.error("Data Analysis", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        };
+        loadMultiPart = () => _runJs<List<ExplorePagePart>>(
+          "ComicSource.sources.$_registryKey.explore[$i].load()",
+          (res) => List<ExplorePagePart>.from(
+            res.keys
+                .map(
+                  (e) => ExplorePagePart(
+                    e,
+                    (res[e] as List)
+                        .map<Comic>((e) => Comic.fromJson(e, _key!))
+                        .toList(),
+                    null,
+                  ),
+                )
+                .toList(),
+          ),
+          logCategory: "Data Analysis",
+        );
       } else if (type == "multiPageComicList") {
         if (_checkExists("explore[$i].load")) {
-          loadPage = (int page) async {
-            try {
-              var res = await JsEngine().runCode(
-                "ComicSource.sources.$_registryKey.explore[$i].load(${jsonEncode(page)})",
-              );
-              return Res(
-                List.generate(
-                  res["comics"].length,
-                  (index) => Comic.fromJson(res["comics"][index], _key!),
-                ),
-                subData: res["maxPage"],
-              );
-            } catch (e, s) {
-              Log.error("Network", "$e\n$s");
-              return Res.error(e.toString());
-            }
-          };
+          loadPage = (int page) => _loadComicList(
+            "ComicSource.sources.$_registryKey.explore[$i].load(${jsonEncode(page)})",
+            "maxPage",
+          );
         } else {
-          loadNext = (next) async {
-            try {
-              var res = await JsEngine().runCode(
-                "ComicSource.sources.$_registryKey.explore[$i].loadNext(${jsonEncode(next)})",
-              );
-              return Res(
-                List.generate(
-                  res["comics"].length,
-                  (index) => Comic.fromJson(res["comics"][index], _key!),
-                ),
-                subData: res["next"],
-              );
-            } catch (e, s) {
-              Log.error("Network", "$e\n$s");
-              return Res.error(e.toString());
-            }
-          };
+          loadNext = (next) => _loadComicList(
+            "ComicSource.sources.$_registryKey.explore[$i].loadNext(${jsonEncode(next)})",
+            "next",
+          );
         }
       } else if (type == "multiPartPage") {
-        loadMultiPart = () async {
-          try {
-            var res = await JsEngine().runCode(
-              "ComicSource.sources.$_registryKey.explore[$i].load()",
-            );
-            return Res(
-              List.from(
-                (res as List).map((e) {
-                  return ExplorePagePart(
-                    e['title'],
-                    (e['comics'] as List).map((e) {
-                      return Comic.fromJson(e, _key!);
-                    }).toList(),
-                    PageJumpTarget.parse(_key!, e['viewMore']),
-                  );
-                }),
-              ),
-            );
-          } catch (e, s) {
-            Log.error("Data Analysis", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        };
+        loadMultiPart = () => _runJs<List<ExplorePagePart>>(
+          "ComicSource.sources.$_registryKey.explore[$i].load()",
+          (res) => List<ExplorePagePart>.from(
+            (res as List).map((e) {
+              return ExplorePagePart(
+                e['title'],
+                (e['comics'] as List).map((e) {
+                  return Comic.fromJson(e, _key!);
+                }).toList(),
+                PageJumpTarget.parse(_key!, e['viewMore']),
+              );
+            }),
+          ),
+          logCategory: "Data Analysis",
+        );
       } else if (type == 'mixed') {
-        loadMixed = (index) async {
-          try {
-            var res = await JsEngine().runCode(
-              "ComicSource.sources.$_registryKey.explore[$i].load(${jsonEncode(index)})",
-            );
+        loadMixed = (index) => _runJs<List<Object>>(
+          "ComicSource.sources.$_registryKey.explore[$i].load(${jsonEncode(index)})",
+          (res) {
             var list = <Object>[];
             for (var data in (res['data'] as List)) {
               if (data is List) {
@@ -458,12 +454,10 @@ class ComicSourceParser {
                 );
               }
             }
-            return Res(list, subData: res['maxPage']);
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        };
+            return list;
+          },
+          subData: (res) => res['maxPage'],
+        );
       }
       pages.add(
         ExplorePageData(
@@ -500,6 +494,21 @@ class ComicSourceParser {
 
     var categoryParts = <BaseCategoryPart>[];
 
+    void addFixedOrRandomPart(
+      String name,
+      String type,
+      List<CategoryItem> categories,
+      dynamic randomNumber,
+    ) {
+      if (type == "fixed") {
+        categoryParts.add(FixedCategoryPart(name, categories));
+      } else if (type == "random") {
+        categoryParts.add(
+          RandomCategoryPart(name, categories, randomNumber ?? 1),
+        );
+      }
+    }
+
     for (var c in doc["parts"]) {
       if (c["categories"] != null && c["categories"] is! List) {
         continue;
@@ -519,12 +528,8 @@ class ComicSourceParser {
         if (type != "dynamic" && (cs == null || cs.isEmpty)) {
           continue;
         }
-        if (type == "fixed") {
-          categoryParts.add(FixedCategoryPart(name, cs!));
-        } else if (type == "random") {
-          categoryParts.add(
-            RandomCategoryPart(name, cs!, c["randomNumber"] ?? 1),
-          );
+        if (type == "fixed" || type == "random") {
+          addFixedOrRandomPart(name, type, cs!, c["randomNumber"]);
         } else if (type == "dynamic" && categories == null) {
           var loader = c["loader"];
           if (loader is! JSInvokable) {
@@ -563,12 +568,8 @@ class ComicSourceParser {
           }
           cs.add(CategoryItem(tags[i], target));
         }
-        if (type == "fixed") {
-          categoryParts.add(FixedCategoryPart(name, cs));
-        } else if (type == "random") {
-          categoryParts.add(
-            RandomCategoryPart(name, cs, c["randomNumber"] ?? 1),
-          );
+        if (type == "fixed" || type == "random") {
+          addFixedOrRandomPart(name, type, cs, c["randomNumber"]);
         }
       }
     }
@@ -588,20 +589,10 @@ class ComicSourceParser {
     if (_checkExists("categoryComics.optionList")) {
       options = <CategoryComicsOptions>[];
       for (var element in _getValue("categoryComics.optionList") ?? []) {
-        LinkedHashMap<String, String> map = LinkedHashMap<String, String>();
-        for (var option in element["options"]) {
-          if (option.isEmpty || !option.contains("-")) {
-            continue;
-          }
-          var split = option.split("-");
-          var key = split.removeAt(0);
-          var value = split.join("-");
-          map[key] = value;
-        }
         options.add(
           CategoryComicsOptions(
             element["label"] ?? "",
-            map,
+            _parseOptionMap(element["options"]),
             List.from(element["notShowWhen"] ?? []),
             element["showWhen"] == null ? null : List.from(element["showWhen"]),
           ),
@@ -632,20 +623,10 @@ class ComicSourceParser {
                 "Invalid option data:\nExpected: Map\nGot: ${element.runtimeType}",
               );
             }
-            LinkedHashMap<String, String> map = LinkedHashMap<String, String>();
-            for (var option in element["options"] ?? []) {
-              if (option.isEmpty || !option.contains("-")) {
-                continue;
-              }
-              var split = option.split("-");
-              var key = split.removeAt(0);
-              var value = split.join("-");
-              map[key] = value;
-            }
             options.add(
               CategoryComicsOptions(
                 element["label"] ?? "",
-                map,
+                _parseOptionMap(element["options"] ?? []),
                 List.from(element["notShowWhen"] ?? []),
                 element["showWhen"] == null
                     ? null
@@ -663,57 +644,22 @@ class ComicSourceParser {
 
     RankingData? rankingData;
     if (_checkExists("categoryComics.ranking")) {
-      var options = <String, String>{};
-      for (var option in _getValue("categoryComics.ranking.options")) {
-        if (option.isEmpty || !option.contains("-")) {
-          continue;
-        }
-        var split = option.split("-");
-        var key = split.removeAt(0);
-        var value = split.join("-");
-        options[key] = value;
-      }
+      var options = _parseOptionMap(
+        _getValue("categoryComics.ranking.options"),
+      );
       Future<Res<List<Comic>>> Function(String option, int page)? load;
       Future<Res<List<Comic>>> Function(String option, String? next)?
       loadWithNext;
       if (_checkExists("categoryComics.ranking.load")) {
-        load = (option, page) async {
-          try {
-            var res = await JsEngine().runCode("""
+        load = (option, page) => _loadComicList("""
             ComicSource.sources.$_registryKey.categoryComics.ranking.load(
               ${jsonEncode(option)}, ${jsonEncode(page)})
-          """);
-            return Res(
-              List.generate(
-                res["comics"].length,
-                (index) => Comic.fromJson(res["comics"][index], _key!),
-              ),
-              subData: res["maxPage"],
-            );
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        };
+          """, "maxPage");
       } else {
-        loadWithNext = (option, next) async {
-          try {
-            var res = await JsEngine().runCode("""
+        loadWithNext = (option, next) => _loadComicList("""
             ComicSource.sources.$_registryKey.categoryComics.ranking.loadWithNext(
               ${jsonEncode(option)}, ${jsonEncode(next)})
-          """);
-            return Res(
-              List.generate(
-                res["comics"].length,
-                (index) => Comic.fromJson(res["comics"][index], _key!),
-              ),
-              subData: res["next"],
-            );
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        };
+          """, "next");
       }
       rankingData = RankingData(options, load, loadWithNext);
     }
@@ -725,28 +671,14 @@ class ComicSourceParser {
     return CategoryComicsData(
       options: options,
       optionsLoader: optionLoader,
-      load: (category, param, options, page) async {
-        try {
-          var res = await JsEngine().runCode("""
+      load: (category, param, options, page) => _loadComicList("""
               ComicSource.sources.$_registryKey.categoryComics.load(
                 ${jsonEncode(category)},
                 ${jsonEncode(param)},
                 ${jsonEncode(options)},
                 ${jsonEncode(page)}
               )
-            """);
-          return Res(
-            List.generate(
-              res["comics"].length,
-              (index) => Comic.fromJson(res["comics"][index], _key!),
-            ),
-            subData: res["maxPage"],
-          );
-        } catch (e, s) {
-          Log.error("Network", "$e\n$s");
-          return Res.error(e.toString());
-        }
-      },
+            """, "maxPage"),
       rankingData: rankingData,
     );
   }
@@ -755,19 +687,9 @@ class ComicSourceParser {
     if (!_checkExists("search")) return null;
     var options = <SearchOptions>[];
     for (var element in _getValue("search.optionList") ?? []) {
-      LinkedHashMap<String, String> map = LinkedHashMap<String, String>();
-      for (var option in element["options"]) {
-        if (option.isEmpty || !option.contains("-")) {
-          continue;
-        }
-        var split = option.split("-");
-        var key = split.removeAt(0);
-        var value = split.join("-");
-        map[key] = value;
-      }
       options.add(
         SearchOptions(
-          map,
+          _parseOptionMap(element["options"]),
           element["label"],
           element['type'] ?? 'select',
           element['default'] == null ? null : jsonEncode(element['default']),
@@ -780,77 +702,38 @@ class ComicSourceParser {
     SearchNextFunction? loadNext;
 
     if (_checkExists('search.load')) {
-      loadPage = (keyword, page, searchOption) async {
-        try {
-          var res = await JsEngine().runCode("""
+      loadPage = (keyword, page, searchOption) => _loadComicList("""
           ComicSource.sources.$_registryKey.search.load(
             ${jsonEncode(keyword)}, ${jsonEncode(searchOption)}, ${jsonEncode(page)})
-        """);
-          return Res(
-            List.generate(
-              res["comics"].length,
-              (index) => Comic.fromJson(res["comics"][index], _key!),
-            ),
-            subData: res["maxPage"],
-          );
-        } catch (e, s) {
-          Log.error("Network", "$e\n$s");
-          return Res.error(e.toString());
-        }
-      };
+        """, "maxPage");
     } else {
-      loadNext = (keyword, next, searchOption) async {
-        try {
-          var res = await JsEngine().runCode("""
+      loadNext = (keyword, next, searchOption) => _loadComicList("""
           ComicSource.sources.$_registryKey.search.loadNext(
             ${jsonEncode(keyword)}, ${jsonEncode(searchOption)}, ${jsonEncode(next)})
-        """);
-          return Res(
-            List.generate(
-              res["comics"].length,
-              (index) => Comic.fromJson(res["comics"][index], _key!),
-            ),
-            subData: res["next"],
-          );
-        } catch (e, s) {
-          Log.error("Network", "$e\n$s");
-          return Res.error(e.toString());
-        }
-      };
+        """, "next");
     }
 
     return SearchPageData(options, loadPage, loadNext);
   }
 
   LoadComicFunc? _parseLoadComicFunc() {
-    return (id) async {
-      try {
-        var res = await JsEngine().runCode("""
+    return (id) => _runJs<ComicDetails>(
+      """
           ComicSource.sources.$_registryKey.comic.loadInfo(${jsonEncode(id)})
-        """);
+        """,
+      (res) {
         if (res is! Map<String, dynamic>) throw "Invalid data";
         res['comicId'] = id;
         res['sourceKey'] = _key;
-        return Res(ComicDetails.fromJson(res));
-      } catch (e, s) {
-        Log.error("Network", "$e\n$s");
-        return Res.error(e.toString());
-      }
-    };
+        return ComicDetails.fromJson(res);
+      },
+    );
   }
 
   LoadComicPagesFunc? _parseLoadComicPagesFunc() {
-    return (id, ep) async {
-      try {
-        var res = await JsEngine().runCode("""
+    return (id, ep) => _runJs<List<String>>("""
           ComicSource.sources.$_registryKey.comic.loadEp(${jsonEncode(id)}, ${jsonEncode(ep)})
-        """);
-        return Res(List.from(res["images"]));
-      } catch (e, s) {
-        Log.error("Network", "$e\n$s");
-        return Res.error(e.toString());
-      }
-    };
+        """, (res) => List<String>.from(res["images"]));
   }
 
   FavoriteData? _loadFavoriteData() {
@@ -885,18 +768,10 @@ class ComicSourceParser {
       bool isAdding,
       String? favId,
     ) async {
-      func() async {
-        try {
-          await JsEngine().runCode("""
+      func() => _runJs<bool>("""
             ComicSource.sources.$_registryKey.favorites.addOrDelFavorite(
               ${jsonEncode(comicId)}, ${jsonEncode(folderId)}, ${jsonEncode(isAdding)})
-          """);
-          return const Res(true);
-        } catch (e, s) {
-          Log.error("Network", "$e\n$s");
-          return Res<bool>.error(e.toString());
-        }
-      }
+          """, (_) => true);
 
       return retryZone(func);
     }
@@ -906,53 +781,21 @@ class ComicSourceParser {
     Future<Res<List<Comic>>> Function(String? next, [String? folder])? loadNext;
 
     if (_checkExists("favorites.loadComics")) {
-      loadComic = (int page, [String? folder]) async {
-        Future<Res<List<Comic>>> func() async {
-          try {
-            var res = await JsEngine().runCode("""
+      loadComic = (int page, [String? folder]) => retryZone(
+        () => _loadComicList("""
             ComicSource.sources.$_registryKey.favorites.loadComics(
               ${jsonEncode(page)}, ${jsonEncode(folder)})
-          """);
-            return Res(
-              List.generate(
-                res["comics"].length,
-                (index) => Comic.fromJson(res["comics"][index], _key!),
-              ),
-              subData: res["maxPage"],
-            );
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        }
-
-        return retryZone(func);
-      };
+          """, "maxPage"),
+      );
     }
 
     if (_checkExists("favorites.loadNext")) {
-      loadNext = (String? next, [String? folder]) async {
-        Future<Res<List<Comic>>> func() async {
-          try {
-            var res = await JsEngine().runCode("""
+      loadNext = (String? next, [String? folder]) => retryZone(
+        () => _loadComicList("""
             ComicSource.sources.$_registryKey.favorites.loadNext(
               ${jsonEncode(next)}, ${jsonEncode(folder)})
-          """);
-            return Res(
-              List.generate(
-                res["comics"].length,
-                (index) => Comic.fromJson(res["comics"][index], _key!),
-              ),
-              subData: res["next"],
-            );
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        }
-
-        return retryZone(func);
-      };
+          """, "next"),
+      );
     }
 
     Future<Res<List<Comic>>> Function(String, int, [String?])? search;
@@ -960,53 +803,22 @@ class ComicSourceParser {
     Future<Res<List<Comic>>> Function(String, String?, [String?])? searchNext;
 
     if (_checkExists("favorites.search")) {
-      search = (String keyword, int page, [String? folder]) async {
-        Future<Res<List<Comic>>> func() async {
-          try {
-            var res = await JsEngine().runCode("""
+      search = (String keyword, int page, [String? folder]) => retryZone(
+        () => _loadComicList("""
             ComicSource.sources.$_registryKey.favorites.search(
               ${jsonEncode(keyword)}, ${jsonEncode(page)}, ${jsonEncode(folder)})
-          """);
-            return Res(
-              List.generate(
-                res["comics"].length,
-                (index) => Comic.fromJson(res["comics"][index], _key!),
-              ),
-              subData: res["maxPage"],
-            );
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        }
-
-        return retryZone(func);
-      };
+          """, "maxPage"),
+      );
     }
 
     if (_checkExists("favorites.searchNext")) {
-      searchNext = (String keyword, String? next, [String? folder]) async {
-        Future<Res<List<Comic>>> func() async {
-          try {
-            var res = await JsEngine().runCode("""
+      searchNext = (String keyword, String? next, [String? folder]) =>
+          retryZone(
+            () => _loadComicList("""
             ComicSource.sources.$_registryKey.favorites.searchNext(
               ${jsonEncode(keyword)}, ${jsonEncode(next)}, ${jsonEncode(folder)})
-          """);
-            return Res(
-              List.generate(
-                res["comics"].length,
-                (index) => Comic.fromJson(res["comics"][index], _key!),
-              ),
-              subData: res["next"],
-            );
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        }
-
-        return retryZone(func);
-      };
+          """, "next"),
+          );
     }
 
     Future<Res<Map<String, String>>> Function([String? comicId])? loadFolders;
@@ -1016,50 +828,27 @@ class ComicSourceParser {
     Future<Res<bool>> Function(String key)? deleteFolder;
 
     if (multiFolder) {
-      loadFolders = ([String? comicId]) async {
-        Future<Res<Map<String, String>>> func() async {
-          try {
-            var res = await JsEngine().runCode("""
+      loadFolders = ([String? comicId]) => retryZone(
+        () => _runJs<Map<String, String>>(
+          """
             ComicSource.sources.$_registryKey.favorites.loadFolders(${jsonEncode(comicId)})
-          """);
-            List<String>? subData;
-            if (res["favorited"] != null) {
-              subData = List.from(res["favorited"]);
-            }
-            return Res(Map.from(res["folders"]), subData: subData);
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        }
-
-        return retryZone(func);
-      };
+          """,
+          (res) => Map<String, String>.from(res["folders"]),
+          subData: (res) {
+            final favorited = res["favorited"];
+            return favorited == null ? null : List<String>.from(favorited);
+          },
+        ),
+      );
       if (_checkExists("favorites.addFolder")) {
-        addFolder = (name) async {
-          try {
-            await JsEngine().runCode("""
+        addFolder = (name) => _runJs<bool>("""
             ComicSource.sources.$_registryKey.favorites.addFolder(${jsonEncode(name)})
-          """);
-            return const Res(true);
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        };
+          """, (_) => true);
       }
       if (_checkExists("favorites.deleteFolder")) {
-        deleteFolder = (key) async {
-          try {
-            await JsEngine().runCode("""
+        deleteFolder = (key) => _runJs<bool>("""
             ComicSource.sources.$_registryKey.favorites.deleteFolder(${jsonEncode(key)})
-          """);
-            return const Res(true);
-          } catch (e, s) {
-            Log.error("Network", "$e\n$s");
-            return Res.error(e.toString());
-          }
-        };
+          """, (_) => true);
       }
     }
 

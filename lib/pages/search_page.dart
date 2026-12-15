@@ -19,7 +19,7 @@ import 'package:venera/utils/tags_translation.dart';
 import 'package:venera/utils/translations.dart';
 
 import 'comic_details_page/comic_page.dart';
-import 'comic_source_page.dart';
+import 'source_empty_state.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -205,27 +205,6 @@ class _SearchPageState extends State<SearchPage> {
     showPopUpWidget(App.rootContext, setSearchSourcesWidget());
   }
 
-  Widget buildEmpty() {
-    var msg = "No Search Sources".tl;
-    msg += '\n';
-    VoidCallback onTap;
-    if (ComicSource.isEmpty) {
-      msg += "Please add some sources".tl;
-      onTap = () {
-        context.to(() => ComicSourcePage());
-      };
-    } else {
-      msg += "Please check your settings".tl;
-      onTap = manageSearchSources;
-    }
-    return NetworkError(
-      message: msg,
-      retry: onTap,
-      withAppbar: true,
-      buttonText: "Manage".tl,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (searchSources.isEmpty) {
@@ -233,7 +212,15 @@ class _SearchPageState extends State<SearchPage> {
         body: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
-              child: SizedBox(height: 280, child: buildEmpty()),
+              child: SizedBox(
+                height: 280,
+                child: buildSourceEmptyState(
+                  context: context,
+                  title: "No Search Sources",
+                  onManage: manageSearchSources,
+                  withAppbar: true,
+                ),
+              ),
             ),
             _SearchHistory(openHistory),
           ],

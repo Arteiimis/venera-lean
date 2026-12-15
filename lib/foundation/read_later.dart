@@ -5,7 +5,6 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/db.dart';
-import 'package:venera/foundation/log.dart';
 import 'package:venera/utils/data_sync.dart';
 import 'package:venera/utils/io.dart';
 
@@ -99,36 +98,20 @@ class ReadLaterManager with ChangeNotifier {
   Future<void> _initInternal() async {
     if (isInitialized) return;
     final dbPath = FilePath.join(App.dataPath, 'read_later.db');
-    try {
-      _db = openAppDatabase(dbPath);
-      if (!verifyAppDatabase(_db, dbPath)) {
-        throw StateError('read later database integrity check failed');
-      }
-    } catch (e, s) {
-      Log.error(
-        'ReadLater',
-        'Database is corrupt; preserving it and creating a new one: $e',
-        s,
-      );
-      try {
-        _db.close();
-      } catch (_) {}
-      final backup = File(
-        '$dbPath.corrupt.${DateTime.now().millisecondsSinceEpoch}',
-      );
-      final old = File(dbPath);
-      if (old.existsSync()) await old.rename(backup.path);
-      _db = openAppDatabase(dbPath);
-    }
+    _db = await openAppDatabaseWithRecovery(
+      path: dbPath,
+      integrityCheckFailedMessage: 'read later database integrity check failed',
+      logTag: 'ReadLater',
+      createSchema: _createTable,
+    );
     // A valid older schema needs migration, not corrupt-database recovery.
-    _createTable();
     _migrateSchema();
     isInitialized = true;
     notifyListeners();
   }
 
-  void _createTable() {
-    _db.execute('''
+  void _createTable(Database db) {
+    db.execute('''
       CREATE TABLE IF NOT EXISTS read_later (
         id TEXT NOT NULL,
         comic_type INTEGER NOT NULL,
@@ -176,7 +159,7 @@ class ReadLaterManager with ChangeNotifier {
         // Rebuild because the old NOT NULL columns and primary key would
         // otherwise still reject inserts made using the current field names.
         _db.execute('ALTER TABLE read_later RENAME TO read_later_legacy;');
-        _createTable();
+        _createTable(_db);
         _db.execute('''
           INSERT INTO read_later
             (id, comic_type, source_key, title, subtitle, description, tags, cover, added_at)

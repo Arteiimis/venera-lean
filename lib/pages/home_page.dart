@@ -34,6 +34,70 @@ bool _compactHome(BuildContext context) =>
 double _homeCoverHeight(BuildContext context) =>
     _compactHome(context) ? 108 : 132;
 
+class _HomeSectionCard extends StatelessWidget {
+  const _HomeSectionCard({
+    required this.title,
+    required this.onTap,
+    required this.children,
+    this.badge,
+  });
+
+  final String title;
+  final String? badge;
+  final VoidCallback onTap;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: _compactHome(context) ? 3 : 8,
+      ),
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant,
+          width: 0.6,
+        ),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: _compactHome(context) ? 40 : 56,
+              child: Row(
+                children: [
+                  Center(child: Text(title, style: ts.s18)),
+                  if (badge != null)
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(badge!, style: ts.s12),
+                    ),
+                  const Spacer(),
+                  const Icon(Icons.arrow_right),
+                ],
+              ),
+            ).paddingHorizontal(16),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -522,80 +586,43 @@ class _HistoryState extends State<_History> {
   @override
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: _compactHome(context) ? 3 : 8,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            width: 0.6,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () {
-            context.to(() => const HistoryPage());
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: _compactHome(context) ? 40 : 56,
-                child: Row(
-                  children: [
-                    Center(child: Text('History'.tl, style: ts.s18)),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(count.toString(), style: ts.s12),
-                    ),
-                    const Spacer(),
-                    const Icon(Icons.arrow_right),
-                  ],
-                ),
-              ).paddingHorizontal(16),
-              if (history.isNotEmpty)
-                SizedBox(
-                  height: _homeCoverHeight(context) + 4,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: history.length,
-                    itemBuilder: (context, index) {
-                      final heroID =
-                          'history:${history[index].sourceKey}:${history[index].id}'
-                              .hashCode;
-                      return SimpleComicTile(
-                        coverHeight: _homeCoverHeight(context),
-                        comic: history[index],
-                        heroID: heroID,
-                        onTap: () {
-                          context.to(
-                            () => ComicPage(
-                              id: history[index].id,
-                              sourceKey: history[index].type.sourceKey,
-                              cover: history[index].cover,
-                              title: history[index].title,
-                              heroID: heroID,
-                            ),
-                          );
-                        },
-                      ).paddingHorizontal(8).paddingVertical(2);
+      child: _HomeSectionCard(
+        title: 'History'.tl,
+        badge: count.toString(),
+        onTap: () {
+          context.to(() => const HistoryPage());
+        },
+        children: [
+          if (history.isNotEmpty)
+            SizedBox(
+              height: _homeCoverHeight(context) + 4,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: history.length,
+                itemBuilder: (context, index) {
+                  final heroID =
+                      'history:${history[index].sourceKey}:${history[index].id}'
+                          .hashCode;
+                  return SimpleComicTile(
+                    coverHeight: _homeCoverHeight(context),
+                    comic: history[index],
+                    heroID: heroID,
+                    onTap: () {
+                      context.to(
+                        () => ComicPage(
+                          id: history[index].id,
+                          sourceKey: history[index].type.sourceKey,
+                          cover: history[index].cover,
+                          title: history[index].title,
+                          heroID: heroID,
+                        ),
+                      );
                     },
-                  ),
-                ).paddingHorizontal(8).paddingBottom(16),
-            ],
-          ),
-        ),
+                  ).paddingHorizontal(8).paddingVertical(2);
+                },
+              ),
+            ).paddingHorizontal(8).paddingBottom(16),
+        ],
       ),
     );
   }
@@ -638,93 +665,55 @@ class _LocalState extends State<_Local> {
   @override
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: _compactHome(context) ? 3 : 8,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            width: 0.6,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () {
-            context.to(() => const LocalComicsPage());
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      child: _HomeSectionCard(
+        title: 'Local'.tl,
+        badge: count.toString(),
+        onTap: () {
+          context.to(() => const LocalComicsPage());
+        },
+        children: [
+          if (local.isNotEmpty)
+            SizedBox(
+              height: _homeCoverHeight(context) + 4,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: local.length,
+                itemBuilder: (context, index) => SimpleComicTile(
+                  coverHeight: _homeCoverHeight(context),
+                  comic: local[index],
+                  heroID: 'local:${local[index].sourceKey}:${local[index].id}'
+                      .hashCode,
+                  onTap: () => local[index].read(),
+                ).paddingHorizontal(8).paddingVertical(2),
+              ),
+            ).paddingHorizontal(8),
+          Row(
             children: [
-              SizedBox(
-                height: _compactHome(context) ? 40 : 56,
-                child: Row(
-                  children: [
-                    Center(child: Text('Local'.tl, style: ts.s18)),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
+              if (LocalManager().downloadingTasks.isNotEmpty)
+                Button.outlined(
+                  child: Row(
+                    children: [
+                      if (LocalManager().downloadingTasks.first.isPaused)
+                        const Icon(Icons.pause_circle_outline, size: 18)
+                      else
+                        const _AnimatedDownloadingIcon(),
+                      const SizedBox(width: 8),
+                      Text(
+                        "@a Tasks".tlParams({
+                          'a': LocalManager().downloadingTasks.length,
+                        }),
                       ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(count.toString(), style: ts.s12),
-                    ),
-                    const Spacer(),
-                    const Icon(Icons.arrow_right),
-                  ],
-                ),
-              ).paddingHorizontal(16),
-              if (local.isNotEmpty)
-                SizedBox(
-                  height: _homeCoverHeight(context) + 4,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: local.length,
-                    itemBuilder: (context, index) => SimpleComicTile(
-                      coverHeight: _homeCoverHeight(context),
-                      comic: local[index],
-                      heroID:
-                          'local:${local[index].sourceKey}:${local[index].id}'
-                              .hashCode,
-                      onTap: () => local[index].read(),
-                    ).paddingHorizontal(8).paddingVertical(2),
+                    ],
                   ),
-                ).paddingHorizontal(8),
-              Row(
-                children: [
-                  if (LocalManager().downloadingTasks.isNotEmpty)
-                    Button.outlined(
-                      child: Row(
-                        children: [
-                          if (LocalManager().downloadingTasks.first.isPaused)
-                            const Icon(Icons.pause_circle_outline, size: 18)
-                          else
-                            const _AnimatedDownloadingIcon(),
-                          const SizedBox(width: 8),
-                          Text(
-                            "@a Tasks".tlParams({
-                              'a': LocalManager().downloadingTasks.length,
-                            }),
-                          ),
-                        ],
-                      ),
-                      onPressed: () {
-                        showPopUpWidget(context, const DownloadingPage());
-                      },
-                    ),
-                  const Spacer(),
-                  Button.filled(onPressed: import, child: Text("Import".tl)),
-                ],
-              ).paddingHorizontal(16).paddingVertical(8),
+                  onPressed: () {
+                    showPopUpWidget(context, const DownloadingPage());
+                  },
+                ),
+              const Spacer(),
+              Button.filled(onPressed: import, child: Text("Import".tl)),
             ],
-          ),
-        ),
+          ).paddingHorizontal(16).paddingVertical(8),
+        ],
       ),
     );
   }
@@ -956,109 +945,67 @@ class _ComicSourceWidgetState extends State<_ComicSourceWidget> {
   @override
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: _compactHome(context) ? 3 : 8,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            width: 0.6,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () {
-            context.to(() => const ComicSourcePage());
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: _compactHome(context) ? 40 : 56,
-                child: Row(
-                  children: [
-                    Center(child: Text('Comic Source'.tl, style: ts.s18)),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        comicSources.length.toString(),
-                        style: ts.s12,
-                      ),
+      child: _HomeSectionCard(
+        title: 'Comic Source'.tl,
+        badge: comicSources.length.toString(),
+        onTap: () {
+          context.to(() => const ComicSourcePage());
+        },
+        children: [
+          if (comicSources.isNotEmpty)
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                runSpacing: 8,
+                spacing: 8,
+                children: comicSources.map((e) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
                     ),
-                    const Spacer(),
-                    const Icon(Icons.arrow_right),
-                  ],
-                ),
-              ).paddingHorizontal(16),
-              if (comicSources.isNotEmpty)
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    runSpacing: 8,
-                    spacing: 8,
-                    children: comicSources.map((e) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(e),
-                      );
-                    }).toList(),
-                  ).paddingHorizontal(16).paddingBottom(16),
-                ),
-              if (_availableUpdates > 0)
-                Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(e),
+                  );
+                }).toList(),
+              ).paddingHorizontal(16).paddingBottom(16),
+            ),
+          if (_availableUpdates > 0)
+            Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: context.colorScheme.outlineVariant,
+                      width: 0.6,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.update,
+                        color: context.colorScheme.primary,
+                        size: 20,
                       ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: context.colorScheme.outlineVariant,
-                          width: 0.6,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
+                      const SizedBox(width: 8),
+                      Text(
+                        "@c updates".tlParams({'c': _availableUpdates}),
+                        style: ts.withColor(context.colorScheme.primary),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.update,
-                            color: context.colorScheme.primary,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            "@c updates".tlParams({'c': _availableUpdates}),
-                            style: ts.withColor(context.colorScheme.primary),
-                          ),
-                        ],
-                      ),
-                    )
-                    .toAlign(Alignment.centerLeft)
-                    .paddingHorizontal(16)
-                    .paddingBottom(8),
-            ],
-          ),
-        ),
+                    ],
+                  ),
+                )
+                .toAlign(Alignment.centerLeft)
+                .paddingHorizontal(16)
+                .paddingBottom(8),
+        ],
       ),
     );
   }
@@ -1165,77 +1112,34 @@ class _ImageFavoritesState extends State<ImageFavorites> {
     bool hasData =
         imageFavoritesCompute != null && !imageFavoritesCompute!.isEmpty;
     return SliverToBoxAdapter(
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: _compactHome(context) ? 3 : 8,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            width: 0.6,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () {
-            context.to(() => const ImageFavoritesPage());
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: _compactHome(context) ? 40 : 56,
-                child: Row(
-                  children: [
-                    Center(child: Text('Image Favorites'.tl, style: ts.s18)),
-                    if (hasData)
-                      Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.secondaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          imageFavoritesCompute!.count.toString(),
-                          style: ts.s12,
-                        ),
-                      ),
-                    const Spacer(),
-                    const Icon(Icons.arrow_right),
-                  ],
-                ),
-              ).paddingHorizontal(16),
-              if (hasData)
-                Row(
-                  children: [
-                    const Spacer(),
-                    buildTypeButton(0, "Tags".tl),
-                    const Spacer(),
-                    buildTypeButton(1, "Authors".tl),
-                    const Spacer(),
-                    buildTypeButton(2, "Comics".tl),
-                    const Spacer(),
-                  ],
-                ),
-              if (hasData) const SizedBox(height: 8),
-              if (hasData)
-                buildChart(switch (displayType) {
-                  0 => imageFavoritesCompute!.tags,
-                  1 => imageFavoritesCompute!.authors,
-                  2 => imageFavoritesCompute!.comics,
-                  _ => [],
-                }).paddingHorizontal(16).paddingBottom(16),
-            ],
-          ),
-        ),
+      child: _HomeSectionCard(
+        title: 'Image Favorites'.tl,
+        badge: hasData ? imageFavoritesCompute!.count.toString() : null,
+        onTap: () {
+          context.to(() => const ImageFavoritesPage());
+        },
+        children: [
+          if (hasData)
+            Row(
+              children: [
+                const Spacer(),
+                buildTypeButton(0, "Tags".tl),
+                const Spacer(),
+                buildTypeButton(1, "Authors".tl),
+                const Spacer(),
+                buildTypeButton(2, "Comics".tl),
+                const Spacer(),
+              ],
+            ),
+          if (hasData) const SizedBox(height: 8),
+          if (hasData)
+            buildChart(switch (displayType) {
+              0 => imageFavoritesCompute!.tags,
+              1 => imageFavoritesCompute!.authors,
+              2 => imageFavoritesCompute!.comics,
+              _ => [],
+            }).paddingHorizontal(16).paddingBottom(16),
+        ],
       ),
     );
   }

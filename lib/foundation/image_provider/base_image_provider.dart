@@ -1,4 +1,4 @@
-import 'dart:async' show Future, StreamController, scheduleMicrotask;
+import 'dart:async' show Future, Stream, StreamController, scheduleMicrotask;
 import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui show Codec;
@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/cache_manager.dart';
 import 'package:venera/foundation/log.dart';
+import 'package:venera/network/images.dart';
 import 'package:venera/utils/image_codec.dart';
 
 abstract class BaseImageProvider<T extends BaseImageProvider<T>>
@@ -185,6 +186,28 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
 
 class _ImageLoadingStopException implements Exception {
   const _ImageLoadingStopException();
+}
+
+Future<Uint8List> readImageProgress(
+  Stream<ImageDownloadProgress> stream,
+  StreamController<ImageChunkEvent>? chunkEvents,
+  void Function()? checkStop,
+) async {
+  await for (var progress in stream) {
+    checkStop?.call();
+    if (chunkEvents != null) {
+      chunkEvents.add(
+        ImageChunkEvent(
+          cumulativeBytesLoaded: progress.currentBytes,
+          expectedTotalBytes: progress.totalBytes,
+        ),
+      );
+    }
+    if (progress.imageBytes != null) {
+      return progress.imageBytes!;
+    }
+  }
+  throw "Error: Empty response body.";
 }
 
 /// Removing or refreshing an image is an expected cancellation, not a decode

@@ -88,6 +88,38 @@ class ImportComic {
     }
   }
 
+  static bool _failImport(
+    LoadingDialogController controller,
+    Object error,
+    StackTrace stack,
+  ) {
+    controller.fail(error);
+    Log.error("Import Comic", error.toString(), stack);
+    App.rootContext.showMessage(message: error.toString());
+    return false;
+  }
+
+  static LocalComic _copyLocalComic(
+    LocalComic comic, {
+    required String directory,
+    required bool managedByApp,
+  }) {
+    return LocalComic(
+      id: comic.id,
+      title: comic.title,
+      subtitle: comic.subtitle,
+      descriptionText: comic.descriptionText,
+      tags: comic.tags,
+      directory: directory,
+      chapters: comic.chapters,
+      cover: comic.cover,
+      comicType: comic.comicType,
+      downloadedChapters: comic.downloadedChapters,
+      createdAt: comic.createdAt,
+      managedByApp: managedByApp,
+    );
+  }
+
   Future<bool> _multipleCbz() async {
     final picker = DirectoryPicker();
     final dir = await picker.pickDirectory(directAccess: true);
@@ -250,10 +282,7 @@ class ImportComic {
       var cache = FilePath.join(App.cachePath, dbFile.name);
       await File(cache).deleteIgnoreError();
     } catch (e, s) {
-      controller.fail(e);
-      Log.error("Import Comic", e.toString(), s);
-      App.rootContext.showMessage(message: e.toString());
-      return false;
+      return _failImport(controller, e, s);
     } finally {
       openedDatabase?.close();
     }
@@ -303,10 +332,7 @@ class ImportComic {
         }
       }
     } catch (e, s) {
-      controller.fail(e);
-      Log.error("Import Comic", e.toString(), s);
-      App.rootContext.showMessage(message: e.toString());
-      return false;
+      return _failImport(controller, e, s);
     }
     return registerComics(imported, copyToLocal, controller: controller);
   }
@@ -349,10 +375,7 @@ class ImportComic {
         App.rootContext.showMessage(message: "No valid comics found".tl);
       }
     } catch (e, s) {
-      controller.fail(e);
-      Log.error("Import Comic", e.toString(), s);
-      App.rootContext.showMessage(message: e.toString());
-      return false;
+      return _failImport(controller, e, s);
     }
     if (cancelled) {
       controller.close();
@@ -532,18 +555,9 @@ class ImportComic {
         );
         for (var c in comics[favoriteFolder]!) {
           result[favoriteFolder]!.add(
-            LocalComic(
-              id: c.id,
-              title: c.title,
-              subtitle: c.subtitle,
-              descriptionText: c.descriptionText,
-              tags: c.tags,
+            _copyLocalComic(
+              c,
               directory: pathMap[c.directory]!,
-              chapters: c.chapters,
-              cover: c.cover,
-              comicType: c.comicType,
-              downloadedChapters: c.downloadedChapters,
-              createdAt: c.createdAt,
               managedByApp: true,
             ),
           );
@@ -591,18 +605,9 @@ class ImportComic {
               path_utils.isWithin(localRoot, comicPath);
           final toStore = managed == comic.managedByApp
               ? comic
-              : LocalComic(
-                  id: comic.id,
-                  title: comic.title,
-                  subtitle: comic.subtitle,
-                  descriptionText: comic.descriptionText,
-                  tags: comic.tags,
+              : _copyLocalComic(
+                  comic,
                   directory: comic.directory,
-                  chapters: comic.chapters,
-                  cover: comic.cover,
-                  comicType: comic.comicType,
-                  downloadedChapters: comic.downloadedChapters,
-                  createdAt: comic.createdAt,
                   managedByApp: managed,
                 );
           LocalManager().add(toStore, id);

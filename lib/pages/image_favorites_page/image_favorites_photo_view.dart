@@ -160,23 +160,7 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
       left: 0,
       right: 0,
       bottom: 0,
-      child: Center(
-        child: Stack(
-          children: [
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 14,
-                foreground: Paint()
-                  ..style = PaintingStyle.stroke
-                  ..strokeWidth = 1.4
-                  ..color = context.colorScheme.onInverseSurface,
-              ),
-            ),
-            Text(text),
-          ],
-        ),
-      ),
+      child: Center(child: StrokedText(text)),
     );
   }
 

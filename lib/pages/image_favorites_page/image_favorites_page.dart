@@ -127,6 +127,13 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
     super.dispose();
   }
 
+  void _exitMultiSelect() {
+    setState(() {
+      multiSelectMode = false;
+      selectedImageFavorites.clear();
+    });
+  }
+
   Widget buildMultiSelectMenu() {
     return MenuButton(
       entries: [
@@ -137,10 +144,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
             ImageFavoriteManager().deleteImageFavorite(
               selectedImageFavorites.keys,
             );
-            setState(() {
-              multiSelectMode = false;
-              selectedImageFavorites.clear();
-            });
+            _exitMultiSelect();
           },
         ),
       ],
@@ -243,12 +247,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
               message: "Cancel".tl,
               child: IconButton(
                 icon: const Icon(Icons.close),
-                onPressed: () {
-                  setState(() {
-                    multiSelectMode = false;
-                    selectedImageFavorites.clear();
-                  });
-                },
+                onPressed: _exitMultiSelect,
               ),
             ),
             title: Text(selectedImageFavorites.length.toString()),
@@ -312,10 +311,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
       canPop: !multiSelectMode && !searchMode,
       onPopInvokedWithResult: (didPop, result) {
         if (multiSelectMode) {
-          setState(() {
-            multiSelectMode = false;
-            selectedImageFavorites.clear();
-          });
+          _exitMultiSelect();
         } else if (searchMode) {
           controller.clear();
           searchMode = false;

@@ -33,23 +33,11 @@ class HistoryImageProvider
   static const _sourceRefreshInterval = Duration(hours: 6);
 
   Future<Uint8List> _loadThumbnail(String url, chunkEvents, checkStop) async {
-    await for (var progress in ImageDownloader.loadThumbnail(
-      url,
-      history.type.sourceKey,
-      history.id,
-    )) {
-      checkStop();
-      chunkEvents.add(
-        ImageChunkEvent(
-          cumulativeBytesLoaded: progress.currentBytes,
-          expectedTotalBytes: progress.totalBytes,
-        ),
-      );
-      if (progress.imageBytes != null) {
-        return progress.imageBytes!;
-      }
-    }
-    throw "Error: Empty response body.";
+    return readImageProgress(
+      ImageDownloader.loadThumbnail(url, history.type.sourceKey, history.id),
+      chunkEvents,
+      checkStop,
+    );
   }
 
   String? _findFavoriteCover() {

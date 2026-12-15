@@ -102,6 +102,13 @@ class _HistoryPageState extends State<HistoryPage> {
   bool multiSelectMode = false;
   Map<History, bool> selectedComics = {};
 
+  void _exitMultiSelect() {
+    setState(() {
+      multiSelectMode = false;
+      selectedComics.clear();
+    });
+  }
+
   void selectAll() {
     setState(() {
       selectedComics = comics.asMap().map((k, v) => MapEntry(v, true));
@@ -223,10 +230,7 @@ class _HistoryPageState extends State<HistoryPage> {
             ? null
             : () {
                 final comicsToDelete = List<History>.from(selectedComics.keys);
-                setState(() {
-                  multiSelectMode = false;
-                  selectedComics.clear();
-                });
+                _exitMultiSelect();
 
                 HistoryManager().batchDeleteHistories(
                   comicsToDelete
@@ -294,10 +298,7 @@ class _HistoryPageState extends State<HistoryPage> {
       canPop: !multiSelectMode,
       onPopInvokedWithResult: (didPop, result) {
         if (multiSelectMode) {
-          setState(() {
-            multiSelectMode = false;
-            selectedComics.clear();
-          });
+          _exitMultiSelect();
         }
       },
       child: Scaffold(
@@ -314,10 +315,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   child: IconButton(
                     onPressed: () {
                       if (multiSelectMode) {
-                        setState(() {
-                          multiSelectMode = false;
-                          selectedComics.clear();
-                        });
+                        _exitMultiSelect();
                       } else {
                         context.pop();
                       }

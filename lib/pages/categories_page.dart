@@ -8,7 +8,7 @@ import 'package:venera/pages/settings/settings_page.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/translations.dart';
 
-import 'comic_source_page.dart';
+import 'source_empty_state.dart';
 
 class CategoriesPage extends StatefulWidget {
   const CategoriesPage({super.key});
@@ -25,40 +25,30 @@ class _CategoriesPageState extends State<CategoriesPage>
 
   late TabController controller;
 
-  void onSettingsChanged() {
-    var categories = List.from(
+  List<String> _readCategories() {
+    final configured = List.from(
       appdata.settings["categories"],
-    ).whereType<String>().toList();
-    var allCategories = ComicSource.all()
+    ).whereType<String>();
+    final available = ComicSource.all()
         .map((e) => e.categoryData?.key)
-        .where((element) => element != null)
-        .map((e) => e!)
-        .toList();
-    categories = categories
-        .where((element) => allCategories.contains(element))
-        .toList();
-    if (!categories.isEqualTo(this.categories)) {
+        .whereType<String>();
+    return configured.where(available.contains).toList();
+  }
+
+  void onSettingsChanged() {
+    final updated = _readCategories();
+    if (!updated.isEqualTo(categories)) {
       setState(() {
-        this.categories = categories;
+        categories = updated;
       });
-      controller = TabController(length: categories.length, vsync: this);
+      controller = TabController(length: updated.length, vsync: this);
     }
   }
 
   @override
   void initState() {
     super.initState();
-    var categories = List.from(
-      appdata.settings["categories"],
-    ).whereType<String>().toList();
-    var allCategories = ComicSource.all()
-        .map((e) => e.categoryData?.key)
-        .where((element) => element != null)
-        .map((e) => e!)
-        .toList();
-    this.categories = categories
-        .where((element) => allCategories.contains(element))
-        .toList();
+    categories = _readCategories();
     appdata.settings.addListener(onSettingsChanged);
     controller = TabController(length: categories.length, vsync: this);
   }
@@ -74,32 +64,15 @@ class _CategoriesPageState extends State<CategoriesPage>
     appdata.settings.removeListener(onSettingsChanged);
   }
 
-  Widget buildEmpty() {
-    var msg = "No Category Pages".tl;
-    msg += '\n';
-    VoidCallback onTap;
-    if (ComicSource.isEmpty) {
-      msg += "Please add some sources".tl;
-      onTap = () {
-        context.to(() => ComicSourcePage());
-      };
-    } else {
-      msg += "Please check your settings".tl;
-      onTap = addPage;
-    }
-    return NetworkError(
-      message: msg,
-      retry: onTap,
-      withAppbar: false,
-      buttonText: "Manage".tl,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
     if (categories.isEmpty) {
-      return buildEmpty();
+      return buildSourceEmptyState(
+        context: context,
+        title: "No Category Pages",
+        onManage: addPage,
+      );
     }
 
     return Material(

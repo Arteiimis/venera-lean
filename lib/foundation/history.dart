@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -262,49 +261,12 @@ class HistoryManager with ChangeNotifier {
   Future<void> _initInternal() async {
     if (isInitialized) return;
     final dbPath = "${App.dataPath}/history.db";
-    try {
-      _db = openAppDatabase(dbPath);
-      if (!verifyAppDatabase(_db, dbPath)) {
-        throw StateError('history database integrity check failed');
-      }
-      _db.execute("""
-        create table if not exists history  (
-          id text not null,
-          title text,
-          subtitle text,
-          cover text,
-          time int,
-          type int,
-          ep int,
-          page int,
-          readEpisode text,
-          max_page int,
-          chapter_group int,
-          primary key (id, type)
-        );
-      """);
-    } catch (e, s) {
-      Log.error(
-        'History',
-        'Database is corrupt; preserving it and creating a new one: $e',
-        s,
-      );
-      try {
-        _db.close();
-      } catch (_) {}
-      final backup = File(
-        '$dbPath.corrupt.${DateTime.now().millisecondsSinceEpoch}',
-      );
-      File(dbPath).renameSync(backup.path);
-      _db = openAppDatabase(dbPath);
-      _db.execute("""
-        create table history (
-          id text not null, title text, subtitle text, cover text,
-          time int, type int, ep int, page int, readEpisode text,
-          max_page int, chapter_group int, primary key (id, type)
-        );
-      """);
-    }
+    _db = await openAppDatabaseWithRecovery(
+      path: dbPath,
+      integrityCheckFailedMessage: 'history database integrity check failed',
+      logTag: 'History',
+      createSchema: _createHistoryTable,
+    );
 
     var columns = _db.select("PRAGMA table_info(history);");
     if (!columns.any((element) => element["name"] == "chapter_group")) {
@@ -349,6 +311,25 @@ class HistoryManager with ChangeNotifier {
     notifyListeners();
     ImageFavoriteManager().init();
     isInitialized = true;
+  }
+
+  void _createHistoryTable(Database db) {
+    db.execute("""
+        create table if not exists history (
+          id text not null,
+          title text,
+          subtitle text,
+          cover text,
+          time int,
+          type int,
+          ep int,
+          page int,
+          readEpisode text,
+          max_page int,
+          chapter_group int,
+          primary key (id, type)
+        );
+      """);
   }
 
   static const _insertHistorySql = """

@@ -372,6 +372,7 @@ class _SearchPageState extends State<SearchPage> {
           subtitle: Text(
             controller.text,
             maxLines: 1,
+            softWrap: false,
             overflow: TextOverflow.fade,
           ),
           trailing: const Icon(Icons.arrow_right),
@@ -396,6 +397,7 @@ class _SearchPageState extends State<SearchPage> {
           subtitle: Text(
             controller.text,
             maxLines: 1,
+            softWrap: false,
             overflow: TextOverflow.fade,
           ),
           trailing: const Icon(Icons.arrow_right),

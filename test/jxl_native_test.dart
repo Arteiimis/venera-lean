@@ -93,19 +93,75 @@ void main() {
     frame.image.dispose();
   });
 
-  final sampleDirectory = Platform.environment['JXL_SAMPLE_DIR'];
-  test('decodes every file in JXL_SAMPLE_DIR', () async {
-    final files = Directory(sampleDirectory!)
-        .listSync()
-        .whereType<File>()
-        .where((file) => file.path.endsWith('.jxl'))
-        .toList();
-    expect(files, isNotEmpty);
-    for (final file in files) {
-      final image = decodeJxl(await file.readAsBytes());
-      expect(image.width, greaterThan(0), reason: file.path);
-      expect(image.height, greaterThan(0), reason: file.path);
-      expect(image.rgba.length, image.width * image.height * 4);
+  test('encodes pixels that decode back exactly at distance 0', () {
+    final source = decodeJxl(fixture);
+    final encoded = encodeJxl(
+      source.rgba,
+      source.width,
+      source.height,
+      distance: 0,
+    );
+    expect(encoded.length, greaterThan(0));
+    final round = decodeJxl(encoded);
+    expect(round.width, source.width);
+    expect(round.height, source.height);
+    expect(round.rgba, source.rgba);
+  });
+
+  test('encodes a programmatic gradient at distance 1', () {
+    const width = 96;
+    const height = 64;
+    final pixels = Uint8List(width * height * 4);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        final i = (y * width + x) * 4;
+        pixels[i] = (x * 255 ~/ width);
+        pixels[i + 1] = (y * 255 ~/ height);
+        pixels[i + 2] = 128;
+        pixels[i + 3] = 255;
+      }
     }
-  }, skip: sampleDirectory == null || !jxlSupported);
+    final encoded = encodeJxl(
+      pixels,
+      width,
+      height,
+      distance: 1.0,
+      decodingSpeed: 1,
+    );
+    expect(encoded.length, greaterThan(0));
+    final round = decodeJxl(encoded);
+    expect(round.width, width);
+    expect(round.height, height);
+    expect(round.rgba.length, pixels.length);
+  });
+
+  test('rejects mismatched pixel buffers', () {
+    expect(
+      () => encodeJxl(Uint8List(4), 4, 4),
+      throwsA(isA<JxlEncodeException>()),
+    );
+  });
+
+  final sampleDirectory = Platform.environment['JXL_SAMPLE_DIR'];
+  test(
+    'decodes every file in JXL_SAMPLE_DIR',
+    () async {
+      final files = Directory(sampleDirectory!)
+          .listSync()
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.jxl'))
+          .toList();
+      expect(files, isNotEmpty);
+      for (final file in files) {
+        final image = decodeJxl(await file.readAsBytes());
+        expect(image.width, greaterThan(0), reason: file.path);
+        expect(image.height, greaterThan(0), reason: file.path);
+        expect(image.rgba.length, image.width * image.height * 4);
+      }
+    },
+    skip:
+        sampleDirectory == null ||
+        !Directory(sampleDirectory).existsSync() ||
+        !jxlSupported,
+  );
 }

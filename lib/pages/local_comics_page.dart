@@ -7,6 +7,7 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/local.dart';
+import 'package:venera/foundation/jxl_transcode.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:venera/pages/comic_details_page/comic_page.dart';
 import 'package:venera/pages/downloading_page.dart';
@@ -1141,6 +1142,14 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   List<MenuEntry> exportActions(List<LocalComic> comics) {
     return [
+      if (JxlTranscodeService.supported)
+        MenuEntry(
+          icon: Icons.compress,
+          text: "Compress to JPEG XL".tl,
+          onClick: () {
+            compressComics(comics);
+          },
+        ),
       MenuEntry(
         icon: Icons.outbox_outlined,
         text: "Export as cbz".tl,
@@ -1163,6 +1172,79 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         },
       ),
     ];
+  }
+
+  void compressComics(List<LocalComic> comics) {
+    comics = List.of(comics);
+    if (comics.isEmpty) return;
+    showConfirmDialog(
+      context: context,
+      title: "Compress to JPEG XL".tl,
+      content:
+          "Pages are recompressed at distance 1. That is visually close to the original, but not lossless, and the original pages are deleted without a backup."
+              .tl,
+      confirmText: "Compress",
+      onConfirm: () => _runCompress(comics),
+    );
+  }
+
+  Future<void> _runCompress(List<LocalComic> comics) async {
+    var cancelled = false;
+    final controller = showLoadingDialog(
+      context,
+      allowBackground: true,
+      message: "Compressing to JPEG XL".tl,
+      withProgress: true,
+      onCancel: () => cancelled = true,
+    );
+    try {
+      var converted = 0;
+      var failed = 0;
+      var originalBytes = 0;
+      var compressedBytes = 0;
+      final errors = <String>[];
+      for (final comic in comics) {
+        if (cancelled) break;
+        final result = await JxlTranscodeService.transcodeComic(
+          comic,
+          isCancelled: () => cancelled,
+          onProgress: (completed, total) {
+            controller.setMessage(
+              "Compressing to JPEG XL (@done/@total)".tlParams({
+                'done': '$completed',
+                'total': '$total',
+              }),
+            );
+            controller.setProgress(total == 0 ? null : completed / total);
+          },
+        );
+        converted += result.converted;
+        failed += result.failed;
+        originalBytes += result.originalBytes;
+        compressedBytes += result.compressedBytes;
+        errors.addAll(result.errors);
+      }
+      if (cancelled) return;
+      if (converted == 0 && errors.isNotEmpty) {
+        throw errors.first;
+      }
+      final saved = originalBytes - compressedBytes;
+      final message = "Compressed @count pages, saved @size".tlParams({
+        'count': '$converted',
+        'size': bytesToReadableString(saved > 0 ? saved : 0),
+      });
+      if (mounted) {
+        context.showMessage(
+          message: failed == 0 ? message : "$message ($failed failed)",
+        );
+      }
+    } catch (error, stack) {
+      controller.fail(error);
+      Log.error('JXL Transcode', error, stack);
+      if (mounted) context.showMessage(message: error.toString());
+    } finally {
+      controller.close();
+    }
   }
 
   void exportComics(

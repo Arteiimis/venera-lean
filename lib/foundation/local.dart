@@ -14,6 +14,7 @@ import 'package:venera/foundation/db.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/log.dart';
+import 'package:venera/foundation/jxl_transcode.dart';
 import 'package:venera/network/download.dart';
 import 'package:venera/pages/reader/reader.dart';
 import 'package:venera/utils/image_extensions.dart';
@@ -709,35 +710,7 @@ class LocalManager with ChangeNotifier {
       final metadata = await _readLocalMetadata(entity);
       if (existing != null) {
         updated++;
-        final cover = await _findCover(entity, imageFiles, chapterDirs);
-        final refreshedChapters = _chaptersFromDisk(existing, chapterDirs);
-        var title = metadata?.title ?? existing.title;
-        if (title != existing.title) {
-          final duplicate = findByName(title);
-          if (duplicate != null && duplicate.id != existing.id) {
-            title = existing.title;
-          }
-        }
-        final refreshed = LocalComic(
-          id: existing.id,
-          title: title,
-          subtitle: metadata?.author ?? existing.subtitle,
-          descriptionText: metadata?.description ?? existing.descriptionText,
-          tags: metadata?.tags ?? existing.tags,
-          directory: existing.directory,
-          chapters: refreshedChapters ?? existing.chapters,
-          cover: cover ?? existing.cover,
-          comicType: existing.comicType,
-          downloadedChapters: _downloadedChapterIds(
-            refreshedChapters ?? existing.chapters,
-            chapterDirs,
-          ),
-          createdAt: existing.createdAt,
-          managedByApp: existing.managedByApp,
-        );
-        if (!_sameLocalMetadata(existing, refreshed)) {
-          await add(refreshed);
-        }
+        await _updateExistingComic(existing, imageFiles, chapterDirs, metadata);
         continue;
       }
       if (imageFiles.isEmpty && chapterDirs.isEmpty) continue;
@@ -769,6 +742,71 @@ class LocalManager with ChangeNotifier {
     }
     notifyListeners();
     return LocalRefreshResult(discovered, updated, missing, false);
+  }
+
+  /// Rebuilds the stored metadata of one comic after its files changed on
+  /// disk, for example when a transcode pass renamed its pages.
+  Future<LocalComic?> refreshComic(LocalComic existing) async {
+    final entity = Directory(existing.baseDir);
+    if (!await entity.exists()) return null;
+    final imageFiles = await _imageFiles(entity);
+    final chapterDirs = <Directory>[];
+    await for (final child in entity.list()) {
+      if (child is Directory &&
+          FileSystemEntity.typeSync(child.path, followLinks: false) !=
+              FileSystemEntityType.link &&
+          (await _imageFiles(child)).isNotEmpty) {
+        chapterDirs.add(child);
+      }
+    }
+    chapterDirs.sort((a, b) {
+      final result = compareChapterTitles(a.name, b.name);
+      return result == 0 ? naturalCompare(a.name, b.name) : result;
+    });
+    final metadata = await _readLocalMetadata(entity);
+    return _updateExistingComic(existing, imageFiles, chapterDirs, metadata);
+  }
+
+  Future<LocalComic> _updateExistingComic(
+    LocalComic existing,
+    List<File> imageFiles,
+    List<Directory> chapterDirs,
+    _LocalMetadata? metadata,
+  ) async {
+    final cover = await _findCover(
+      Directory(existing.baseDir),
+      imageFiles,
+      chapterDirs,
+    );
+    final refreshedChapters = _chaptersFromDisk(existing, chapterDirs);
+    var title = metadata?.title ?? existing.title;
+    if (title != existing.title) {
+      final duplicate = findByName(title);
+      if (duplicate != null && duplicate.id != existing.id) {
+        title = existing.title;
+      }
+    }
+    final refreshed = LocalComic(
+      id: existing.id,
+      title: title,
+      subtitle: metadata?.author ?? existing.subtitle,
+      descriptionText: metadata?.description ?? existing.descriptionText,
+      tags: metadata?.tags ?? existing.tags,
+      directory: existing.directory,
+      chapters: refreshedChapters ?? existing.chapters,
+      cover: cover ?? existing.cover,
+      comicType: existing.comicType,
+      downloadedChapters: _downloadedChapterIds(
+        refreshedChapters ?? existing.chapters,
+        chapterDirs,
+      ),
+      createdAt: existing.createdAt,
+      managedByApp: existing.managedByApp,
+    );
+    if (!_sameLocalMetadata(existing, refreshed)) {
+      await add(refreshed);
+    }
+    return refreshed;
   }
 
   Future<_LocalMetadata?> _readLocalMetadata(Directory directory) async {
@@ -1066,6 +1104,9 @@ class LocalManager with ChangeNotifier {
     task.completeBackgroundTask();
     notifyListeners();
     downloadingTasks.firstOrNull?.resume();
+    if (JxlTranscodeService.autoEnabled) {
+      unawaited(JxlTranscodeService.autoTranscode(task.toLocalComic()));
+    }
   }
 
   void removeTask(DownloadTask task) {

@@ -1,5 +1,5 @@
 name: jxl_native
-description: Vendored libjxl bindings used by the reader to decode JPEG XL.
+description: Vendored libjxl bindings used by the reader to decode and compress JPEG XL.
 version: 0.1.0
 publish_to: none
 

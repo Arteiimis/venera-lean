@@ -6,6 +6,7 @@ import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/file_type.dart';
+import 'package:venera/utils/image.dart' as image;
 import 'package:venera/utils/image_extensions.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/natural_sort.dart';
@@ -329,10 +330,8 @@ abstract class CBZ {
       for (var image in images) {
         var src = File(image.replaceFirst('file://', ''));
         var width = images.length.toString().length;
-        var dstName =
-            '${i.toString().padLeft(width, '0')}.${image.split('.').last}';
-        var dst = File(FilePath.join(cache.path, dstName));
-        await src.copyMem(dst.path);
+        var dst = FilePath.join(cache.path, i.toString().padLeft(width, '0'));
+        await _writePageImage(src, dst);
         i++;
       }
     } else {
@@ -357,17 +356,13 @@ abstract class CBZ {
       for (var image in allImages) {
         var src = File(image);
         var width = allImages.length.toString().length;
-        var dstName =
-            '${i.toString().padLeft(width, '0')}.${image.split('.').last}';
-        var dst = File(FilePath.join(cache.path, dstName));
-        await src.copyMem(dst.path);
+        var dst = FilePath.join(cache.path, i.toString().padLeft(width, '0'));
+        await _writePageImage(src, dst);
         i++;
       }
     }
     var cover = comic.coverFile;
-    await cover.copyMem(
-      FilePath.join(cache.path, 'cover.${cover.path.split('.').last}'),
-    );
+    await _writePageImage(cover, FilePath.join(cache.path, 'cover'));
     final metaData = ComicMetaData(
       title: comic.title,
       author: comic.subtitle,
@@ -386,6 +381,17 @@ abstract class CBZ {
     await _compress(cache.path, cbz.path);
     cache.deleteSync(recursive: true);
     return cbz;
+  }
+
+  /// Writes [src] into the archive staging directory unchanged, or as PNG
+  /// when it is JPEG XL: other readers cannot open JXL pages inside a CBZ.
+  static Future<void> _writePageImage(File src, String destinationStem) async {
+    if (src.path.toLowerCase().endsWith('.jxl')) {
+      final decoded = await image.Image.decodeImage(await src.readAsBytes());
+      await File('$destinationStem.png').writeAsBytes(decoded.encodePng());
+      return;
+    }
+    await src.copyMem('$destinationStem.${src.path.split('.').last}');
   }
 
   static String _buildComicInfoXml(ComicMetaData data) {

@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'src/jxl_ffi.dart';
 
-export 'src/jxl_ffi.dart' show JxlDecodeException, JxlImage;
+export 'src/jxl_ffi.dart' show JxlDecodeException, JxlEncodeException, JxlImage;
 
 /// Whether a vendored libjxl is available for the current platform.
 bool get jxlSupported => JxlNative.instance != null;
@@ -22,4 +22,34 @@ JxlImage decodeJxl(Uint8List bytes) {
     );
   }
   return native.decode(bytes);
+}
+
+/// Encodes interleaved straight RGBA8888 pixels as a JPEG XL codestream.
+///
+/// [distance] is the butteraugli target, [effort] trades encode time for
+/// density and [decodingSpeed] trades a little density for faster decoding.
+/// This is synchronous and CPU bound; call it away from the UI isolate.
+Uint8List encodeJxl(
+  Uint8List rgba,
+  int width,
+  int height, {
+  double distance = 1.0,
+  int effort = 7,
+  int decodingSpeed = 0,
+}) {
+  final native = JxlNative.instance;
+  if (native == null) {
+    throw JxlEncodeException(
+      'libjxl is not available on this platform'
+      '${jxlUnavailableReason == null ? '' : ': $jxlUnavailableReason'}',
+    );
+  }
+  return native.encode(
+    rgba,
+    width,
+    height,
+    distance: distance,
+    effort: effort,
+    decodingSpeed: decodingSpeed,
+  );
 }

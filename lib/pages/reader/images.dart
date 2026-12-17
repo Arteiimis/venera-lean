@@ -425,6 +425,12 @@ class _GalleryModeState extends State<_GalleryMode>
 
                 photoViewControllers[index] ??= PhotoViewController();
 
+                if (pageImages.isEmpty) {
+                  return PhotoViewGalleryPageOptions.customChild(
+                    child: const SizedBox(),
+                  );
+                }
+
                 if (reader.imagesPerPage == 1 ||
                     (pageImages.length == 1 && !reader.twoPageSpread)) {
                   return PhotoViewGalleryPageOptions(

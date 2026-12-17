@@ -55,6 +55,9 @@ String _target(CodeConfig code) {
   final arch = code.targetArchitecture;
   return switch (code.targetOS) {
     OS.windows when arch == Architecture.x64 => 'windows-x64',
+    OS.android when arch == Architecture.arm64 => 'android-arm64',
+    OS.android when arch == Architecture.arm => 'android-arm',
+    OS.android when arch == Architecture.x64 => 'android-x64',
     _ => '${code.targetOS.name}-${arch.name}',
   };
 }

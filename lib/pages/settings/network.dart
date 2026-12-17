@@ -28,6 +28,14 @@ class _NetworkSettingsState extends State<NetworkSettings> {
           min: 1,
           max: 16,
         ).toSliver(),
+        if (JxlTranscodeService.supported)
+          _SwitchSetting(
+            title: "Compress downloaded comics to JPEG XL".tl,
+            subtitle:
+                "Pages are recompressed at distance 1 and the originals are deleted. Visually close, but not lossless."
+                    .tl,
+            settingKey: JxlTranscodeService.settingKey,
+          ).toSliver(),
       ],
     );
   }

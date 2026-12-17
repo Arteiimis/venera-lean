@@ -16,6 +16,11 @@
           "asset": "src/native/jxl_cms.dll"
         },
         {
+          "path": "windows-x64/jxl_threads.dll",
+          "sha256": "9d82803b23ec66415677e08ee86e915f4557777ed20dffd11c348376f8d94e3c",
+          "asset": "src/native/jxl_threads.dll"
+        },
+        {
           "path": "windows-x64/brotlienc.dll",
           "sha256": "d393e6756488e0d1a71de8e66e6885c08515c7ff1e92b2014b847ae260ab14bf",
           "asset": "src/native/brotlienc.dll"
@@ -29,6 +34,108 @@
           "path": "windows-x64/brotlicommon.dll",
           "sha256": "2f302085531b2b35695ce265d2809e1e5c3864c629f0d88fe7a01f1cb35ebe09",
           "asset": "src/native/brotlicommon.dll"
+        }
+      ]
+    },
+    "android-arm64": {
+      "files": [
+        {
+          "path": "android/arm64-v8a/libjxl.so",
+          "sha256": "70bd1560d24945365e86edc6348641e57504b9051204a1ea73922f4d03e9e810",
+          "asset": "src/jxl_ffi.dart"
+        },
+        {
+          "path": "android/arm64-v8a/libjxl_threads.so",
+          "sha256": "3ffbe5f0eaad83402458eb7b01c82295d1ecb68aaf820593ef0f5437fc681a85",
+          "asset": "src/native/libjxl_threads.so"
+        },
+        {
+          "path": "android/arm64-v8a/libjxl_cms.so",
+          "sha256": "60fd1c23f7b623a96cf9ca5a2a8c4b8526991d4123a02415cb90362b810d09e0",
+          "asset": "src/native/libjxl_cms.so"
+        },
+        {
+          "path": "android/arm64-v8a/libbrotlienc.so",
+          "sha256": "3391350ec6a7358d8963d20f39abbce6039ad65889d83d083ef753c9df31fdce",
+          "asset": "src/native/libbrotlienc.so"
+        },
+        {
+          "path": "android/arm64-v8a/libbrotlidec.so",
+          "sha256": "363ace8dc2b3d4d0746c597d09ba6bfdb776ac3be90d94c716d162c86accc783",
+          "asset": "src/native/libbrotlidec.so"
+        },
+        {
+          "path": "android/arm64-v8a/libbrotlicommon.so",
+          "sha256": "ee978671ec5476e7986988d1a2a7f6fad00e94d03ac7ff1e4627c244f78cac8a",
+          "asset": "src/native/libbrotlicommon.so"
+        }
+      ]
+    },
+    "android-arm": {
+      "files": [
+        {
+          "path": "android/armeabi-v7a/libjxl.so",
+          "sha256": "aac0442587abb16479779a60999170fd214a58dfe1521a88195de5b852c869fc",
+          "asset": "src/jxl_ffi.dart"
+        },
+        {
+          "path": "android/armeabi-v7a/libjxl_threads.so",
+          "sha256": "9db71080af112175c6f11126016194c4bca18100d14a308077328c7331e64ad5",
+          "asset": "src/native/libjxl_threads.so"
+        },
+        {
+          "path": "android/armeabi-v7a/libjxl_cms.so",
+          "sha256": "98f94696c5b8d8d901c1ded2ce6607390ed1bc5dfd1555e60d1013f9ba3cd341",
+          "asset": "src/native/libjxl_cms.so"
+        },
+        {
+          "path": "android/armeabi-v7a/libbrotlienc.so",
+          "sha256": "fc191749206871be787e9c1c71ee5e97f2c3b07d43d5760a2d72ee9f59e59be8",
+          "asset": "src/native/libbrotlienc.so"
+        },
+        {
+          "path": "android/armeabi-v7a/libbrotlidec.so",
+          "sha256": "dd374325e6b4d18b322c03582f54b307abe81dd34efa5d3be53e1a29d6768d43",
+          "asset": "src/native/libbrotlidec.so"
+        },
+        {
+          "path": "android/armeabi-v7a/libbrotlicommon.so",
+          "sha256": "ab32e99261626b66019273d416bb32c55536915c62bef461b733024ff54c4987",
+          "asset": "src/native/libbrotlicommon.so"
+        }
+      ]
+    },
+    "android-x64": {
+      "files": [
+        {
+          "path": "android/x86_64/libjxl.so",
+          "sha256": "c8e99a536beca412739f0c598032dcf0f6924f0d25746e44640384fc213ad342",
+          "asset": "src/jxl_ffi.dart"
+        },
+        {
+          "path": "android/x86_64/libjxl_threads.so",
+          "sha256": "38d15664d67f1a4f0d3f8ea68bce18b1fc4d72a060a7918c5dac0d7479f594a2",
+          "asset": "src/native/libjxl_threads.so"
+        },
+        {
+          "path": "android/x86_64/libjxl_cms.so",
+          "sha256": "adef9de0b0d4b46ac79694541f70ae6fe87525619d1a282d49e14d8d4dbef28b",
+          "asset": "src/native/libjxl_cms.so"
+        },
+        {
+          "path": "android/x86_64/libbrotlienc.so",
+          "sha256": "47dec837c022741a6e63e695830115451ba05dc62b1eeb841a1353cb4011ecaf",
+          "asset": "src/native/libbrotlienc.so"
+        },
+        {
+          "path": "android/x86_64/libbrotlidec.so",
+          "sha256": "493255095beb44c040a91ab3c717947b0335eb4905b9fb7b06c5778bcdda3c19",
+          "asset": "src/native/libbrotlidec.so"
+        },
+        {
+          "path": "android/x86_64/libbrotlicommon.so",
+          "sha256": "c636431591e3a0cc8d7589cb907328a4b938754f0872c8d8242e233519acc51f",
+          "asset": "src/native/libbrotlicommon.so"
         }
       ]
     }

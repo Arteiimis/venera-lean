@@ -4,6 +4,31 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.6] - 2026-12-19
+
+### Added
+
+- JPEG XL: local comics with `.jxl` pages open in the reader on Windows and Android, with the libjxl and Brotli libraries bundled in the Windows installer, portable zip and APKs.
+- Local comics: "Compress to JPEG XL" recompresses a comic's pages at distance 1, deletes the replaced originals and refreshes the cover and library size; the action starts directly as a background task with progress, cancellation and a saved-size summary.
+- Comic details: the chapter picker and archive download dialog offer "Convert to JPEG XL" for that download, defaulting to the automatic compression setting and persisted in the download queue.
+- Settings → Network: "Compress downloaded comics to JPEG XL" turns on automatic compression after downloads where libjxl is available, off by default.
+- Background tasks: actionable rows expand in place to show Cancel, full errors with Copy, or the result action, with an animated expansion and right-aligned buttons.
+- Reader: local comics preload upcoming pages through the image cache, so page turns do not wait on decoding.
+
+### Changed
+
+- Local page: tag chips are laid out once and reused, and the first frame stays within the frame budget.
+- Search: long suggestion text stays on one line and fades out horizontally instead of wrapping.
+- JPEG XL: decoding uses libjxl's thread pool and persistent worker isolates, compression overlaps decoding the next page with encoding the current one, and opaque pages skip premultiplying, making page turns and compression faster.
+- Compress to JPEG XL: animated pages such as animated WebP are left untouched instead of being flattened to their first frame, and the faster encoder preset produces about the same size in roughly half the time.
+- Background tasks: task rows and detail dialogs use one compact summary for progress, phase and errors, and loading dialogs keep a fixed title separate from phase text.
+- Confirm dialogs: the dialog fades out smoothly before the confirmed action starts.
+
+### Fixed
+
+- Reader: a comic that resolves to zero pages renders an empty page instead of throwing a RangeError.
+- CBZ export: JPEG XL pages and covers are converted to PNG so the exported archive opens in other readers.
+
 ## [2026.12.5] - 2026-12-14
 
 ### Fixed
@@ -130,6 +155,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.6]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.5...v2026.12.6
 [2026.12.5]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.4...v2026.12.5
 [2026.12.4]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.3...v2026.12.4
 [2026.12.3]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.2...v2026.12.3

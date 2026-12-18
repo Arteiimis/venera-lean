@@ -911,6 +911,11 @@ DynamicLibrary? _threadsLibrary;
       DynamicLibrary.open('libjxl_threads.so'),
     );
   }
+  if (!Platform.isWindows) {
+    throw JxlDecodeException(
+      'libjxl is not available on ${Platform.operatingSystem}',
+    );
+  }
   final directories = _candidateDirectories();
   for (final directory in directories) {
     final library = _join(directory, _libraryName);

@@ -56,7 +56,7 @@ void main() {
     expect(pixels, isNotNull);
     codec!.dispose();
     frame.image.dispose();
-  });
+  }, skip: !jxlSupported);
 
   testWidgets('decodes through a replaced decoder callback', (tester) async {
     // `ResizeImage` swaps the callback for a closure, which takes the PNG path.
@@ -76,7 +76,7 @@ void main() {
     expect(pixels!.getUint8(3), 255);
     codec!.dispose();
     frame.image.dispose();
-  });
+  }, skip: !jxlSupported);
 
   testWidgets('honours the target size used by cover tiles', (tester) async {
     final codec = await tester.runAsync(
@@ -91,7 +91,7 @@ void main() {
     expect(frame.image.height, 4);
     codec!.dispose();
     frame.image.dispose();
-  });
+  }, skip: !jxlSupported);
 
   test('encodes pixels that decode back exactly at distance 0', () {
     final source = decodeJxl(fixture);
@@ -106,7 +106,7 @@ void main() {
     expect(round.width, source.width);
     expect(round.height, source.height);
     expect(round.rgba, source.rgba);
-  });
+  }, skip: !jxlSupported);
 
   test('encodes a programmatic gradient at distance 1', () {
     const width = 96;
@@ -133,7 +133,7 @@ void main() {
     expect(round.width, width);
     expect(round.height, height);
     expect(round.rgba.length, pixels.length);
-  });
+  }, skip: !jxlSupported);
 
   test('rejects mismatched pixel buffers', () {
     expect(

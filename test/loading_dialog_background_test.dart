@@ -35,14 +35,16 @@ void main() {
       expect(controller.viewClosed, isTrue);
       expect(controller.closed, isFalse);
       expect(controller.task!.isRunning, isTrue);
-      controller.setProgress(.75);
+      controller.setProgress(.75, progressLabel: '3/4');
       controller.setMessage('Registering fixtures');
       expect(controller.progress, .75);
       expect(controller.message, 'Registering fixtures');
       expect(controller.task!.progress, .75);
+      expect(controller.task!.progressLabel, '3/4');
       expect(controller.task!.message, 'Registering fixtures');
       controller.setProgress(null);
       expect(controller.task!.progress, isNull);
+      expect(controller.task!.progressLabel, isNull);
       controller.close();
       expect(controller.task!.status, BackgroundTaskStatus.completed);
       await tester.pump();

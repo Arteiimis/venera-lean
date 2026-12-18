@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/background_tasks.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/background_tasks.dart';
+import 'package:venera/utils/translations.dart';
 
 import 'support/test_translations.dart';
 
@@ -280,7 +281,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a running task without a message keeps the status line', (
+  testWidgets('a running task without a message shows only its progress', (
     tester,
   ) async {
     final task = BackgroundTasks.instance.start('silent-progress', 'Silent job')
@@ -288,10 +289,61 @@ void main() {
     await tester.pumpWidget(_opener());
     await tester.tap(find.text('Open tasks'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Running in background'), findsOneWidget);
-    expect(find.textContaining('1/4'), findsOneWidget);
+    expect(find.textContaining('Running in background'), findsNothing);
+    expect(find.text('1/4'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     task.finish();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('completed summaries are shown once without boilerplate', (
+    tester,
+  ) async {
+    BackgroundTasks.instance.start('compress-done', 'Compressing to JPEG XL')
+      ..update(
+        completed: 10,
+        total: 10,
+        progressLabel: '10/10',
+        message: 'Compressed 10 pages, saved 12.0 MB',
+      )
+      ..finish();
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compressed 10 pages, saved 12.0 MB'), findsOneWidget);
+    expect(find.textContaining('Finished'), findsNothing);
+    expect(find.textContaining('10/10'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('cancelled and failed tasks avoid duplicate copy and icons', (
+    tester,
+  ) async {
+    BackgroundTasks.instance
+        .start('cancel-clean', 'Download: Sample')
+        .finish(message: '');
+    BackgroundTasks.instance
+        .start('cancel-requested', 'Download: Requested', cancellable: true)
+        .requestCancel();
+    final cancelled = BackgroundTasks.instance.latest('cancel-requested')!;
+    cancelled.finish();
+    final failed = BackgroundTasks.instance.start('fail-clean', 'Download: Bad')
+      ..update(completed: 2, total: 5, message: 'Downloading');
+    failed.fail('Page 3: HTTP 500');
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancelled'.tl), findsOneWidget);
+    expect(find.text('Page 3: HTTP 500'), findsOneWidget);
+    expect(find.textContaining('Finished with errors'), findsNothing);
+    expect(find.text('Downloading'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.byIcon(Icons.cancel_outlined),
+      ),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
   });
 }

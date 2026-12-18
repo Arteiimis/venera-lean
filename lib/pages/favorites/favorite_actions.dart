@@ -177,9 +177,10 @@ String favoriteInfoTaskKey(String? folder) =>
 Future<List<FavoriteItem>> updateComicsInfo(String? folder) {
   final tasks = BackgroundTasks.instance;
   final key = favoriteInfoTaskKey(folder);
-  final result = tasks.run<List<FavoriteItem>>(key, "Update Comics Info".tl, (
-    task,
-  ) async {
+  final title = folder == null
+      ? "Update Comics Info".tl
+      : "${"Update Comics Info".tl}: $folder";
+  final result = tasks.run<List<FavoriteItem>>(key, title, (task) async {
     final manager = LocalFavoritesManager();
     final folders = folder == null ? manager.folderNames.toList() : [folder];
     final memberships = <FavoriteItem, List<String>>{};
@@ -191,11 +192,7 @@ Future<List<FavoriteItem>> updateComicsInfo(String? folder) {
     }
     final comics = memberships.keys.toList();
     var completed = 0;
-    task.update(
-      completed: 0,
-      total: comics.length,
-      message: folder ?? 'All'.tl,
-    );
+    task.update(completed: 0, total: comics.length);
 
     Future<void> updateSingleComic(int index) async {
       final comic = comics[index];
@@ -360,7 +357,7 @@ Future<void> importNetworkFolder(
       'network-favorites-import:${jsonEncode([source, folderID, resultName])}';
   final future = BackgroundTasks.instance.run<void>(
     key,
-    '${"Importing".tl}: $resultName',
+    '${"Import".tl}: $resultName',
     (task) async {
       if (task.cancelRequested) return;
       if (!manager.existsFolder(resultName)) {
@@ -409,7 +406,6 @@ Future<void> importNetworkFolder(
             'b': pages,
             'c': received,
           });
-      task.update(message: progressMessage(0));
       try {
         if (oldToNew && data.loadComic != null) {
           firstPage = await request(() => data.loadComic!(1, folderID));
@@ -475,10 +471,7 @@ Future<void> importNetworkFolder(
             }
             cursor = next;
           }
-          task.update(
-            completed: pages,
-            message: progressMessage(comics.length),
-          );
+          task.update(completed: pages);
         }
       } catch (error, stack) {
         task.addError(error.toString());

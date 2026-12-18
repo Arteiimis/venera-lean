@@ -157,11 +157,12 @@ Future<void> showConfirmDialog({
 
 class LoadingDialogController extends ChangeNotifier {
   LoadingDialogController({String? message, bool withProgress = false})
-    : _message = message,
+    : _title = message,
       _progress = withProgress ? 0 : null;
 
   double? _progress;
-  String? _message;
+  final String? _title;
+  String? _detail;
   VoidCallback? _closeDialog;
   VoidCallback? _onCancel;
   BackgroundTask? task;
@@ -170,10 +171,15 @@ class LoadingDialogController extends ChangeNotifier {
   bool _cancelRequested = false;
 
   double? get progress => _progress;
-  String? get message => _message;
+  String? get title => _title;
+  String? get message => _detail;
 
-  void close() {
+  void close({String? message}) {
     if (closed) return;
+    if (message != null) {
+      _detail = message;
+      task?.update(message: message);
+    }
     closed = true;
     task?.finish();
     task?.onCancel = null;
@@ -219,23 +225,28 @@ class LoadingDialogController extends ChangeNotifier {
     closeView?.call();
   }
 
-  void setProgress(double? value) {
+  void setProgress(double? value, {String? progressLabel}) {
     if (closed) return;
     _progress = value?.clamp(0.0, 1.0);
     final tracked = task;
     if (tracked != null) {
-      if (_progress == null) tracked.total = null;
-      tracked.update(
-        completed: ((_progress ?? 0) * 100).round(),
-        total: _progress == null ? null : 100,
-      );
+      if (_progress == null) {
+        tracked.update(completed: 0, total: 0, progressLabel: '');
+      } else {
+        final percent = (_progress! * 100).round();
+        tracked.update(
+          completed: percent,
+          total: 100,
+          progressLabel: progressLabel ?? '$percent%',
+        );
+      }
     }
     notifyListeners();
   }
 
   void setMessage(String message) {
     if (closed) return;
-    _message = message;
+    _detail = message;
     task?.update(message: message);
     notifyListeners();
   }
@@ -265,7 +276,7 @@ LoadingDialogController showLoadingDialog(
   if (trackTask) {
     controller.task = BackgroundTasks.instance.start(
       taskKey ?? 'loading-dialog:${++_loadingTaskSequence}',
-      message ?? 'Loading'.tl,
+      controller.title ?? 'Loading'.tl,
       cancellable: canCancel,
     );
     controller.task!.onCancel = canCancel ? controller._cancelOperation : null;
@@ -281,12 +292,23 @@ LoadingDialogController showLoadingDialog(
       child: AnimatedBuilder(
         animation: controller,
         builder: (context, _) => ContentDialog(
-          title: controller.message ?? 'Loading'.tl,
+          title: controller.title ?? 'Loading'.tl,
           dismissible: canDismiss,
-          content: LinearProgressIndicator(
-            value: controller.progress,
-            backgroundColor: context.colorScheme.surfaceContainer,
-          ).paddingHorizontal(16).paddingVertical(16),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (controller.message != null && controller.message!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(controller.message!.tl),
+                ),
+              LinearProgressIndicator(
+                value: controller.progress,
+                backgroundColor: context.colorScheme.surfaceContainer,
+              ).paddingHorizontal(16).paddingVertical(16),
+            ],
+          ),
           actions: [
             if (allowBackground)
               TextButton(

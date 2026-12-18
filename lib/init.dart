@@ -182,7 +182,7 @@ Future<void> _initComicSources() => BackgroundTasks.instance.run<void>(
     _checkOldConfigs();
     App.local.restoreDownloadingTasks();
     manager.notifyStateChange();
-    task.update(completed: 3);
+    task.update(completed: 3, message: '');
   },
 );
 

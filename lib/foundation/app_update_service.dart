@@ -145,7 +145,10 @@ class AppUpdateService {
     );
     final token = CancelToken();
     task.onCancel = () => token.cancel('Cancelled');
-    task.update(total: asset.size, message: _progressMessage(0, asset.size));
+    task.update(
+      total: asset.size,
+      progressLabel: _progressLabel(0, asset.size),
+    );
     _downloading = true;
     unawaited(_download(release, asset, task, token));
     return task;
@@ -190,7 +193,7 @@ class AppUpdateService {
           task.update(
             completed: completed,
             total: asset.size,
-            message: _progressMessage(completed, asset.size),
+            progressLabel: _progressLabel(completed, asset.size),
           );
         },
       );
@@ -222,18 +225,14 @@ class AppUpdateService {
       await cleanTemporaryFiles();
       if (token.isCancelled) {
         task.cancelRequested = true;
-        task.finish(message: 'Cancelled'.tl);
+        task.finish();
       } else {
         task.fail(error);
       }
       final failure = token.isCancelled
           ? null
           : '${'Update failed'.tl}\n$error';
-      task.setPresentation(
-        pinned: false,
-        needsAttention: false,
-        message: failure ?? 'Cancelled'.tl,
-      );
+      task.setPresentation(pinned: false, needsAttention: false);
       _notify(failure);
     } finally {
       _downloading = false;
@@ -246,7 +245,7 @@ class AppUpdateService {
       unawaited(installReadyUpdate());
     };
     task.update(completed: _ready!.asset.size, total: _ready!.asset.size);
-    task.finish(message: 'Ready to install'.tl);
+    task.finish(message: 'Update downloaded'.tl);
     task.setPresentation(pinned: true, needsAttention: true);
   }
 
@@ -304,16 +303,12 @@ class AppUpdateService {
               (_) {},
               onError: (Object error, StackTrace _) {
                 task.errors.add(error.toString());
-                task.setPresentation(message: '${'Update failed'.tl}\n$error');
+                task.setPresentation(message: '');
               },
             ),
           );
         };
-        task.setPresentation(
-          pinned: true,
-          needsAttention: false,
-          message: '${'Update failed'.tl}\n$error',
-        );
+        task.setPresentation(pinned: true, needsAttention: false, message: '');
         _notify('${'Update failed'.tl}\n$error');
         return false;
       }
@@ -323,7 +318,7 @@ class AppUpdateService {
         pinned: true,
         needsAttention: !launched,
         message: launched
-            ? 'Ready to install'.tl
+            ? ''
             : 'Allow app installs in system settings, then tap Install again.'
                   .tl,
       );
@@ -335,11 +330,7 @@ class AppUpdateService {
       return launched;
     } catch (error) {
       task.errors.add(error.toString());
-      task.setPresentation(
-        pinned: true,
-        needsAttention: true,
-        message: '${'Update failed'.tl}\n$error',
-      );
+      task.setPresentation(pinned: true, needsAttention: true, message: '');
       _notify('${'Update failed'.tl}\n$error');
       return false;
     }
@@ -422,16 +413,13 @@ class AppUpdateService {
     } catch (_) {}
   }
 
-  static String _progressMessage(int received, int total) {
+  static String _progressLabel(int received, int total) {
     String bytes(int count) => count < 1024
         ? '$count B'
         : count < 1024 * 1024
         ? '${(count / 1024).toStringAsFixed(1)} KiB'
         : '${(count / (1024 * 1024)).toStringAsFixed(1)} MiB';
-    final percent = total > 0
-        ? (received / total * 100).clamp(0, 100).toStringAsFixed(0)
-        : '0';
-    return '${'Downloading'.tl} $percent% · ${bytes(received)} / ${bytes(total)}';
+    return '${bytes(received)} / ${bytes(total)}';
   }
 }
 

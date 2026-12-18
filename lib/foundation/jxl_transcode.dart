@@ -205,7 +205,7 @@ class JxlTranscodeService {
     if (!supported) return Future.value(null);
     return BackgroundTasks.instance.run<JxlTranscodeResult>(
       'jxl-transcode:${comic.comicType.value}:${comic.id}',
-      'Compressing to JPEG XL'.tl,
+      '${'Compressing to JPEG XL'.tl}: ${comic.title}',
       (task) async {
         final result = await transcodeComic(
           comic,
@@ -214,15 +214,21 @@ class JxlTranscodeService {
             task.update(
               completed: completed,
               total: total,
-              message: 'Compressing to JPEG XL (@done/@total)'.tlParams({
-                'done': '$completed',
-                'total': '$total',
-              }),
+              progressLabel: '$completed/$total',
             );
           },
         );
         for (final error in result.errors) {
           task.addError(error);
+        }
+        if (!result.cancelled && result.converted > 0) {
+          final saved = result.savedBytes > 0 ? result.savedBytes : 0;
+          task.update(
+            message: 'Compressed @count pages, saved @size'.tlParams({
+              'count': '${result.converted}',
+              'size': bytesToReadableString(saved),
+            }),
+          );
         }
         return result;
       },

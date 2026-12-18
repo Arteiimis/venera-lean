@@ -120,10 +120,52 @@ String _title(BackgroundTask task) {
 BuildContext _navigationContext(BuildContext context) =>
     Navigator.maybeOf(context) == null ? App.rootContext : context;
 
-/// A running task with a message already describes itself and its progress,
-/// so the generic status line above the bar would only repeat it.
-bool _showsStatus(BackgroundTask task) =>
-    !task.isRunning || task.cancelRequested || task.message.isEmpty;
+/// Only exceptional states need a text label; running jobs show their detail,
+/// progress and count, while completed jobs are implied by the check icon.
+String? _stateLabel(BackgroundTask task) {
+  if (task.isWaiting) return 'Waiting for approval'.tl;
+  if (task.isRunning && task.cancelRequested) return 'Cancelling'.tl;
+  if (task.status == BackgroundTaskStatus.cancelled) return 'Cancelled'.tl;
+  if (task.status == BackgroundTaskStatus.failed && task.errors.isEmpty) {
+    return 'Failed'.tl;
+  }
+  return null;
+}
+
+String? _detailText(BackgroundTask task) {
+  if (task.message.isEmpty) return null;
+  return task.message.tl;
+}
+
+String? _progressText(BackgroundTask task) {
+  final label = task.progressLabel;
+  if (label != null) return label;
+  final total = task.total;
+  if (total == null || total <= 0) return null;
+  return '${task.completed}/$total';
+}
+
+String _errorSummary(BackgroundTask task) {
+  final first = task.errors.first;
+  if (task.errors.length == 1) return first;
+  return '$first (+${task.errors.length - 1})';
+}
+
+Widget _taskProgress(BuildContext context, BackgroundTask task) {
+  final label = _progressText(task);
+  return Row(
+    children: [
+      Expanded(child: LinearProgressIndicator(value: task.progress)),
+      if (label != null) ...[
+        const SizedBox(width: 8),
+        Text(label, style: ts.secondary(context)),
+      ],
+    ],
+  );
+}
+
+TextStyle _errorStyle(BuildContext context) =>
+    ts.secondary(context).copyWith(color: Theme.of(context).colorScheme.error);
 
 String _status(BackgroundTask task) => switch (task.status) {
   BackgroundTaskStatus.running =>
@@ -213,50 +255,42 @@ Future<void> showBackgroundTask(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_showsStatus(task))
-                    Text(_status(task), style: ts.secondary(context)),
-                  const SizedBox(height: 12),
-                  if (task.isRunning)
-                    LinearProgressIndicator(value: task.progress),
-                  if (task.total != null && task.total! > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        '${task.completed}/${task.total}',
-                        style: ts.secondary(context),
-                      ),
-                    ),
-                  if (task.message.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: SelectableText(task.message.tl),
-                    ),
+                  if (_stateLabel(task) != null)
+                    Text(_stateLabel(task)!, style: ts.secondary(context)),
+                  if (_stateLabel(task) != null && _detailText(task) != null)
+                    const SizedBox(height: 8),
+                  if (_detailText(task) != null)
+                    SelectableText(_detailText(task)!),
+                  if (task.isRunning) ...[
+                    const SizedBox(height: 12),
+                    _taskProgress(context, task),
+                  ],
                   if (task.errors.isNotEmpty) ...[
                     const SizedBox(height: 12),
-                    Text(
-                      'Errors: @count'.tlParams({'count': task.errors.length}),
-                    ),
+                    if (task.errors.length > 1) ...[
+                      Text(
+                        'Errors: @count'.tlParams({
+                          'count': task.errors.length,
+                        }),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     TextButton.icon(
                       key: const Key('background-task-copy-errors'),
                       onPressed: () => Clipboard.setData(
                         ClipboardData(text: task.errors.join('\n\n')),
                       ),
-                      icon: const Icon(Icons.copy),
-                      label: Text('Copy all errors'.tl),
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: Text(
+                        task.errors.length == 1
+                            ? 'Copy'.tl
+                            : 'Copy all errors'.tl,
+                      ),
                     ),
-                    for (var i = 0; i < task.errors.length; i++)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: SelectableText(task.errors[i])),
-                          IconButton(
-                            tooltip: 'Copy'.tl,
-                            icon: const Icon(Icons.copy, size: 18),
-                            onPressed: () => Clipboard.setData(
-                              ClipboardData(text: task.errors[i]),
-                            ),
-                          ),
-                        ],
+                    for (final error in task.errors)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: SelectableText(error),
                       ),
                   ],
                 ],
@@ -354,14 +388,56 @@ Future<void> _showBackgroundTasks(
                             task.pinned &&
                             task.status == BackgroundTaskStatus.completed &&
                             task.onOpenResult != null;
+                        final state = _stateLabel(task);
+                        final detail = _detailText(task);
+                        final subtitle = <Widget>[];
+                        if (state != null) {
+                          subtitle.add(
+                            Text(state, style: ts.secondary(context)),
+                          );
+                        }
+                        if (detail != null) {
+                          if (subtitle.isNotEmpty) {
+                            subtitle.add(const SizedBox(height: 2));
+                          }
+                          subtitle.add(
+                            Text(
+                              detail,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }
+                        if (task.isRunning) {
+                          if (subtitle.isNotEmpty) {
+                            subtitle.add(const SizedBox(height: 6));
+                          }
+                          subtitle.add(_taskProgress(context, task));
+                        }
+                        if (task.errors.isNotEmpty) {
+                          if (subtitle.isNotEmpty) {
+                            subtitle.add(const SizedBox(height: 4));
+                          }
+                          subtitle.add(
+                            Text(
+                              _errorSummary(task),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: _errorStyle(context),
+                            ),
+                          );
+                        }
                         return ListTile(
                           leading: Icon(
                             task.isRunning
                                 ? Icons.sync
                                 : task.isWaiting
                                 ? Icons.hourglass_empty
-                                : task.status == BackgroundTaskStatus.failed
+                                : task.status == BackgroundTaskStatus.failed ||
+                                      task.errors.isNotEmpty
                                 ? Icons.error_outline
+                                : task.status == BackgroundTaskStatus.cancelled
+                                ? Icons.cancel_outlined
                                 : Icons.check_circle_outline,
                           ),
                           title: Text(
@@ -369,31 +445,12 @@ Future<void> _showBackgroundTasks(
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (_showsStatus(task))
-                                Text(
-                                  openResult
-                                      ? (task.resultLabel ?? 'View result').tl
-                                      : '${_status(task)}${task.total == null || task.total! <= 0 ? '' : '  ${task.completed}/${task.total}'}',
+                          subtitle: subtitle.isEmpty
+                              ? null
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: subtitle,
                                 ),
-                              if (task.isRunning)
-                                LinearProgressIndicator(value: task.progress),
-                              if (task.message.isNotEmpty)
-                                Text(
-                                  task.message.tl,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              if (task.errors.isNotEmpty)
-                                Text(
-                                  'Errors: @count'.tlParams({
-                                    'count': task.errors.length,
-                                  }),
-                                ),
-                            ],
-                          ),
                           trailing:
                               task.actionLabel != null && task.onAction != null
                               ? TextButton(
@@ -402,11 +459,17 @@ Future<void> _showBackgroundTasks(
                                   child: Text(task.actionLabel!.tl),
                                 )
                               : openResult
-                              ? IconButton(
-                                  tooltip: 'View task'.tl,
-                                  icon: const Icon(Icons.info_outline),
-                                  onPressed: () =>
-                                      showBackgroundTask(context, task),
+                              ? TextButton(
+                                  key: const Key(
+                                    'background-task-result-action',
+                                  ),
+                                  onPressed: () {
+                                    Navigator.of(context).pop();
+                                    task.onOpenResult?.call();
+                                  },
+                                  child: Text(
+                                    (task.resultLabel ?? 'View result').tl,
+                                  ),
                                 )
                               : null,
                           onTap: () {

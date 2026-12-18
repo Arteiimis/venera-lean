@@ -10,6 +10,8 @@ import 'package:venera/foundation/local.dart';
 import 'package:venera/network/download.dart';
 import 'package:venera/utils/archive_security.dart';
 
+import 'support/test_translations.dart';
+
 class _Source implements ComicSource {
   @override
   String get key => 'archive-limit-test';
@@ -44,6 +46,7 @@ Future<HttpServer> _serve(Uint8List body, List<String> methods) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(ensureTestTranslations);
 
   late Directory root;
   late Directory library;

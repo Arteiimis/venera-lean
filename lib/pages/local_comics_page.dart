@@ -1205,39 +1205,42 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
       final errors = <String>[];
       for (final comic in comics) {
         if (cancelled) break;
+        controller.setMessage(comic.title);
         final result = await JxlTranscodeService.transcodeComic(
           comic,
           isCancelled: () => cancelled,
           onProgress: (completed, total) {
-            controller.setMessage(
-              "Compressing to JPEG XL (@done/@total)".tlParams({
-                'done': '$completed',
-                'total': '$total',
-              }),
+            controller.setProgress(
+              total == 0 ? null : completed / total,
+              progressLabel: '$completed/$total',
             );
-            controller.setProgress(total == 0 ? null : completed / total);
           },
         );
         converted += result.converted;
         failed += result.failed;
         originalBytes += result.originalBytes;
         compressedBytes += result.compressedBytes;
-        errors.addAll(result.errors);
+        for (final error in result.errors) {
+          errors.add(error);
+          controller.addError(error);
+        }
       }
       if (cancelled) return;
-      if (converted == 0 && errors.isNotEmpty) {
-        throw errors.first;
-      }
       final saved = originalBytes - compressedBytes;
-      final message = "Compressed @count pages, saved @size".tlParams({
+      final summary = "Compressed @count pages, saved @size".tlParams({
         'count': '$converted',
         'size': bytesToReadableString(saved > 0 ? saved : 0),
       });
       if (mounted) {
         context.showMessage(
-          message: failed == 0 ? message : "$message ($failed failed)",
+          message: errors.isNotEmpty
+              ? converted == 0
+                    ? errors.first
+                    : "$summary ($failed failed)"
+              : summary,
         );
       }
+      controller.close(message: converted > 0 ? summary : '');
     } catch (error, stack) {
       controller.fail(error);
       Log.error('JXL Transcode', error, stack);
@@ -1257,10 +1260,16 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     var current = 0;
     var cancelled = false;
     Directory? staging;
+    final title = switch (ext) {
+      '.cbz' => 'Export as cbz'.tl,
+      '.pdf' => 'Export as pdf'.tl,
+      '.epub' => 'Export as epub'.tl,
+      _ => 'Export'.tl,
+    };
     final controller = showLoadingDialog(
       context,
       allowBackground: true,
-      message: "${"Exporting".tl} 0/${comics.length}",
+      message: title,
       withProgress: comics.length > 1,
       onCancel: () => cancelled = true,
     );
@@ -1276,8 +1285,12 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         );
         await export(comic, fileName);
         current++;
-        controller.setMessage("${"Exporting".tl} $current/${comics.length}");
-        controller.setProgress(current / comics.length);
+        if (comics.length > 1) {
+          controller.setProgress(
+            current / comics.length,
+            progressLabel: '$current/${comics.length}',
+          );
+        }
       }
       if (cancelled) return;
       if (comics.length == 1) {
@@ -1289,6 +1302,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         await ZipFile.compressFolderAsync(output.path, archive.path);
         if (cancelled) return;
         await saveFile(file: archive, filename: 'comics_export.zip');
+        controller.setMessage('');
       }
     } catch (error, stack) {
       controller.fail(error);

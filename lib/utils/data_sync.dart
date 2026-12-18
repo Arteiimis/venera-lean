@@ -271,7 +271,7 @@ class DataSync with ChangeNotifier {
         return const Res.error('Invalid WebDAV configuration');
       }
       if (config.isEmpty) {
-        task.update(message: 'WebDAV is not configured');
+        task.update(message: 'WebDAV is not configured.');
         return const Res(true);
       }
       String url = config[0];
@@ -333,7 +333,7 @@ class DataSync with ChangeNotifier {
             s,
           );
         }
-        task.update(completed: 3, message: 'Backup uploaded');
+        task.update(completed: 3, message: '');
         return const Res(true);
       } catch (e, s) {
         Log.error("Upload Data", e, s);
@@ -384,7 +384,7 @@ class DataSync with ChangeNotifier {
         return const Res.error('Invalid WebDAV configuration');
       }
       if (config.isEmpty) {
-        task.update(message: 'WebDAV is not configured');
+        task.update(message: 'WebDAV is not configured.');
         return const Res(true);
       }
       String url = config[0];
@@ -447,7 +447,7 @@ class DataSync with ChangeNotifier {
         task.update(
           completed: 3,
           message: skippedSources.isEmpty
-              ? 'Backup restored'
+              ? ''
               : 'Backup restored. Skipped empty source scripts: @files'
                     .tlParams({'files': skippedSources.join('\n')}),
         );

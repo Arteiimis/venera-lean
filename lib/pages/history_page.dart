@@ -145,24 +145,27 @@ class _HistoryPageState extends State<HistoryPage> {
 
   void _refreshHistory(History comic) {
     final key = 'history-refresh:${comic.type.value}:${comic.id}';
-    final result = BackgroundTasks.instance.run<void>(key, 'Refresh Info'.tl, (
-      task,
-    ) async {
-      task.update(completed: 0, total: 1, message: comic.title);
-      if (comic.type == ComicType.local) {
-        task.update(
-          completed: 1,
-          message: 'Local comics do not need refreshing'.tl,
+    final result = BackgroundTasks.instance.run<void>(
+      key,
+      '${'Refresh Info'.tl}: ${comic.title}',
+      (task) async {
+        task.update(completed: 0, total: 1);
+        if (comic.type == ComicType.local) {
+          task.update(
+            completed: 1,
+            message: 'Local comics do not need refreshing'.tl,
+          );
+          return;
+        }
+        await HistoryManager().refreshHistoryInfo(
+          comic,
+          isCancelled: () => task.cancelRequested,
+          onError: (reason) => task.addError('${comic.title}: $reason'),
         );
-        return;
-      }
-      await HistoryManager().refreshHistoryInfo(
-        comic,
-        isCancelled: () => task.cancelRequested,
-        onError: (reason) => task.addError('${comic.title}: $reason'),
-      );
-      if (!task.cancelRequested) task.update(completed: 1);
-    }, cancellable: true);
+        if (!task.cancelRequested) task.update(completed: 1);
+      },
+      cancellable: true,
+    );
     showBackgroundTask(context, BackgroundTasks.instance.latest(key)!);
     unawaited(
       result.catchError((Object error, StackTrace stack) {
@@ -175,7 +178,7 @@ class _HistoryPageState extends State<HistoryPage> {
     const key = 'history-refresh:all';
     final result = BackgroundTasks.instance.run<void>(
       key,
-      'Refreshing Histories'.tl,
+      'Refresh All Histories'.tl,
       (task) async {
         await for (final progress in HistoryManager().refreshAllHistoriesStream(
           isCancelled: () => task.cancelRequested,
@@ -185,13 +188,12 @@ class _HistoryPageState extends State<HistoryPage> {
           task.update(
             completed: progress.current,
             total: progress.total,
-            message:
-                'Refresh Completed: Success @success, Failed @failed, Skipped @skipped'
-                    .tlParams({
-                      'success': progress.success,
-                      'failed': progress.failed,
-                      'skipped': progress.skipped,
-                    }),
+            message: 'Success @success · Failed @failed · Skipped @skipped'
+                .tlParams({
+                  'success': progress.success,
+                  'failed': progress.failed,
+                  'skipped': progress.skipped,
+                }),
           );
         }
       },

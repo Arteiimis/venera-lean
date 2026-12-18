@@ -258,8 +258,11 @@ void registerJxlTests({bool device = false}) {
       );
       expect(task, isNotNull);
       expect(task!.status, BackgroundTaskStatus.completed);
+      expect(task.title, contains(comic.title));
       expect(task.total, 1);
       expect(task.completed, 1);
+      expect(task.message, isNotEmpty);
+      expect(task.message, isNot(contains('Compressing to JPEG XL')));
     } finally {
       await disposeJxlWorkspace(root);
     }

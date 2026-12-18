@@ -303,11 +303,15 @@ class SourceCheckManager extends ChangeNotifier {
             error: error.toString(),
           );
         }
-        final message = result.readable
-            ? 'Readable'.tl
-            : 'Check failed at @stage'.tlParams({'stage': result.stage.label});
-        task.update(message: message);
-        if (!result.readable) task.addError('$message\n${result.error ?? ""}');
+        if (result.readable) {
+          task.update(message: 'Readable'.tl);
+        } else {
+          final message = 'Check failed at @stage'.tlParams({
+            'stage': result.stage.label,
+          });
+          task.update(message: '');
+          task.addError('$message\n${result.error ?? ""}');
+        }
         return result;
       },
     );

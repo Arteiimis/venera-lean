@@ -22,6 +22,7 @@ class BackgroundTask extends ChangeNotifier {
   DateTime? finishedAt;
   BackgroundTaskStatus status = BackgroundTaskStatus.running;
   String message = '';
+  String? progressLabel;
   int completed = 0;
   int? total;
   final List<String> errors = [];
@@ -61,16 +62,30 @@ class BackgroundTask extends ChangeNotifier {
       ? null
       : (completed / total!).clamp(0.0, 1.0);
 
-  void update({int? completed, int? total, String? message}) {
+  void update({
+    int? completed,
+    int? total,
+    String? message,
+    String? progressLabel,
+  }) {
     if (!isRunning) return;
+    final nextLabel = progressLabel == null
+        ? this.progressLabel
+        : progressLabel.isEmpty
+        ? null
+        : progressLabel;
     if ((completed == null || completed == this.completed) &&
         (total == null || total == this.total) &&
-        (message == null || message == this.message)) {
+        (message == null || message == this.message) &&
+        nextLabel == this.progressLabel) {
       return;
     }
     if (completed != null) this.completed = completed;
     if (total != null) this.total = total;
     if (message != null) this.message = message;
+    if (progressLabel != null) {
+      this.progressLabel = progressLabel.isEmpty ? null : progressLabel;
+    }
     _notify();
   }
 
@@ -110,6 +125,9 @@ class BackgroundTask extends ChangeNotifier {
         : errors.isEmpty
         ? BackgroundTaskStatus.completed
         : BackgroundTaskStatus.failed;
+    if (status == BackgroundTaskStatus.cancelled && message == null) {
+      this.message = '';
+    }
     finishedAt = DateTime.now();
     onCancel = null;
     _notify();
@@ -118,9 +136,11 @@ class BackgroundTask extends ChangeNotifier {
   void fail(Object error) {
     if (!isRunning && !isWaiting) return;
     errors.add(error.toString());
+    message = '';
     status = cancelRequested
         ? BackgroundTaskStatus.cancelled
         : BackgroundTaskStatus.failed;
+    if (status == BackgroundTaskStatus.cancelled) message = '';
     finishedAt = DateTime.now();
     onCancel = null;
     _notify();

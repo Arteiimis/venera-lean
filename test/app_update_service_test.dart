@@ -195,8 +195,8 @@ void main() {
         downloader.progress!(i % 4, -1);
       }
       expect(notifications, lessThanOrEqualTo(10));
-      expect(task.message, contains('%'));
-      expect(task.message, contains(' B / 4 B'));
+      expect(task.message, isEmpty);
+      expect(task.progressLabel, contains(' B / 4 B'));
       task.requestCancel();
       await _finish(task);
     },

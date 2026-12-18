@@ -17,6 +17,7 @@ import 'package:venera/utils/file_type.dart';
 import 'package:venera/utils/image_extensions.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/archive_security.dart';
+import 'package:venera/utils/translations.dart';
 
 import 'file_downloader.dart';
 import 'download_page.dart';
@@ -54,6 +55,7 @@ abstract class DownloadTask with ChangeNotifier {
 
   int get completedUnits => 0;
   int? get totalUnits => null;
+  String? get progressLabel => null;
 
   void trackBackgroundTask({bool queued = false}) {
     if (_backgroundTask?.isRunning != true) {
@@ -73,7 +75,7 @@ abstract class DownloadTask with ChangeNotifier {
     final task = _backgroundTask;
     if (task == null) return;
     final progressMessage = task.cancelRequested
-        ? 'Cancelling...'
+        ? ''
         : queued
         ? 'Queued'
         : message;
@@ -82,6 +84,7 @@ abstract class DownloadTask with ChangeNotifier {
         completed: completedUnits,
         total: totalUnits,
         message: progressMessage,
+        progressLabel: progressLabel ?? '',
       );
     }
     if (awaitingArchiveLimitApproval) {
@@ -108,7 +111,7 @@ abstract class DownloadTask with ChangeNotifier {
   void completeBackgroundTask() {
     _updateBackgroundTask();
     _backgroundTask?.onCancel = null;
-    _backgroundTask?.finish(message: 'Download completed');
+    _backgroundTask?.finish(message: '');
   }
 
   /// Drops a parked entry's action so it cannot fire after the fact.
@@ -131,13 +134,13 @@ abstract class DownloadTask with ChangeNotifier {
     if (task == null || (!task.isRunning && !task.isWaiting)) return;
     task.cancelRequested = true;
     if (task.isRunning) {
-      task.update(message: 'Cancelling...');
+      task.update(message: '');
     }
   }
 
   void _finishBackgroundCancellation() {
     _backgroundTask?.onCancel = null;
-    _backgroundTask?.finish(message: 'Cancelled');
+    _backgroundTask?.finish();
   }
 
   @override
@@ -377,7 +380,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
 
   bool _isError = false;
 
-  String _message = "Fetching comic info...";
+  String _message = "Fetching comic info";
 
   String? _cover;
 
@@ -640,14 +643,6 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     _downloadedCount = _countDownloadedPagesOnDisk();
   }
 
-  String _formatDownloadProgressMessage() {
-    var message = "$_downloadedCount/$_totalCount";
-    if (_skippedImageCount > 0) {
-      message += " ($_skippedImageCount skipped)";
-    }
-    return message;
-  }
-
   Future<void> _writeSkippedImagePlaceholder(
     Directory saveTo,
     int index,
@@ -854,7 +849,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
   Future<void> _resume() async {
     if (_isRunning) return;
     _isError = false;
-    _message = "Resuming...";
+    _message = "Resuming";
     _isRunning = true;
     trackBackgroundTask();
     await _cancelPendingDownloads();
@@ -919,7 +914,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     await LocalManager().saveCurrentDownloadingTasks();
 
     if (_cover == null) {
-      _message = "Downloading cover...";
+      _message = "Downloading cover";
       notifyListeners();
       var res = await _runWithRetry(() async {
         Uint8List? data;
@@ -960,7 +955,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
             : _chapterIdsNeedingImageList().isNotEmpty);
     if (shouldFetchImages) {
       if (comic!.chapters == null) {
-        _message = "Fetching image list...";
+        _message = "Fetching image list";
         notifyListeners();
         var res = await _runWithRetry(() async {
           var r = await source.loadComicPages!(comicId, null);
@@ -988,7 +983,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
         var chaptersNeedingImageList = _chapterIdsNeedingImageList();
         int totalCpCount = chaptersNeedingImageList.length;
         for (var i in chaptersNeedingImageList) {
-          _message = "Fetching image list ($cpCount/$totalCpCount)...";
+          _message = "Fetching image list ($cpCount/$totalCpCount)";
           notifyListeners();
           var res = await _runWithRetry(() async {
             var r = await source.loadComicPages!(comicId, i);
@@ -1013,14 +1008,14 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
         }
       }
       _refreshTotalCount();
-      _message = _formatDownloadProgressMessage();
+      _message = "";
       notifyListeners();
       await LocalManager().saveCurrentDownloadingTasks();
     } else {
       _refreshTotalCount();
     }
     _refreshDownloadedCountFromDisk();
-    _message = _formatDownloadProgressMessage();
+    _message = "";
     notifyListeners();
 
     if (!_isRunning) return;
@@ -1042,7 +1037,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       while (_index < images.length) {
         if (downloadedPages.contains(_index)) {
           _index++;
-          _message = _formatDownloadProgressMessage();
+          _message = "";
           LocalManager().scheduleCurrentDownloadingTasksSave();
           continue;
         }
@@ -1066,7 +1061,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
         _index++;
         _downloadedCount++;
         downloadedPages.add(task.index);
-        _message = _formatDownloadProgressMessage();
+        _message = "";
         _updateBackgroundTask();
         LocalManager().scheduleCurrentDownloadingTasksSave();
       }
@@ -1463,7 +1458,7 @@ class ArchiveDownloadTask extends DownloadTask {
 
   File get _archiveStatusFile => File('${_archiveFile.path}.download');
 
-  String _message = "Fetching comic info...";
+  String _message = "Fetching comic info";
 
   bool _isRunning = false;
 
@@ -1489,10 +1484,10 @@ class ArchiveDownloadTask extends DownloadTask {
     _pendingLimitBytes = 0;
   }
 
-  void _finishWaitingBackgroundTask(String message) {
+  void _finishWaitingBackgroundTask() {
     final task = _backgroundTask;
     if (task == null || !task.isWaiting) return;
-    task.finish(message: message);
+    task.finish(message: '');
   }
 
   Future<void> _cleanupCreatedDirectory() async {
@@ -1598,6 +1593,14 @@ class ArchiveDownloadTask extends DownloadTask {
   int? get totalUnits => _expectedBytes > 0 ? _expectedBytes : null;
 
   @override
+  String? get progressLabel {
+    if (_currentBytes <= 0 && _expectedBytes <= 0) return null;
+    if (_expectedBytes <= 0) return bytesToReadableString(_currentBytes);
+    return '${bytesToReadableString(_currentBytes)} / '
+        '${bytesToReadableString(_expectedBytes)}';
+  }
+
+  @override
   void resume() {
     _runSerialized(_resume, _setError);
   }
@@ -1608,7 +1611,7 @@ class ArchiveDownloadTask extends DownloadTask {
     }
     _isError = false;
     _isRunning = true;
-    _message = "Downloading...";
+    _message = "Downloading";
     trackBackgroundTask();
     notifyListeners();
 
@@ -1626,8 +1629,6 @@ class ArchiveDownloadTask extends DownloadTask {
       await for (var status in _downloader!.start()) {
         _currentBytes = status.downloadedBytes;
         _expectedBytes = status.totalBytes;
-        _message =
-            "${bytesToReadableString(_currentBytes)}/${bytesToReadableString(_expectedBytes)}";
         _speed = status.bytesPerSecond;
         isDownloaded = status.isFinished;
         notifyListeners();
@@ -1713,7 +1714,7 @@ class ArchiveDownloadTask extends DownloadTask {
       return false;
     }
 
-    _message = 'Extracting archive...';
+    _message = 'Extracting archive';
     notifyListeners();
     try {
       final extracting = _extractArchive(
@@ -1755,9 +1756,10 @@ class ArchiveDownloadTask extends DownloadTask {
     _pendingLimitBytes = inspection.limitFor(limits, kind);
     _isRunning = false;
     _isError = false;
-    _message =
-        'Archive needs ${bytesToReadableString(_pendingRequiredBytes)} '
-        '(${bytesToReadableString(_pendingLimitBytes)} allowed)';
+    _message = 'Archive expands to @size, above the @limit limit'.tlParams({
+      'size': bytesToReadableString(_pendingRequiredBytes),
+      'limit': bytesToReadableString(_pendingLimitBytes),
+    });
     notifyListeners();
   }
 
@@ -1771,7 +1773,7 @@ class ArchiveDownloadTask extends DownloadTask {
     _clearLimitApproval();
     _oneOffLimits = oneOff;
     _clearBackgroundAction();
-    _finishWaitingBackgroundTask('Approved');
+    _finishWaitingBackgroundTask();
     _runSerialized(_continueExtraction, _setError);
   }
 
@@ -1781,7 +1783,7 @@ class ArchiveDownloadTask extends DownloadTask {
     final archiveFile = _archiveFile;
     _isError = false;
     _isRunning = true;
-    _message = "Extracting archive...";
+    _message = "Extracting archive";
     trackBackgroundTask();
     notifyListeners();
 

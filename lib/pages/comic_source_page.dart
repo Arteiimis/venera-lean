@@ -50,7 +50,7 @@ class ComicSourcePage extends StatelessWidget {
       '${"Update".tl}: ${source.name}',
       (task) async {
         if (task.cancelRequested) return false;
-        task.update(total: 1, message: source.name);
+        task.update(total: 1);
         try {
           final updated = await _updateSource(
             source,
@@ -61,10 +61,7 @@ class ComicSourcePage extends StatelessWidget {
           if (!updated && !task.cancelRequested) {
             task.addError("Update was not applied".tl);
           }
-          task.update(
-            completed: updated ? 1 : 0,
-            message: updated ? "Updated".tl : "Update was not applied".tl,
-          );
+          task.update(completed: updated ? 1 : 0);
           return updated;
         } finally {
           task.onCancel = null;
@@ -246,7 +243,7 @@ class ComicSourcePage extends StatelessWidget {
       );
       task.update(
         message: count < 0
-            ? "Network error".tl
+            ? ''
             : '@n source updates available'.tlParams({'n': count}),
       );
       if (count > 0) {

@@ -239,7 +239,7 @@ void main() {
       })!;
       final scanned = Completer<void>();
       task.addListener(() {
-        if (task.message == '1/2' && !scanned.isCompleted) {
+        if (task.progress == 0.5 && !scanned.isCompleted) {
           expect(task.toJson()['chapter'], 0);
           expect(task.toJson()['index'], 0);
           expect(task.progress, 0.5);

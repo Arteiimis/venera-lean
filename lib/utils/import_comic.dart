@@ -68,7 +68,7 @@ class ImportComic {
       App.rootContext,
       allowCancel: false,
       allowBackground: true,
-      message: 'Importing'.tl,
+      message: 'Import Comics'.tl,
     );
     try {
       final comic = await CBZ.import(File(file.path));
@@ -129,7 +129,7 @@ class ImportComic {
       App.rootContext,
       allowCancel: false,
       allowBackground: true,
-      message: 'Importing'.tl,
+      message: 'Import Comics'.tl,
       withProgress: true,
     );
     try {
@@ -147,7 +147,10 @@ class ImportComic {
           controller.addError('${file.name}: $error');
           Log.error('Import Comic', error, stack);
         }
-        controller.setProgress((i + 1) / files.length);
+        controller.setProgress(
+          (i + 1) / files.length,
+          progressLabel: '${i + 1}/${files.length}',
+        );
       }
       if (comics.isEmpty) {
         controller.addError('No valid comics found'.tl);
@@ -180,7 +183,7 @@ class ImportComic {
     var controller = showLoadingDialog(
       App.rootContext,
       allowBackground: true,
-      message: 'Importing'.tl,
+      message: 'Import Comics'.tl,
       onCancel: () {
         cancelled = true;
       },
@@ -310,7 +313,7 @@ class ImportComic {
       App.rootContext,
       allowCancel: false,
       allowBackground: true,
-      message: 'Importing'.tl,
+      message: 'Import Comics'.tl,
     );
     try {
       if (single) {
@@ -345,7 +348,7 @@ class ImportComic {
     var controller = showLoadingDialog(
       App.rootContext,
       allowBackground: true,
-      message: 'Importing'.tl,
+      message: 'Import Comics'.tl,
       onCancel: () {
         cancelled = true;
       },
@@ -573,7 +576,7 @@ class ImportComic {
       App.rootContext,
       allowCancel: false,
       allowBackground: true,
-      message: 'Importing'.tl,
+      message: 'Import Comics'.tl,
     );
     try {
       if (isCancelled?.call() == true) return false;

@@ -250,4 +250,48 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('a running task message replaces the generic status line', (
+    tester,
+  ) async {
+    final task = BackgroundTasks.instance.start(
+      'compress-progress',
+      'Compressing to JPEG XL',
+    );
+    task.update(completed: 3, total: 10, message: 'Compressing page 3 of 10');
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Compressing page 3 of 10'), findsOneWidget);
+    expect(find.textContaining('Running in background'), findsNothing);
+
+    await tester.tap(find.text('Compressing to JPEG XL'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Compressing page 3 of 10'), findsWidgets);
+    expect(find.textContaining('Running in background'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('background-task-continue')));
+    await tester.pumpAndSettle();
+    App.rootNavigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    task.finish();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a running task without a message keeps the status line', (
+    tester,
+  ) async {
+    final task = BackgroundTasks.instance.start('silent-progress', 'Silent job')
+      ..update(completed: 1, total: 4);
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Running in background'), findsOneWidget);
+    expect(find.textContaining('1/4'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    task.finish();
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -120,6 +120,11 @@ String _title(BackgroundTask task) {
 BuildContext _navigationContext(BuildContext context) =>
     Navigator.maybeOf(context) == null ? App.rootContext : context;
 
+/// A running task with a message already describes itself and its progress,
+/// so the generic status line above the bar would only repeat it.
+bool _showsStatus(BackgroundTask task) =>
+    !task.isRunning || task.cancelRequested || task.message.isEmpty;
+
 String _status(BackgroundTask task) => switch (task.status) {
   BackgroundTaskStatus.running =>
     task.cancelRequested
@@ -208,7 +213,8 @@ Future<void> showBackgroundTask(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_status(task), style: ts.secondary(context)),
+                  if (_showsStatus(task))
+                    Text(_status(task), style: ts.secondary(context)),
                   const SizedBox(height: 12),
                   if (task.isRunning)
                     LinearProgressIndicator(value: task.progress),
@@ -366,11 +372,12 @@ Future<void> _showBackgroundTasks(
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                openResult
-                                    ? (task.resultLabel ?? 'View result').tl
-                                    : '${_status(task)}${task.total == null || task.total! <= 0 ? '' : '  ${task.completed}/${task.total}'}',
-                              ),
+                              if (_showsStatus(task))
+                                Text(
+                                  openResult
+                                      ? (task.resultLabel ?? 'View result').tl
+                                      : '${_status(task)}${task.total == null || task.total! <= 0 ? '' : '  ${task.completed}/${task.total}'}',
+                                ),
                               if (task.isRunning)
                                 LinearProgressIndicator(value: task.progress),
                               if (task.message.isNotEmpty)

@@ -6,6 +6,7 @@ import 'package:venera/components/window_frame.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
+import 'package:venera/foundation/jxl_transcode.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/res.dart';
 import 'package:venera/pages/comic_details_page/comic_page.dart';
@@ -69,11 +70,15 @@ void main() {
     await tester.tap(find.text('Re-download'));
     await tester.pumpAndSettle();
     expect(find.text('Download Selected'), findsOneWidget);
-    expect(find.text('Convert to JPEG XL'), findsOneWidget);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-    await tester.tap(find.byType(Switch));
-    await tester.pump();
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    if (JxlTranscodeService.supported) {
+      expect(find.text('Convert to JPEG XL'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    } else {
+      expect(find.byType(Switch), findsNothing);
+    }
     final tile = tester.widget<CheckboxListTile>(
       find.byType(CheckboxListTile).first,
     );

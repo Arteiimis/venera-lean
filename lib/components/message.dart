@@ -128,6 +128,13 @@ void showDialogMessage(BuildContext context, String title, String message) {
   );
 }
 
+const _confirmDialogAnimation = AnimationStyle(
+  duration: Duration(milliseconds: 200),
+  reverseDuration: Duration(milliseconds: 220),
+  curve: Curves.easeOutCubic,
+  reverseCurve: Curves.easeInOut,
+);
+
 Future<void> showConfirmDialog({
   required BuildContext context,
   required String title,
@@ -135,24 +142,26 @@ Future<void> showConfirmDialog({
   required void Function() onConfirm,
   String confirmText = "Confirm",
   Color? btnColor,
-}) {
-  return showDialog(
+}) async {
+  final confirmed = await showDialog<bool>(
     context: context,
+    animationStyle: _confirmDialogAnimation,
     builder: (context) => ContentDialog(
       title: title,
       content: Text(content).paddingHorizontal(16).paddingVertical(8),
       actions: [
         FilledButton(
-          onPressed: () {
-            context.pop();
-            onConfirm();
-          },
+          onPressed: () => context.pop(true),
           style: FilledButton.styleFrom(backgroundColor: btnColor),
           child: Text(confirmText.tl),
         ),
       ],
     ),
   );
+  if (confirmed == true) {
+    await Future<void>.delayed(_confirmDialogAnimation.reverseDuration!);
+    onConfirm();
+  }
 }
 
 class LoadingDialogController extends ChangeNotifier {

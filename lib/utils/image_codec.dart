@@ -57,8 +57,8 @@ Future<ui.Codec> decodeImageBytes(
   }
 }
 
-/// libjxl decoding is CPU bound, so it runs in a short-lived isolate and hands
-/// the pixels back without a copy.
+/// Decodes JPEG XL through a persistent worker isolate so the loaded library,
+/// native bindings and libjxl thread pool survive between pages.
 Future<ui.Codec> _jxlCodec(
   Uint8List bytes,
   ImageDecoderCallback decode,
@@ -69,25 +69,168 @@ Future<ui.Codec> _jxlCodec(
   final customDecode =
       decode != ui.instantiateImageCodecWithSize &&
       decode != PaintingBinding.instance.instantiateImageCodecWithSize;
-  final message = await Isolate.run(() {
-    final image = decodeJxl(bytes);
-    return <Object?>[
-      TransferableTypedData.fromList([
-        customDecode
-            ? _encodePng(image.rgba, image.width, image.height)
-            : _premultiply(image.rgba),
-      ]),
-      image.width,
-      image.height,
-      0,
-    ];
-  });
-  final frame = _DecodedFrame(message);
+  final result = await _JxlStillWorker.instance.decode(
+    bytes,
+    encodePng: customDecode,
+  );
+  final frame = _DecodedFrame([result[0], result[1], result[2], 0]);
+  return _jxlFrameCodec(frame, customDecode, decode, getTargetSize);
+}
+
+Future<ui.Codec> _jxlFrameCodec(
+  _DecodedFrame frame,
+  bool customDecode,
+  ImageDecoderCallback decode,
+  ui.TargetImageSizeCallback? getTargetSize,
+) async {
   if (!customDecode) {
     return _rawCodec(frame, getTargetSize?.call(frame.width, frame.height));
   }
   final buffer = await ui.ImmutableBuffer.fromUint8List(frame.bytes);
   return decode(buffer, getTargetSize: getTargetSize);
+}
+
+class _JxlStillWorker {
+  _JxlStillWorker._();
+  static final _JxlStillWorker instance = _JxlStillWorker._();
+
+  SendPort? _commands;
+  ReceivePort? _port;
+  Future<SendPort>? _starting;
+  int _nextId = 0;
+  final Map<int, Completer<List<dynamic>>> _pending = {};
+
+  Future<SendPort> _ensureStarted() {
+    final existing = _commands;
+    if (existing != null) return Future.value(existing);
+    final starting = _starting;
+    if (starting != null) return starting;
+    final future = _spawn();
+    _starting = future;
+    return future;
+  }
+
+  Future<SendPort> _spawn() async {
+    final port = ReceivePort();
+    final ready = Completer<SendPort>();
+    _port = port;
+    port.listen((message) {
+      if (message is SendPort) {
+        _commands = message;
+        if (!ready.isCompleted) ready.complete(message);
+        return;
+      }
+      if (message is! List || message.isEmpty) return;
+      if (message[0] == 'idle') {
+        if (_pending.isEmpty && identical(_port, port)) {
+          final commands = _commands;
+          _commands = null;
+          _starting = null;
+          _port = null;
+          port.close();
+          commands?.send('exit');
+        }
+        return;
+      }
+      final id = message[0] as int;
+      final completer = _pending.remove(id);
+      if (completer == null) return;
+      if (message[1] != null) {
+        completer.completeError(
+          JxlDecodeException(message[1] as String),
+          StackTrace.fromString(message[2] as String? ?? ''),
+        );
+      } else {
+        completer.complete(message[2] as List<dynamic>);
+      }
+    });
+    try {
+      await Isolate.spawn(
+        _jxlStillWorkerMain,
+        port.sendPort,
+        debugName: 'JXL decoder',
+      );
+      final commands = await ready.future;
+      _starting = null;
+      return commands;
+    } catch (_) {
+      _starting = null;
+      if (identical(_port, port)) _port = null;
+      port.close();
+      rethrow;
+    }
+  }
+
+  Future<List<dynamic>> decode(
+    Uint8List bytes, {
+    required bool encodePng,
+  }) async {
+    final commands = await _ensureStarted();
+    final id = _nextId++;
+    final completer = Completer<List<dynamic>>();
+    _pending[id] = completer;
+    commands.send([
+      id,
+      TransferableTypedData.fromList([bytes]),
+      encodePng,
+    ]);
+    return completer.future;
+  }
+}
+
+void _jxlStillWorkerMain(SendPort parent) {
+  final commands = ReceivePort();
+  parent.send(commands.sendPort);
+  Timer? idle;
+  void scheduleIdle() {
+    idle?.cancel();
+    idle = Timer(const Duration(seconds: 10), () => parent.send(['idle']));
+  }
+
+  commands.listen((message) {
+    idle?.cancel();
+    if (message == 'exit') {
+      releaseJxlResources();
+      commands.close();
+      Isolate.exit();
+    }
+    final request = message as List;
+    final id = request[0] as int;
+    try {
+      final bytes = (request[1] as TransferableTypedData)
+          .materialize()
+          .asUint8List();
+      final encodePng = request[2] as bool;
+      parent.send([id, null, _decodeJxlStill(bytes, encodePng)]);
+    } catch (error, stack) {
+      parent.send([id, '$error', '$stack']);
+    }
+    scheduleIdle();
+  });
+  scheduleIdle();
+}
+
+List<dynamic> _decodeJxlStill(Uint8List bytes, bool encodePng) {
+  final decoder = openJxlFrameDecoder(bytes);
+  try {
+    final frame = decoder.nextFrame();
+    if (frame == null) {
+      throw JxlDecodeException('no frame in input');
+    }
+    var pixels = frame.rgba;
+    if (encodePng) {
+      pixels = _encodePng(pixels, frame.width, frame.height);
+    } else if (decoder.hasAlpha) {
+      pixels = _premultiply(pixels);
+    }
+    return [
+      TransferableTypedData.fromList([pixels]),
+      frame.width,
+      frame.height,
+    ];
+  } finally {
+    decoder.dispose();
+  }
 }
 
 /// `ui.PixelFormat.rgba8888` is premultiplied, libjxl hands out straight alpha.

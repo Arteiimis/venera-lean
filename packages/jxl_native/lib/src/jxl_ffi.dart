@@ -26,7 +26,17 @@ class JxlEncodeException implements Exception {
 
 /// A decoded frame as interleaved straight RGBA8888.
 class JxlImage {
-  const JxlImage(this.width, this.height, this.rgba);
+  const JxlImage(this.width, this.height, this.rgba, {this.hasAlpha = true});
+
+  final int width;
+  final int height;
+  final Uint8List rgba;
+  final bool hasAlpha;
+}
+
+/// One frame of a JPEG XL still.
+class JxlDecodedFrame {
+  const JxlDecodedFrame(this.width, this.height, this.rgba);
 
   final int width;
   final int height;
@@ -102,6 +112,11 @@ class JxlNative {
               int,
             )
           >('JxlDecoderSetImageOutBuffer'),
+      _decSetParallelRunner = lib
+          .lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Void>),
+            int Function(Pointer<Void>, Pointer<Void>, Pointer<Void>)
+          >('JxlDecoderSetParallelRunner'),
       _encCreate = lib
           .lookupFunction<
             Pointer<Void> Function(Pointer<Void>),
@@ -219,6 +234,8 @@ class JxlNative {
     int,
   )
   _setImageOutBuffer;
+  final int Function(Pointer<Void>, Pointer<Void>, Pointer<Void>)
+  _decSetParallelRunner;
   final Pointer<Void> Function(Pointer<Void>) _encCreate;
   final void Function(Pointer<Void>) _encDestroy;
   final int Function(Pointer<Void>, Pointer<Void>, Pointer<Void>)
@@ -249,6 +266,7 @@ class JxlNative {
   void Function(Pointer<Void>)? _runnerDestroy;
   Pointer<NativeFunction<_ParallelRunnerNative>>? _runnerFunction;
   int Function()? _runnerDefaultThreads;
+  Pointer<Void> _runner = nullptr;
 
   static JxlNative? _instance;
   static String? _unavailableReason;
@@ -302,100 +320,72 @@ class JxlNative {
     }
   }
 
+  Pointer<Void> _acquireRunner(int threads) {
+    if (_runner != nullptr) return _runner;
+    final create = _runnerCreate;
+    if (create == null || _runnerFunction == null) return nullptr;
+    final workers = threads > 0
+        ? threads
+        : (_runnerDefaultThreads?.call() ?? 0);
+    if (workers <= 0) return nullptr;
+    final runner = create(nullptr, workers.clamp(1, 8));
+    if (runner != nullptr) _runner = runner;
+    return _runner;
+  }
+
+  /// Destroys the worker threads of the shared runner; only call once no
+  /// encoder or decoder of this isolate is using it any more.
+  void releaseResources() {
+    final runner = _runner;
+    if (runner != nullptr) {
+      _runnerDestroy?.call(runner);
+      _runner = nullptr;
+    }
+  }
+
   /// Why [instance] is `null`, for logs and error messages.
   static String? get unavailableReason => _unavailableReason;
 
   /// Decodes the first frame of a JPEG XL codestream or container.
   JxlImage decode(Uint8List bytes) {
-    if (bytes.isEmpty) throw JxlDecodeException('empty input');
-    final decoder = _create(nullptr);
-    if (decoder == nullptr) {
-      throw JxlDecodeException('JxlDecoderCreate returned null');
-    }
-    Pointer<_JxlPixelFormat>? format;
-    Pointer<Uint8>? output;
-    Pointer<Uint8>? input;
+    final decoder = openFrameDecoder(bytes);
     try {
-      _check(
-        _subscribeEvents(decoder, _eventBasicInfo | _eventFullImage),
-        'subscribe events',
-      );
-      input = calloc<Uint8>(bytes.length);
-      input.asTypedList(bytes.length).setAll(0, bytes);
-      _check(_setInput(decoder, input, bytes.length), 'set input');
-      _closeInput(decoder);
-
-      var width = 0;
-      var height = 0;
-      while (true) {
-        final status = _processInput(decoder);
-        switch (status) {
-          case _eventBasicInfo:
-            final info = calloc<Uint8>(_basicInfoBytes);
-            try {
-              _check(_getBasicInfo(decoder, info), 'basic info');
-              final fields = info.cast<Uint32>();
-              width = fields[1];
-              height = fields[2];
-            } finally {
-              calloc.free(info);
-            }
-            if (width <= 0 || height <= 0) {
-              throw JxlDecodeException('invalid dimensions ${width}x$height');
-            }
-            format = calloc<_JxlPixelFormat>();
-            format.ref
-              ..numChannels = 4
-              ..dataType = _typeUint8
-              ..endianness = _nativeEndian
-              ..align = 0;
-            final sizePointer = calloc<IntPtr>();
-            try {
-              _check(
-                _imageOutBufferSize(decoder, format, sizePointer),
-                'output buffer size',
-              );
-              final size = sizePointer.value;
-              if (size != width * height * 4) {
-                throw JxlDecodeException(
-                  'unexpected buffer size $size for ${width}x$height RGBA',
-                );
-              }
-              output = calloc<Uint8>(size);
-              _check(
-                _setImageOutBuffer(decoder, format, output, size),
-                'set output buffer',
-              );
-            } finally {
-              calloc.free(sizePointer);
-            }
-          case _statusNeedImageOutBuffer:
-            // The buffer is already registered at JXL_DEC_BASIC_INFO.
-            continue;
-          case _eventFullImage || _statusSuccess:
-            if (output == null) {
-              throw JxlDecodeException('no pixel buffer produced');
-            }
-            return JxlImage(
-              width,
-              height,
-              Uint8List.fromList(output.asTypedList(width * height * 4)),
-            );
-          case _statusNeedMoreInput:
-            throw JxlDecodeException('truncated codestream');
-          case _eventColorEncoding:
-          case _eventFrame:
-            continue;
-          default:
-            throw JxlDecodeException('decoder status $status');
-        }
+      final frame = decoder.nextFrame();
+      if (frame == null) {
+        throw JxlDecodeException('no frame in input');
       }
+      return JxlImage(
+        frame.width,
+        frame.height,
+        frame.rgba,
+        hasAlpha: decoder.hasAlpha,
+      );
     } finally {
-      _destroy(decoder);
-      if (input != null) calloc.free(input);
-      if (output != null) calloc.free(output);
-      if (format != null) calloc.free(format);
+      decoder.dispose();
     }
+  }
+
+  JxlFrameDecoder openFrameDecoder(Uint8List bytes) {
+    return JxlFrameDecoder._(this, bytes);
+  }
+
+  JxlEncoderSession openEncoder({
+    required int width,
+    required int height,
+    double distance = 1.0,
+    int effort = 7,
+    int decodingSpeed = 0,
+    int threads = 0,
+  }) {
+    return JxlEncoderSession._(
+      this,
+      width: width,
+      height: height,
+      distance: distance,
+      effort: effort,
+      decodingSpeed: decodingSpeed,
+      threads: threads,
+    );
   }
 
   void _check(int status, String step) {
@@ -427,46 +417,71 @@ class JxlNative {
         'got ${rgba.length}',
       );
     }
-    final encoder = _encCreate(nullptr);
+    final session = openEncoder(
+      width: width,
+      height: height,
+      distance: distance,
+      effort: effort,
+      decodingSpeed: decodingSpeed,
+      threads: threads,
+    );
+    try {
+      session.addFrame(rgba);
+      return session.finish();
+    } finally {
+      session.dispose();
+    }
+  }
+
+  void _checkEncode(int status, String step) {
+    if (status == _statusSuccess) return;
+    throw JxlEncodeException('$step failed with status $status');
+  }
+}
+
+/// An open libjxl encoder that accepts one image frame.
+///
+/// Buffers are owned by the session; call [dispose] in a `finally` block.
+class JxlEncoderSession {
+  JxlEncoderSession._(
+    this._native, {
+    required int width,
+    required int height,
+    required double distance,
+    required int effort,
+    required int decodingSpeed,
+    required int threads,
+  }) : _width = width,
+       _height = height,
+       _size = width * height * 4 {
+    if (width <= 0 || height <= 0) {
+      throw JxlEncodeException('invalid dimensions ${width}x$height');
+    }
+    final encoder = _native._encCreate(nullptr);
     if (encoder == nullptr) {
       throw JxlEncodeException('JxlEncoderCreate returned null');
     }
-    Pointer<Void> runner = nullptr;
-    Pointer<Uint8>? pixels;
-    Pointer<Uint8>? info;
-    Pointer<Uint8>? color;
-    Pointer<Uint8>? header;
-    Pointer<_JxlPixelFormat>? format;
-    Pointer<Uint8>? output;
-    Pointer<Pointer<Uint8>>? nextOut;
-    Pointer<IntPtr>? availOut;
+    _encoder = encoder;
     try {
-      final create = _runnerCreate;
-      final runnerFn = _runnerFunction;
-      if (create != null && runnerFn != null) {
-        final workers = threads > 0
-            ? threads
-            : (_runnerDefaultThreads?.call() ?? 0);
-        if (workers > 0) {
-          runner = create(nullptr, workers.clamp(1, 8));
-          if (runner != nullptr) {
-            _checkEncode(
-              _encSetParallelRunner(encoder, runnerFn.cast<Void>(), runner),
-              'set parallel runner',
-            );
-          }
-        }
+      final runner = _native._acquireRunner(threads);
+      final runnerFn = _native._runnerFunction;
+      if (runner != nullptr && runnerFn != null) {
+        _native._checkEncode(
+          _native._encSetParallelRunner(encoder, runnerFn.cast<Void>(), runner),
+          'set parallel runner',
+        );
       }
-      final settings = _encFrameSettingsCreate(encoder, nullptr);
+      final settings = _native._encFrameSettingsCreate(encoder, nullptr);
       if (settings == nullptr) {
         throw JxlEncodeException('JxlEncoderFrameSettingsCreate returned null');
       }
-      _checkEncode(
-        _encFrameSettingsSetOption(settings, _optionEffort, effort),
+      _settings = settings;
+      _native._checkEncode(
+        _native._encFrameSettingsSetOption(settings, _optionEffort, effort),
         'effort',
       );
-      _checkEncode(
-        _encFrameSettingsSetOption(
+      _native._checkEncode(
+        _native._encFrameSettingsSetOption(
           settings,
           _optionDecodingSpeed,
           decodingSpeed,
@@ -474,16 +489,20 @@ class JxlNative {
         'decoding speed',
       );
       final lossless = distance <= 0;
-      _checkEncode(
-        _encSetFrameDistance(settings, lossless ? 0.0 : distance),
+      _native._checkEncode(
+        _native._encSetFrameDistance(settings, lossless ? 0.0 : distance),
         'frame distance',
       );
       if (lossless) {
-        _checkEncode(_encSetFrameLossless(settings, 1), 'lossless');
+        _native._checkEncode(
+          _native._encSetFrameLossless(settings, 1),
+          'lossless',
+        );
       }
 
-      info = calloc<Uint8>(_basicInfoBytes);
-      _encInitBasicInfo(info);
+      final info = calloc<Uint8>(_basicInfoBytes);
+      _info = info;
+      _native._encInitBasicInfo(info);
       final fields = info.cast<Uint32>();
       fields[_indexXsize] = width;
       fields[_indexYsize] = height;
@@ -494,68 +513,323 @@ class JxlNative {
       fields[_indexAlphaBits] = 8;
       fields[_indexAlphaExponentBits] = 0;
       fields[_indexAlphaPremultiplied] = 0;
-      _checkEncode(_encSetBasicInfo(encoder, info), 'basic info');
+      _native._checkEncode(
+        _native._encSetBasicInfo(encoder, info),
+        'basic info',
+      );
 
-      color = calloc<Uint8>(_colorEncodingBytes);
-      _colorSetToSrgb(color, 0);
-      _checkEncode(_encSetColorEncoding(encoder, color), 'color encoding');
+      final color = calloc<Uint8>(_colorEncodingBytes);
+      _color = color;
+      _native._colorSetToSrgb(color, 0);
+      _native._checkEncode(
+        _native._encSetColorEncoding(encoder, color),
+        'color encoding',
+      );
 
-      header = calloc<Uint8>(_frameHeaderBytes);
-      _encInitFrameHeader(header);
-      _checkEncode(_encSetFrameHeader(settings, header), 'frame header');
-
-      format = calloc<_JxlPixelFormat>();
+      _header = calloc<Uint8>(_frameHeaderBytes);
+      final format = calloc<_JxlPixelFormat>();
+      _format = format;
       format.ref
         ..numChannels = 4
         ..dataType = _typeUint8
         ..endianness = _nativeEndian
         ..align = 0;
-      pixels = calloc<Uint8>(rgba.length);
-      pixels.asTypedList(rgba.length).setAll(0, rgba);
-      _checkEncode(
-        _encAddImageFrame(settings, format, pixels, rgba.length),
-        'add image frame',
-      );
-      _encCloseInput(encoder);
-
-      output = calloc<Uint8>(_outputChunk);
-      nextOut = calloc<Pointer<Uint8>>();
-      availOut = calloc<IntPtr>();
-      final builder = BytesBuilder(copy: false);
-      while (true) {
-        nextOut.value = output;
-        availOut.value = _outputChunk;
-        final status = _encProcessOutput(encoder, nextOut, availOut);
-        final produced = _outputChunk - availOut.value;
-        if (produced > 0) {
-          builder.add(Uint8List.fromList(output.asTypedList(produced)));
-        }
-        if (status == _statusSuccess) break;
-        if (status == _encNeedMoreOutput) continue;
-        throw JxlEncodeException('encoder status $status');
-      }
-      final encoded = builder.takeBytes();
-      if (encoded.isEmpty) {
-        throw JxlEncodeException('encoder produced no output');
-      }
-      return encoded;
-    } finally {
-      if (runner != nullptr) _runnerDestroy?.call(runner);
-      _encDestroy(encoder);
-      if (pixels != null) calloc.free(pixels);
-      if (info != null) calloc.free(info);
-      if (color != null) calloc.free(color);
-      if (header != null) calloc.free(header);
-      if (format != null) calloc.free(format);
-      if (output != null) calloc.free(output);
-      if (nextOut != null) calloc.free(nextOut);
-      if (availOut != null) calloc.free(availOut);
+      _pixels = calloc<Uint8>(_size);
+      _output = calloc<Uint8>(_outputChunk);
+      _nextOut = calloc<Pointer<Uint8>>();
+      _availOut = calloc<IntPtr>();
+    } catch (_) {
+      dispose();
+      rethrow;
     }
   }
 
-  void _checkEncode(int status, String step) {
-    if (status == _statusSuccess) return;
-    throw JxlEncodeException('$step failed with status $status');
+  final JxlNative _native;
+  final int _width;
+  final int _height;
+  final int _size;
+  Pointer<Void>? _encoder;
+  Pointer<Void>? _settings;
+  Pointer<Uint8>? _pixels;
+  Pointer<Uint8>? _info;
+  Pointer<Uint8>? _color;
+  Pointer<Uint8>? _header;
+  Pointer<_JxlPixelFormat>? _format;
+  Pointer<Uint8>? _output;
+  Pointer<Pointer<Uint8>>? _nextOut;
+  Pointer<IntPtr>? _availOut;
+  bool _finished = false;
+  bool _disposed = false;
+
+  int get width => _width;
+  int get height => _height;
+
+  /// Adds the frame pixels to the encoder.
+  void addFrame(Uint8List rgba) {
+    if (_disposed || _finished || _encoder == null) {
+      throw StateError('JXL encoder session is closed');
+    }
+    if (rgba.length != _size) {
+      throw JxlEncodeException(
+        'expected $_size bytes for ${_width}x$_height RGBA, got ${rgba.length}',
+      );
+    }
+    final header = _header!;
+    _native._encInitFrameHeader(header);
+    _native._checkEncode(
+      _native._encSetFrameHeader(_settings!, header),
+      'frame header',
+    );
+    _pixels!.asTypedList(_size).setAll(0, rgba);
+    _native._checkEncode(
+      _native._encAddImageFrame(_settings!, _format!, _pixels!, _size),
+      'add image frame',
+    );
+  }
+
+  /// Closes the frame stream and drains the encoded codestream.
+  Uint8List finish() {
+    if (_disposed || _encoder == null) {
+      throw StateError('JXL encoder session is closed');
+    }
+    if (_finished) {
+      throw StateError('JXL encoder session is already finished');
+    }
+    _finished = true;
+    final encoder = _encoder!;
+    _native._encCloseInput(encoder);
+    final builder = BytesBuilder(copy: false);
+    final output = _output!;
+    final nextOut = _nextOut!;
+    final availOut = _availOut!;
+    while (true) {
+      nextOut.value = output;
+      availOut.value = _outputChunk;
+      final status = _native._encProcessOutput(encoder, nextOut, availOut);
+      final produced = _outputChunk - availOut.value;
+      if (produced > 0) {
+        builder.add(Uint8List.fromList(output.asTypedList(produced)));
+      }
+      if (status == _statusSuccess) break;
+      if (status == _encNeedMoreOutput) continue;
+      throw JxlEncodeException('encoder status $status');
+    }
+    final encoded = builder.takeBytes();
+    if (encoded.isEmpty) {
+      throw JxlEncodeException('encoder produced no output');
+    }
+    return encoded;
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    final encoder = _encoder;
+    _encoder = null;
+    _settings = null;
+    if (encoder != null) {
+      _native._encDestroy(encoder);
+    }
+    final pixels = _pixels;
+    _pixels = null;
+    if (pixels != null) calloc.free(pixels);
+    final info = _info;
+    _info = null;
+    if (info != null) calloc.free(info);
+    final color = _color;
+    _color = null;
+    if (color != null) calloc.free(color);
+    final header = _header;
+    _header = null;
+    if (header != null) calloc.free(header);
+    final format = _format;
+    _format = null;
+    if (format != null) calloc.free(format);
+    final output = _output;
+    _output = null;
+    if (output != null) calloc.free(output);
+    final nextOut = _nextOut;
+    _nextOut = null;
+    if (nextOut != null) calloc.free(nextOut);
+    final availOut = _availOut;
+    _availOut = null;
+    if (availOut != null) calloc.free(availOut);
+  }
+}
+
+/// Streaming decoder for a JPEG XL codestream or container.
+class JxlFrameDecoder {
+  JxlFrameDecoder._(this._native, Uint8List bytes) {
+    if (bytes.isEmpty) throw JxlDecodeException('empty input');
+    final decoder = _native._create(nullptr);
+    if (decoder == nullptr) {
+      throw JxlDecodeException('JxlDecoderCreate returned null');
+    }
+    _decoder = decoder;
+    try {
+      _native._check(
+        _native._subscribeEvents(
+          decoder,
+          _eventBasicInfo | _eventColorEncoding | _eventFullImage,
+        ),
+        'subscribe events',
+      );
+      final runner = _native._acquireRunner(0);
+      final runnerFn = _native._runnerFunction;
+      if (runner != nullptr && runnerFn != null) {
+        _native._check(
+          _native._decSetParallelRunner(decoder, runnerFn.cast<Void>(), runner),
+          'set parallel runner',
+        );
+      }
+      final input = calloc<Uint8>(bytes.length);
+      _input = input;
+      input.asTypedList(bytes.length).setAll(0, bytes);
+      _native._check(
+        _native._setInput(decoder, input, bytes.length),
+        'set input',
+      );
+      _native._closeInput(decoder);
+      _readBasicInfo();
+    } catch (_) {
+      dispose();
+      rethrow;
+    }
+  }
+
+  final JxlNative _native;
+  Pointer<Void>? _decoder;
+  Pointer<Uint8>? _input;
+  Pointer<Uint8>? _output;
+  Pointer<_JxlPixelFormat>? _format;
+  int _width = 0;
+  int _height = 0;
+  int _size = 0;
+  bool _hasAlpha = false;
+  bool _bufferSet = false;
+  bool _disposed = false;
+
+  int get width => _width;
+  int get height => _height;
+  bool get hasAlpha => _hasAlpha;
+
+  void _readBasicInfo() {
+    final decoder = _decoder!;
+    while (true) {
+      final status = _native._processInput(decoder);
+      if (status == _eventBasicInfo) {
+        final info = calloc<Uint8>(_basicInfoBytes);
+        try {
+          _native._check(_native._getBasicInfo(decoder, info), 'basic info');
+          final fields = info.cast<Uint32>();
+          _width = fields[_indexXsize];
+          _height = fields[_indexYsize];
+          _hasAlpha = fields[_indexAlphaBits] != 0;
+        } finally {
+          calloc.free(info);
+        }
+        if (_width <= 0 || _height <= 0) {
+          throw JxlDecodeException('invalid dimensions ${_width}x$_height');
+        }
+        final format = calloc<_JxlPixelFormat>();
+        format.ref
+          ..numChannels = 4
+          ..dataType = _typeUint8
+          ..endianness = _nativeEndian
+          ..align = 0;
+        _format = format;
+        final sizePointer = calloc<IntPtr>();
+        try {
+          _native._check(
+            _native._imageOutBufferSize(decoder, format, sizePointer),
+            'output buffer size',
+          );
+          final size = sizePointer.value;
+          if (size != _width * _height * 4) {
+            throw JxlDecodeException(
+              'unexpected buffer size $size for ${_width}x$_height RGBA',
+            );
+          }
+          _size = size;
+          _output = calloc<Uint8>(size);
+        } finally {
+          calloc.free(sizePointer);
+        }
+        return;
+      }
+      if (status == _statusNeedImageOutBuffer) {
+        _ensureOutBuffer();
+        continue;
+      }
+      if (status == _statusNeedMoreInput) {
+        throw JxlDecodeException('truncated codestream');
+      }
+      if (status == _statusSuccess) {
+        throw JxlDecodeException('no basic info produced');
+      }
+      if (status == _eventColorEncoding ||
+          status == _eventFrame ||
+          status == _eventFullImage) {
+        continue;
+      }
+      throw JxlDecodeException('decoder status $status');
+    }
+  }
+
+  void _ensureOutBuffer() {
+    if (_bufferSet) return;
+    _native._check(
+      _native._setImageOutBuffer(_decoder!, _format!, _output!, _size),
+      'set output buffer',
+    );
+    _bufferSet = true;
+  }
+
+  /// Decodes the first frame, or returns `null` when there is none.
+  JxlDecodedFrame? nextFrame() {
+    if (_disposed || _decoder == null) {
+      throw StateError('JXL decoder has been disposed');
+    }
+    final decoder = _decoder!;
+    while (true) {
+      final status = _native._processInput(decoder);
+      if (status == _statusNeedImageOutBuffer) {
+        _ensureOutBuffer();
+        continue;
+      }
+      if (status == _eventBasicInfo ||
+          status == _eventColorEncoding ||
+          status == _eventFrame) {
+        continue;
+      }
+      if (status == _eventFullImage) {
+        final rgba = Uint8List.fromList(_output!.asTypedList(_size));
+        _bufferSet = false;
+        return JxlDecodedFrame(_width, _height, rgba);
+      }
+      if (status == _statusSuccess) return null;
+      if (status == _statusNeedMoreInput) {
+        throw JxlDecodeException('truncated codestream');
+      }
+      throw JxlDecodeException('decoder status $status');
+    }
+  }
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    final decoder = _decoder;
+    _decoder = null;
+    if (decoder != null) _native._destroy(decoder);
+    final input = _input;
+    _input = null;
+    if (input != null) calloc.free(input);
+    final output = _output;
+    _output = null;
+    if (output != null) calloc.free(output);
+    final format = _format;
+    _format = null;
+    if (format != null) calloc.free(format);
   }
 }
 

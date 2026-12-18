@@ -1714,6 +1714,9 @@ void _preDownloadImage(int page, BuildContext context) {
   var reader = context.reader;
   var imageKey = reader.images![page - 1];
   if (imageKey.startsWith("file://")) {
+    // Local pages are already on disk; decode them in the background instead
+    // of skipping the prefetch slot as there is no download to start.
+    _precacheImage(page, context);
     return;
   }
   var cid = reader.cid;

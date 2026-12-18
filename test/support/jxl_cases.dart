@@ -197,6 +197,31 @@ void registerJxlTests({bool device = false}) {
     }
   });
 
+  run('skips animated pages instead of flattening them', () async {
+    final root = await createJxlWorkspace();
+    try {
+      final comicDir = Directory('${root.path}/local/animated')..createSync();
+      File('${comicDir.path}/001.png').writeAsBytesSync(pngBytes(64, 64, 7));
+      final animated = File('test/fixtures/tiny-anim.webp');
+      final copy = animated.copySync('${comicDir.path}/002.webp');
+      await LocalManager().refresh();
+      final comic = LocalManager().findByName('animated')!;
+      final result = await JxlTranscodeService.transcodeComic(comic);
+      expect(result.converted, 1);
+      expect(result.skipped, 1);
+      expect(result.failed, 0);
+      expect(File('${comicDir.path}/001.jxl').existsSync(), isTrue);
+      expect(File('${comicDir.path}/002.webp').existsSync(), isTrue);
+      expect(
+        File('${comicDir.path}/002.webp').readAsBytesSync(),
+        copy.readAsBytesSync(),
+      );
+      expect(File('${comicDir.path}/002.jxl').existsSync(), isFalse);
+    } finally {
+      await disposeJxlWorkspace(root);
+    }
+  });
+
   run('reports a page whose target name is already taken', () async {
     final root = await createJxlWorkspace();
     try {

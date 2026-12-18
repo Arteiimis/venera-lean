@@ -2,7 +2,14 @@ import 'dart:typed_data';
 
 import 'src/jxl_ffi.dart';
 
-export 'src/jxl_ffi.dart' show JxlDecodeException, JxlEncodeException, JxlImage;
+export 'src/jxl_ffi.dart'
+    show
+        JxlDecodedFrame,
+        JxlDecodeException,
+        JxlEncoderSession,
+        JxlEncodeException,
+        JxlFrameDecoder,
+        JxlImage;
 
 /// Whether a vendored libjxl is available for the current platform.
 bool get jxlSupported => JxlNative.instance != null;
@@ -52,4 +59,46 @@ Uint8List encodeJxl(
     effort: effort,
     decodingSpeed: decodingSpeed,
   );
+}
+
+/// Open a frame decoder for a codestream.
+JxlFrameDecoder openJxlFrameDecoder(Uint8List bytes) {
+  final native = JxlNative.instance;
+  if (native == null) {
+    throw JxlDecodeException(
+      'libjxl is not available on this platform'
+      '${jxlUnavailableReason == null ? '' : ': $jxlUnavailableReason'}',
+    );
+  }
+  return native.openFrameDecoder(bytes);
+}
+
+/// Opens an encoder session for one image.
+JxlEncoderSession openJxlEncoder({
+  required int width,
+  required int height,
+  double distance = 1.0,
+  int effort = 7,
+  int decodingSpeed = 0,
+}) {
+  final native = JxlNative.instance;
+  if (native == null) {
+    throw JxlEncodeException(
+      'libjxl is not available on this platform'
+      '${jxlUnavailableReason == null ? '' : ': $jxlUnavailableReason'}',
+    );
+  }
+  return native.openEncoder(
+    width: width,
+    height: height,
+    distance: distance,
+    effort: effort,
+    decodingSpeed: decodingSpeed,
+  );
+}
+
+/// Stops the shared libjxl worker threads of the current isolate. Call in a
+/// worker isolate before it exits; later calls on this isolate restart them.
+void releaseJxlResources() {
+  JxlNative.instance?.releaseResources();
 }

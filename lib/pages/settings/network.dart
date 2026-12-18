@@ -31,9 +31,7 @@ class _NetworkSettingsState extends State<NetworkSettings> {
         if (JxlTranscodeService.supported)
           _SwitchSetting(
             title: "Compress downloaded comics to JPEG XL".tl,
-            subtitle:
-                "Pages are recompressed at distance 1 and the originals are deleted. Visually close, but not lossless."
-                    .tl,
+            subtitle: "Slightly lossy; originals are deleted.".tl,
             settingKey: JxlTranscodeService.settingKey,
           ).toSliver(),
       ],

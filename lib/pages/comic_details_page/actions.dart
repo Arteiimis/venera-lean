@@ -129,6 +129,8 @@ mixin _ComicPageActions on State<ComicPage> {
       App.rootContext.showMessage(message: "The comic is downloaded".tl);
       return;
     }
+    final jxlSupported = JxlTranscodeService.supported;
+    var convertToJxl = jxlSupported && JxlTranscodeService.autoEnabled;
     if (comicSource.archiveDownloader != null) {
       bool useNormalDownload = false;
       List<ArchiveInfo>? archives;
@@ -192,6 +194,19 @@ mixin _ComicPageActions on State<ComicPage> {
                               ),
                         ],
                       ),
+                      if (jxlSupported)
+                        SwitchListTile(
+                          title: Text("Convert to JPEG XL".tl),
+                          subtitle: Text(
+                            "Slightly lossy; originals are deleted.".tl,
+                          ),
+                          value: convertToJxl,
+                          onChanged: (v) {
+                            setState(() {
+                              convertToJxl = v;
+                            });
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -221,6 +236,7 @@ mixin _ComicPageActions on State<ComicPage> {
                               res.data,
                               comic,
                               replace: replace,
+                              convertToJxl: jxlSupported ? convertToJxl : null,
                             ),
                           );
                           App.rootContext.showMessage(
@@ -254,6 +270,7 @@ mixin _ComicPageActions on State<ComicPage> {
           comicId: comic.id,
           comic: comic,
           replace: replace,
+          convertToJxl: jxlSupported ? convertToJxl : null,
         ),
       );
     } else {
@@ -277,9 +294,13 @@ mixin _ComicPageActions on State<ComicPage> {
         context,
         _SelectDownloadChapter(
           visible.map((i) => comic.chapters!.titles.elementAt(i)).toList(),
-          (v) => selected = v.map((i) => visible[i]).toList(),
+          (v, convert) {
+            selected = v.map((i) => visible[i]).toList();
+            convertToJxl = convert;
+          },
           downloaded,
           replace: replace,
+          initialConvertToJxl: convertToJxl,
         ),
       );
       if (selected == null) return;
@@ -292,6 +313,7 @@ mixin _ComicPageActions on State<ComicPage> {
             return comic.chapters!.ids.elementAt(i);
           }).toList(),
           replace: replace,
+          convertToJxl: jxlSupported ? convertToJxl : null,
         ),
       );
     }

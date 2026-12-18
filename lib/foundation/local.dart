@@ -1104,8 +1104,10 @@ class LocalManager with ChangeNotifier {
     task.completeBackgroundTask();
     notifyListeners();
     downloadingTasks.firstOrNull?.resume();
-    if (JxlTranscodeService.autoEnabled) {
-      unawaited(JxlTranscodeService.autoTranscode(task.toLocalComic()));
+    if (task.convertToJxl ?? JxlTranscodeService.autoEnabled) {
+      unawaited(
+        JxlTranscodeService.autoTranscode(task.toLocalComic(), enabled: true),
+      );
     }
   }
 

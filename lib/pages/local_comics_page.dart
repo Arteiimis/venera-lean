@@ -1181,7 +1181,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
       context: context,
       title: "Compress to JPEG XL".tl,
       content:
-          "Pages are recompressed at distance 1. That is visually close to the original, but not lossless, and the original pages are deleted without a backup."
+          "Pages are replaced by slightly lossy JPEG XL and the originals are deleted permanently."
               .tl,
       confirmText: "Compress",
       onConfirm: () => _runCompress(comics),

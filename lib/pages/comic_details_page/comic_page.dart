@@ -18,6 +18,7 @@ import 'package:venera/foundation/consts.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
+import 'package:venera/foundation/jxl_transcode.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/read_later.dart';
 import 'package:venera/utils/chapter_visibility.dart';
@@ -906,13 +907,15 @@ class _SelectDownloadChapter extends StatefulWidget {
     this.finishSelect,
     this.downloadedEps, {
     this.replace = false,
+    this.initialConvertToJxl = false,
   });
 
   final List<String> eps;
-  final void Function(List<int>) finishSelect;
+  final void Function(List<int>, bool) finishSelect;
   final List<int> downloadedEps;
 
   final bool replace;
+  final bool initialConvertToJxl;
 
   @override
   State<_SelectDownloadChapter> createState() => _SelectDownloadChapterState();
@@ -920,9 +923,11 @@ class _SelectDownloadChapter extends StatefulWidget {
 
 class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
   List<int> selected = [];
+  late bool convertToJxl;
 
   @override
   void initState() {
+    convertToJxl = widget.initialConvertToJxl;
     if (widget.replace) {
       // A re-download starts from the chapters it can replace, so the common
       // case is one tap on "Download Selected".
@@ -941,6 +946,17 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (JxlTranscodeService.supported)
+            SwitchListTile(
+              title: Text("Convert to JPEG XL".tl),
+              subtitle: Text("Slightly lossy; originals are deleted.".tl),
+              value: convertToJxl,
+              onChanged: (v) {
+                setState(() {
+                  convertToJxl = v;
+                });
+              },
+            ),
           Expanded(
             child: ListView.builder(
               padding: EdgeInsets.zero,
@@ -986,7 +1002,7 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                           res.add(i);
                         }
                       }
-                      widget.finishSelect(res);
+                      widget.finishSelect(res, convertToJxl);
                       context.pop();
                     },
                     child: Text("Download All".tl),
@@ -998,7 +1014,7 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                     onPressed: selected.isEmpty
                         ? null
                         : () {
-                            widget.finishSelect(selected);
+                            widget.finishSelect(selected, convertToJxl);
                             context.pop();
                           },
                     child: Text("Download Selected".tl),

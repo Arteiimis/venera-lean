@@ -69,6 +69,11 @@ void main() {
     await tester.tap(find.text('Re-download'));
     await tester.pumpAndSettle();
     expect(find.text('Download Selected'), findsOneWidget);
+    expect(find.text('Convert to JPEG XL'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     final tile = tester.widget<CheckboxListTile>(
       find.byType(CheckboxListTile).first,
     );

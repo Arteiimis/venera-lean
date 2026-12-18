@@ -183,6 +183,10 @@ abstract class DownloadTask with ChangeNotifier {
 
   String? path;
 
+  /// Whether this download should be recompressed to JPEG XL when it finishes.
+  /// Null follows the global auto-compress setting.
+  bool? get convertToJxl => null;
+
   Map<String, dynamic> toJson();
 
   LocalComic toLocalComic();
@@ -241,6 +245,9 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
 
   final bool replace;
 
+  @override
+  final bool? convertToJxl;
+
   /// Chapters whose staging directory has already been published. Persisted so
   /// a resume after publishing does not download the chapter a second time.
   final _published = <String>{};
@@ -262,6 +269,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
     this.chapters,
     this.comicTitle,
     this.replace = false,
+    this.convertToJxl,
   });
 
   @override
@@ -1132,6 +1140,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       "index": _index,
       "chapter": _chapter,
       "replace": replace,
+      "convertToJxl": convertToJxl,
       "published": _published.toList(),
     };
   }
@@ -1159,6 +1168,9 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
             : ComicDetails.fromJson(json["comic"]),
         chapters: ListOrNull.from(json["chapters"]),
         replace: json["replace"] == true,
+        convertToJxl: json["convertToJxl"] is bool
+            ? json["convertToJxl"] as bool
+            : null,
       )
       ..path = DownloadTask.restoreManagedPath(json["path"])
       .._cover = json["cover"]
@@ -1406,6 +1418,9 @@ class ArchiveDownloadTask extends DownloadTask {
 
   final bool replace;
 
+  @override
+  final bool? convertToJxl;
+
   late ComicSource source;
 
   /// Download comic by archive url
@@ -1418,6 +1433,7 @@ class ArchiveDownloadTask extends DownloadTask {
     this.archiveUrl,
     this.comic, {
     this.replace = false,
+    this.convertToJxl,
     ArchiveLimits? limits,
   }) : _configuredLimits = limits {
     source = ComicSource.find(comic.sourceKey)!;
@@ -1899,6 +1915,7 @@ class ArchiveDownloadTask extends DownloadTask {
       "comic": comic.toJson(),
       "path": path,
       "replace": replace,
+      "convertToJxl": convertToJxl,
     };
   }
 
@@ -1912,6 +1929,9 @@ class ArchiveDownloadTask extends DownloadTask {
       json["archiveUrl"],
       comic,
       replace: json["replace"] == true,
+      convertToJxl: json["convertToJxl"] is bool
+          ? json["convertToJxl"] as bool
+          : null,
     )..path = DownloadTask.restoreManagedPath(json["path"]);
   }
 

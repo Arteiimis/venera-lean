@@ -61,6 +61,32 @@ void main() {
     await root.delete(recursive: true);
   });
 
+  test('persists the per-download JPEG XL choice in both task types', () async {
+    final images = ImagesDownloadTask(
+      source: source,
+      comicId: 'fixture',
+      comic: comic(),
+      convertToJxl: true,
+    );
+    final imagesJson = images.toJson();
+    expect(imagesJson['convertToJxl'], isTrue);
+    expect(ImagesDownloadTask.fromJson(imagesJson)!.convertToJxl, isTrue);
+
+    final legacy = Map<String, dynamic>.from(imagesJson)
+      ..remove('convertToJxl');
+    expect(ImagesDownloadTask.fromJson(legacy)!.convertToJxl, isNull);
+
+    final archive = ArchiveDownloadTask(
+      'https://example.com/archive.zip',
+      comic(),
+      convertToJxl: false,
+    );
+    expect(
+      ArchiveDownloadTask.fromJson(archive.toJson())!.convertToJxl,
+      isFalse,
+    );
+  });
+
   test(
     'queue task stays active when paused and cancels through task center',
     () async {

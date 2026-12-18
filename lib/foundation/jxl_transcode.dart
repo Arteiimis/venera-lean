@@ -237,9 +237,9 @@ class JxlTranscodeService {
   }
 
   /// Starts an automatic pass after a download finishes when the user turned
-  /// the setting on. Failure is logged: the download itself already succeeded.
-  static Future<void> autoTranscode(LocalComic comic) async {
-    if (!supported || !autoEnabled) return;
+  /// the setting on or requested it for that download.
+  static Future<void> autoTranscode(LocalComic comic, {bool? enabled}) async {
+    if (!supported || !(enabled ?? autoEnabled)) return;
     try {
       await transcodeInBackground(comic);
     } catch (error, stack) {

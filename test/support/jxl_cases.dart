@@ -289,6 +289,27 @@ void registerJxlTests({bool device = false}) {
     }
   });
 
+  run('one-off conversion overrides the disabled setting', () async {
+    final root = await createJxlWorkspace();
+    try {
+      final comicDir = Directory('${root.path}/local/oneoff')..createSync();
+      File('${comicDir.path}/001.png').writeAsBytesSync(pngBytes(128, 128, 22));
+      await LocalManager().refresh();
+      final comic = LocalManager().findByName('oneoff')!;
+      final previous = appdata.settings[JxlTranscodeService.settingKey];
+      appdata.settings[JxlTranscodeService.settingKey] = false;
+      try {
+        await JxlTranscodeService.autoTranscode(comic, enabled: true);
+      } finally {
+        appdata.settings[JxlTranscodeService.settingKey] = previous;
+      }
+      expect(File('${comicDir.path}/001.jxl').existsSync(), isTrue);
+      expect(File('${comicDir.path}/001.png').existsSync(), isFalse);
+    } finally {
+      await disposeJxlWorkspace(root);
+    }
+  });
+
   if (device) {
     run('exports a JPEG XL comic to CBZ with PNG pages', () async {
       final root = await createJxlWorkspace();

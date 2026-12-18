@@ -46,6 +46,13 @@ void main() {
     expect(find.textContaining('0/0'), findsNothing);
     await tester.tap(find.text('Empty check'));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+    showBackgroundTask(
+      tester.element(find.text('Open tasks')),
+      BackgroundTasks.instance.latest('empty-check')!,
+    );
+    await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.textContaining('0/0'), findsNothing);
     await tester.pumpWidget(const SizedBox());
@@ -69,9 +76,8 @@ void main() {
 
     await tester.tap(find.text(task.title));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    App.rootNavigatorKey.currentState!.pop();
-    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
     App.rootNavigatorKey.currentState!.pop();
     await tester.pumpAndSettle();
     expect(panels, findsNothing);
@@ -89,69 +95,74 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets(
-    'ready task opens installation directly while normal tasks show details',
-    (tester) async {
-      var installs = 0;
-      final task =
-          BackgroundTasks.instance.start(
-              'ready-open',
-              'Update ready',
-              pinned: true,
-            )
-            ..onOpenResult = () {
-              installs++;
-            }
-            ..resultLabel = 'Install'
-            ..finish();
-      task.setPresentation(needsAttention: true);
-      final running = BackgroundTasks.instance.start(
-        'ordinary-open',
-        'Ordinary job',
-      );
-      running.update(completed: 0, total: 1);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () => showBackgroundTasks(context),
-                child: const Text('Open tasks'),
-              ),
+  testWidgets('ready results stay on their action and plain rows ignore taps', (
+    tester,
+  ) async {
+    var installs = 0;
+    final task =
+        BackgroundTasks.instance.start(
+            'ready-open',
+            'Update ready',
+            pinned: true,
+          )
+          ..onOpenResult = () {
+            installs++;
+          }
+          ..resultLabel = 'Install'
+          ..finish();
+    task.setPresentation(needsAttention: true);
+    final running = BackgroundTasks.instance.start(
+      'ordinary-open',
+      'Ordinary job',
+    );
+    running.update(completed: 0, total: 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showBackgroundTasks(context),
+              child: const Text('Open tasks'),
             ),
           ),
         ),
-      );
-      await tester.tap(find.text('Open tasks'));
-      await tester.pumpAndSettle();
-      expect(find.text('Install'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text('Update ready')).dy,
-        lessThan(tester.getTopLeft(find.text('Ordinary job')).dy),
-      );
-      await tester.tap(find.text('Update ready'));
-      await tester.pumpAndSettle();
-      expect(installs, 1);
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('Install'), findsNothing);
+      ),
+    );
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Install'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Update ready')).dy,
+      lessThan(tester.getTopLeft(find.text('Ordinary job')).dy),
+    );
+    await tester.tap(find.text('Update ready'));
+    await tester.pumpAndSettle();
+    expect(installs, 0);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+    expect(find.text('Install'), findsOneWidget);
+    await tester.tap(find.text('Install'));
+    await tester.pumpAndSettle();
+    expect(installs, 1);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Install'), findsNothing);
 
-      await tester.tap(find.text('Open tasks'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ordinary job'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(installs, 1);
-      await tester.tap(find.byKey(const Key('background-task-continue')));
-      await tester.pumpAndSettle();
-      expect(running.isRunning, isTrue);
-      expect(running.cancelRequested, isFalse);
-      running.finish();
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ordinary job'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+    expect(installs, 1);
+    expect(running.isRunning, isTrue);
+    expect(running.cancelRequested, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    running.finish();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
-    'a waiting task offers its action in the panel and in the details',
+    'a waiting task offers its action on the row without a detail dialog',
     (tester) async {
       var approvals = 0;
       BackgroundTasks.instance
@@ -170,26 +181,131 @@ void main() {
         findsOneWidget,
       );
 
+      await tester.tap(find.text('Parked job'));
+      await tester.pumpAndSettle();
+      expect(approvals, 0);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+
       await tester.tap(find.byKey(const Key('background-task-action')));
       await tester.pumpAndSettle();
       expect(approvals, 1);
-
-      await tester.tap(find.text('Parked job'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byKey(const Key('background-task-action')),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(approvals, 2);
       expect(find.byType(AlertDialog), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('a running cancellable task expands cancel inline', (
+    tester,
+  ) async {
+    var cancels = 0;
+    final task = BackgroundTasks.instance.start(
+      'inline-cancel',
+      'Cancelable job',
+      cancellable: true,
+    );
+    task.onCancel = () => cancels++;
+    task.update(completed: 1, total: 4);
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelable job'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsOneWidget);
+    expect(find.byKey(const Key('background-task-cancel')), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('background-task-cancel'))).right,
+      greaterThan(
+        tester
+            .getRect(find.byKey(const Key('background-task-expanded')))
+            .center
+            .dx,
+      ),
+    );
+    await tester.tap(find.byKey(const Key('background-task-cancel')));
+    await tester.pumpAndSettle();
+    expect(cancels, 1);
+    expect(task.cancelRequested, isTrue);
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+    task.finish();
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failed task expands errors and copies them inline', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = call.arguments['text'];
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final task = BackgroundTasks.instance.start('inline-failed', 'Broken job');
+    task.addError('Page 1: HTTP 500');
+    task.addError('Page 2: timeout');
+    task.finish();
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Page 1: HTTP 500 (+1)'), findsOneWidget);
+
+    await tester.tap(find.text('Broken job'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsOneWidget);
+    expect(find.byType(SelectableText), findsNWidgets(2));
+    await tester.tap(find.byKey(const Key('background-task-copy-errors')));
+    await tester.pump();
+    expect(copied, 'Page 1: HTTP 500\n\nPage 2: timeout');
+
+    await tester.tap(find.text('Broken job'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an unpinned result expands inline and opens from the menu', (
+    tester,
+  ) async {
+    var opened = 0;
+    BackgroundTasks.instance.start('inline-result', 'Result job')
+      ..resultLabel = 'Open result'
+      ..onOpenResult = () {
+        opened++;
+      }
+      ..finish();
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('background-task-result-action')),
+      findsNothing,
+    );
+    await tester.tap(find.text('Result job'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('background-task-open-result')));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'failed outcomes remain selectable and copyable in small dialogs',
@@ -268,12 +384,11 @@ void main() {
 
     await tester.tap(find.text('Compressing to JPEG XL'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Compressing page 3 of 10'), findsWidgets);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+    expect(find.text('Compressing page 3 of 10'), findsOneWidget);
     expect(find.textContaining('Running in background'), findsNothing);
 
-    await tester.tap(find.byKey(const Key('background-task-continue')));
-    await tester.pumpAndSettle();
     App.rootNavigatorKey.currentState!.pop();
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());

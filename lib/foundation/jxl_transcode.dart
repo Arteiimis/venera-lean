@@ -24,7 +24,8 @@ class JxlTranscodeResult {
 
   final int converted;
 
-  /// Pages that were already JPEG XL and were left alone.
+  /// Pages that were already JPEG XL, animated, or whose encoded result was
+  /// not smaller than the original.
   final int skipped;
 
   final int failed;
@@ -154,22 +155,26 @@ class JxlTranscodeService {
               effort: effort,
               decodingSpeed: decodingSpeed,
             );
-            await temporary.writeAsBytes(encoded, flush: true);
-            if (isCancelled?.call() == true) {
-              await temporary.deleteIgnoreError();
-              cancelled = true;
-              break;
+            if (encoded.length >= before) {
+              skipped++;
+            } else {
+              await temporary.writeAsBytes(encoded, flush: true);
+              if (isCancelled?.call() == true) {
+                await temporary.deleteIgnoreError();
+                cancelled = true;
+                break;
+              }
+              await temporary.rename(target.path);
+              try {
+                await file.delete();
+              } catch (_) {
+                await target.deleteIgnoreError();
+                rethrow;
+              }
+              converted++;
+              originalBytes += before;
+              compressedBytes += encoded.length;
             }
-            await temporary.rename(target.path);
-            try {
-              await file.delete();
-            } catch (_) {
-              await target.deleteIgnoreError();
-              rethrow;
-            }
-            converted++;
-            originalBytes += before;
-            compressedBytes += encoded.length;
           }
         } catch (error) {
           failed++;

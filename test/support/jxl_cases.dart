@@ -223,6 +223,26 @@ void registerJxlTests({bool device = false}) {
     }
   });
 
+  run('leaves a page alone when JPEG XL would not be smaller', () async {
+    final root = await createJxlWorkspace();
+    try {
+      final comicDir = Directory('${root.path}/local/unchanged')..createSync();
+      final source = File('test/fixtures/tiny-static.webp').readAsBytesSync();
+      File('${comicDir.path}/001.webp').writeAsBytesSync(source);
+      await LocalManager().refresh();
+      final comic = LocalManager().findByName('unchanged')!;
+      final result = await JxlTranscodeService.transcodeComic(comic);
+      expect(result.converted, 0);
+      expect(result.skipped, 1);
+      expect(result.failed, 0);
+      expect(result.savedBytes, 0);
+      expect(File('${comicDir.path}/001.webp').readAsBytesSync(), source);
+      expect(File('${comicDir.path}/001.jxl').existsSync(), isFalse);
+    } finally {
+      await disposeJxlWorkspace(root);
+    }
+  });
+
   run('reports a page whose target name is already taken', () async {
     final root = await createJxlWorkspace();
     try {

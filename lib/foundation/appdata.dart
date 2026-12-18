@@ -531,6 +531,7 @@ class Settings with ChangeNotifier {
     'cacheRetentionDays': 7,
     Appdata.archiveLimitSettingKey: 1024,
     'autoUpdateComicSources': false,
+    'autoCompressDownloads': false,
     'downloadThreads': 5,
     'enableLongPressToZoom': true,
     'longPressZoomPosition': "press",

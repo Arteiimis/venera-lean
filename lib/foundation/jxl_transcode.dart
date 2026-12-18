@@ -236,6 +236,89 @@ class JxlTranscodeService {
     );
   }
 
+  /// Runs a batch compression in one background task, one comic at a time.
+  static Future<JxlTranscodeResult?> transcodeComicsInBackground(
+    List<LocalComic> comics,
+  ) {
+    if (!supported || comics.isEmpty) return Future.value(null);
+    if (comics.length == 1) return transcodeInBackground(comics.single);
+    final selected = List<LocalComic>.of(comics);
+    return BackgroundTasks.instance.run<JxlTranscodeResult>(
+      _batchTaskKey(selected),
+      'Compressing to JPEG XL'.tl,
+      (task) async {
+        var converted = 0;
+        var skipped = 0;
+        var failed = 0;
+        var originalBytes = 0;
+        var compressedBytes = 0;
+        var cancelled = false;
+        final errors = <String>[];
+        for (final comic in selected) {
+          if (task.cancelRequested) {
+            cancelled = true;
+            break;
+          }
+          task.update(message: comic.title);
+          final result = await transcodeComic(
+            comic,
+            isCancelled: () => task.cancelRequested,
+            onProgress: (completed, total) {
+              task.update(
+                completed: completed,
+                total: total,
+                progressLabel: '$completed/$total',
+              );
+            },
+          );
+          converted += result.converted;
+          skipped += result.skipped;
+          failed += result.failed;
+          originalBytes += result.originalBytes;
+          compressedBytes += result.compressedBytes;
+          errors.addAll(result.errors);
+          for (final error in result.errors) {
+            task.addError(error);
+          }
+          if (result.cancelled) {
+            cancelled = true;
+            break;
+          }
+        }
+        if (!cancelled && converted > 0) {
+          final saved = originalBytes - compressedBytes;
+          task.update(
+            message: 'Compressed @count pages, saved @size'.tlParams({
+              'count': '$converted',
+              'size': bytesToReadableString(saved > 0 ? saved : 0),
+            }),
+          );
+        }
+        return JxlTranscodeResult(
+          converted: converted,
+          skipped: skipped,
+          failed: failed,
+          originalBytes: originalBytes,
+          compressedBytes: compressedBytes,
+          cancelled: cancelled,
+          errors: errors,
+        );
+      },
+      cancellable: true,
+    );
+  }
+
+  static String _batchTaskKey(List<LocalComic> comics) {
+    var hash = 0x811c9dc5;
+    for (final comic in comics) {
+      for (final unit in '${comic.comicType.value}:${comic.id}|'.codeUnits) {
+        hash ^= unit;
+        hash = (hash * 0x01000193) & 0x7fffffff;
+      }
+    }
+    return 'jxl-transcode:batch:${comics.length}:${hash.toRadixString(16)}';
+  }
+
   /// Starts an automatic pass after a download finishes when the user turned
   /// the setting on or requested it for that download.
   static Future<void> autoTranscode(LocalComic comic, {bool? enabled}) async {

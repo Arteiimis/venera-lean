@@ -1188,65 +1188,17 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     );
   }
 
-  Future<void> _runCompress(List<LocalComic> comics) async {
-    var cancelled = false;
-    final controller = showLoadingDialog(
-      context,
-      allowBackground: true,
-      message: "Compressing to JPEG XL".tl,
-      withProgress: true,
-      onCancel: () => cancelled = true,
+  void _runCompress(List<LocalComic> comics) {
+    if (comics.isEmpty) return;
+    final future = JxlTranscodeService.transcodeComicsInBackground(comics);
+    unawaited(
+      future.catchError((Object error, StackTrace stack) {
+        Log.error('JXL Transcode', error, stack);
+        return null;
+      }),
     );
-    try {
-      var converted = 0;
-      var failed = 0;
-      var originalBytes = 0;
-      var compressedBytes = 0;
-      final errors = <String>[];
-      for (final comic in comics) {
-        if (cancelled) break;
-        controller.setMessage(comic.title);
-        final result = await JxlTranscodeService.transcodeComic(
-          comic,
-          isCancelled: () => cancelled,
-          onProgress: (completed, total) {
-            controller.setProgress(
-              total == 0 ? null : completed / total,
-              progressLabel: '$completed/$total',
-            );
-          },
-        );
-        converted += result.converted;
-        failed += result.failed;
-        originalBytes += result.originalBytes;
-        compressedBytes += result.compressedBytes;
-        for (final error in result.errors) {
-          errors.add(error);
-          controller.addError(error);
-        }
-      }
-      if (cancelled) return;
-      final saved = originalBytes - compressedBytes;
-      final summary = "Compressed @count pages, saved @size".tlParams({
-        'count': '$converted',
-        'size': bytesToReadableString(saved > 0 ? saved : 0),
-      });
-      if (mounted) {
-        context.showMessage(
-          message: errors.isNotEmpty
-              ? converted == 0
-                    ? errors.first
-                    : "$summary ($failed failed)"
-              : summary,
-        );
-      }
-      controller.close(message: converted > 0 ? summary : '');
-    } catch (error, stack) {
-      controller.fail(error);
-      Log.error('JXL Transcode', error, stack);
-      if (mounted) context.showMessage(message: error.toString());
-    } finally {
-      controller.close();
+    if (mounted) {
+      context.showMessage(message: 'Compression started in background'.tl);
     }
   }
 

@@ -11,6 +11,7 @@ import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/jxl_transcode.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/utils/cbz.dart';
+import 'package:venera/utils/translations.dart';
 
 import 'test_translations.dart';
 
@@ -305,6 +306,34 @@ void registerJxlTests({bool device = false}) {
       }
       expect(File('${comicDir.path}/001.jxl').existsSync(), isTrue);
       expect(File('${comicDir.path}/001.png').existsSync(), isFalse);
+    } finally {
+      await disposeJxlWorkspace(root);
+    }
+  });
+
+  run('compresses multiple comics in one background task', () async {
+    final root = await createJxlWorkspace();
+    try {
+      for (final name in ['batch-a', 'batch-b']) {
+        final dir = Directory('${root.path}/local/$name')..createSync();
+        File('${dir.path}/001.png').writeAsBytesSync(pngBytes(128, 128, 23));
+      }
+      await LocalManager().refresh();
+      final result = await JxlTranscodeService.transcodeComicsInBackground([
+        LocalManager().findByName('batch-a')!,
+        LocalManager().findByName('batch-b')!,
+      ]);
+      expect(result!.converted, 2);
+      expect(result.failed, 0);
+      expect(File('${root.path}/local/batch-a/001.jxl').existsSync(), isTrue);
+      expect(File('${root.path}/local/batch-b/001.jxl').existsSync(), isTrue);
+      final task = BackgroundTasks.instance.tasks.firstWhere(
+        (task) =>
+            task.title == 'Compressing to JPEG XL'.tl &&
+            task.status == BackgroundTaskStatus.completed,
+      );
+      expect(task.errors, isEmpty);
+      expect(task.message, isNotEmpty);
     } finally {
       await disposeJxlWorkspace(root);
     }

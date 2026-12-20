@@ -225,14 +225,22 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   bool get _sortsBySize =>
       sortType == LocalSortType.sizeAsc || sortType == LocalSortType.sizeDesc;
 
+  bool _isFullyJxl(LocalComic comic) {
+    final stats = _measuredStats[comic.baseDir];
+    final pages = stats?.pages ?? comic.pageCount;
+    final jxl = stats?.jxlPages ?? comic.jxlPageCount;
+    return pages != null && pages > 0 && jxl != null && jxl >= pages;
+  }
+
   String? _jxlBadge(LocalComic comic) {
+    if (_isFullyJxl(comic)) return 'JXL';
     final stats = _measuredStats[comic.baseDir];
     final pages = stats?.pages ?? comic.pageCount;
     final jxl = stats?.jxlPages ?? comic.jxlPageCount;
     if (pages == null || jxl == null || pages <= 0 || jxl <= 0) {
       return null;
     }
-    return jxl >= pages ? 'JXL' : 'Partial JXL'.tl;
+    return 'Partial JXL'.tl;
   }
 
   int? _sizeOf(LocalComic comic) =>
@@ -1159,7 +1167,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   List<MenuEntry> exportActions(List<LocalComic> comics) {
     return [
-      if (JxlTranscodeService.supported)
+      if (JxlTranscodeService.supported &&
+          !(comics.isNotEmpty && comics.every(_isFullyJxl)))
         MenuEntry(
           icon: Icons.compress,
           text: "Compress to JPEG XL".tl,

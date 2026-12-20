@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/widgets.dart' show ChangeNotifier;
+import 'package:flutter/widgets.dart' show ChangeNotifier, VoidCallback;
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/background_tasks.dart';
@@ -57,7 +57,17 @@ abstract class DownloadTask with ChangeNotifier {
   int? get totalUnits => null;
   String? get progressLabel => null;
 
+  bool get _inDownloadQueue => LocalManager().downloadingTasks.contains(this);
+
+  bool get _isQueueHead =>
+      _inDownloadQueue && LocalManager().downloadingTasks.first == this;
+
   void trackBackgroundTask({bool queued = false}) {
+    final previous = _backgroundTask;
+    if (previous != null && !previous.isRunning) {
+      BackgroundTasks.instance.discard(previous);
+      _backgroundTask = null;
+    }
     if (_backgroundTask?.isRunning != true) {
       _backgroundTask = BackgroundTasks.instance.start(
         backgroundTaskKey,
@@ -71,47 +81,116 @@ abstract class DownloadTask with ChangeNotifier {
     _updateBackgroundTask(queued: queued);
   }
 
+  void refreshBackgroundTask() {
+    if (_backgroundTask == null) return;
+    _updateBackgroundTask(queued: _inDownloadQueue && !_isQueueHead);
+  }
+
+  List<BackgroundTaskAction> _backgroundActions() => [
+    if (_inDownloadQueue && !_isQueueHead)
+      BackgroundTaskAction(
+        kind: BackgroundTaskActionKind.moveToFirst,
+        label: 'Move To First',
+        onPressed: () => LocalManager().moveToFirst(this),
+      ),
+    BackgroundTaskAction(
+      kind: BackgroundTaskActionKind.cancel,
+      label: 'Cancel',
+      onPressed: cancel,
+    ),
+  ];
+
+  void _retryDownload() {
+    if (_inDownloadQueue) {
+      LocalManager().retryTask(this);
+    } else {
+      resume();
+    }
+  }
+
   void _updateBackgroundTask({bool queued = false}) {
     final task = _backgroundTask;
     if (task == null) return;
+    final queueIndex = LocalManager().downloadingTasks.indexOf(this);
+    task.setOrder(queueIndex >= 0 ? queueIndex : null);
+    final waitingApproval = awaitingArchiveLimitApproval;
+    final failed = isError && !task.cancelRequested;
+    final queueQueued = queued || (_inDownloadQueue && !_isQueueHead);
+    final active = !isPaused && !isError && !waitingApproval;
     final progressMessage = task.cancelRequested
         ? ''
-        : queued
+        : queueQueued
         ? 'Queued'
+        : isPaused && !isError && !waitingApproval
+        ? 'Paused'
         : message;
-    if (task.isRunning) {
-      task.update(
-        completed: completedUnits,
-        total: totalUnits,
-        message: progressMessage,
-        progressLabel: progressLabel ?? '',
-      );
-    }
-    if (awaitingArchiveLimitApproval) {
-      // Park the entry instead of failing it: the archive is intact and only
-      // an explicit confirmation is missing. Pinned so pruning keeps it while
-      // the user decides; the owner clears both fields on any other outcome.
+    if (waitingApproval) {
       task.setPresentation(pinned: true);
       task.markWaiting(
         message: progressMessage,
         actionLabel: 'Allow once',
         onAction: allowArchiveLimitOnce,
+        actions: _backgroundActions(),
       );
       return;
     }
-    if (isError &&
-        !task.cancelRequested &&
-        (task.isRunning || task.isWaiting)) {
-      _clearBackgroundAction();
-      task.onCancel = null;
-      task.fail(message);
+    if (failed && (task.isRunning || task.isWaiting)) {
+      task.actionLabel = 'Retry';
+      task.onAction = _retryDownload;
+      task.setPresentation(pinned: false);
+      task.fail(message, actions: _backgroundActions());
+      return;
+    }
+    if (task.isRunning) {
+      final actions = task.cancelRequested
+          ? const <BackgroundTaskAction>[]
+          : _backgroundActions();
+      String? actionLabel;
+      VoidCallback? onAction;
+      if (!task.cancelRequested) {
+        if (active) {
+          actionLabel = 'Pause';
+          onAction = pause;
+        } else if (isPaused &&
+            !waitingApproval &&
+            !failed &&
+            (_isQueueHead || !_inDownloadQueue)) {
+          actionLabel = 'Start';
+          onAction = resume;
+        }
+      }
+      task.actionLabel = actionLabel;
+      task.onAction = onAction;
+      var detail = progressMessage;
+      if (active && !task.cancelRequested && speed > 0) {
+        final rate = '${bytesToReadableString(speed)}/s';
+        detail = detail.isEmpty ? rate : '$detail · $rate';
+      }
+      task.update(
+        completed: completedUnits,
+        total: totalUnits,
+        message: detail,
+        progressLabel: progressLabel ?? '',
+        paused:
+            isPaused &&
+            !queueQueued &&
+            !waitingApproval &&
+            !failed &&
+            !task.cancelRequested,
+        queued: queueQueued && !task.cancelRequested,
+        actions: actions,
+      );
     }
   }
 
   void completeBackgroundTask() {
-    _updateBackgroundTask();
-    _backgroundTask?.onCancel = null;
-    _backgroundTask?.finish(message: '');
+    final task = _backgroundTask;
+    if (task == null) return;
+    task.actionLabel = null;
+    task.onAction = null;
+    task.onCancel = null;
+    task.setActions(const []);
+    task.finish(message: '');
   }
 
   /// Drops a parked entry's action so it cannot fire after the fact.
@@ -120,12 +199,17 @@ abstract class DownloadTask with ChangeNotifier {
     if (task == null) return;
     task.actionLabel = null;
     task.onAction = null;
+    task.setActions(const []);
     task.setPresentation(pinned: false);
   }
 
   void failBackgroundTask(Object error) {
-    _backgroundTask?.onCancel = null;
-    _backgroundTask?.fail(error);
+    final task = _backgroundTask;
+    if (task == null) return;
+    task.actionLabel = null;
+    task.onAction = null;
+    task.onCancel = null;
+    task.fail(error);
   }
 
   void _requestBackgroundCancellation() {
@@ -133,14 +217,24 @@ abstract class DownloadTask with ChangeNotifier {
     final task = _backgroundTask;
     if (task == null || (!task.isRunning && !task.isWaiting)) return;
     task.cancelRequested = true;
+    task.actionLabel = null;
+    task.onAction = null;
+    task.setActions(const []);
     if (task.isRunning) {
-      task.update(message: '');
+      task.update(message: '', paused: false, queued: false);
     }
   }
 
   void _finishBackgroundCancellation() {
-    _backgroundTask?.onCancel = null;
-    _backgroundTask?.finish();
+    final task = _backgroundTask;
+    if (task == null) return;
+    task.onCancel = null;
+    if (task.status == BackgroundTaskStatus.failed) {
+      BackgroundTasks.instance.discard(task);
+      _backgroundTask = null;
+      return;
+    }
+    task.finish();
   }
 
   @override
@@ -1772,10 +1866,14 @@ class ArchiveDownloadTask extends DownloadTask {
     _pendingLimitBytes = inspection.limitFor(limits, kind);
     _isRunning = false;
     _isError = false;
-    _message = 'Archive expands to @size, above the @limit limit'.tlParams({
-      'size': bytesToReadableString(_pendingRequiredBytes),
-      'limit': bytesToReadableString(_pendingLimitBytes),
-    });
+    _message =
+        (_pendingKind == ArchiveLimitKind.singleFile
+                ? 'A file inside needs @size, above the @limit limit'
+                : 'Archive expands to @size, above the @limit limit')
+            .tlParams({
+              'size': bytesToReadableString(_pendingRequiredBytes),
+              'limit': bytesToReadableString(_pendingLimitBytes),
+            });
     notifyListeners();
   }
 

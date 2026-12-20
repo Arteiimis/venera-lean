@@ -10,7 +10,6 @@ import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/jxl_transcode.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:venera/pages/comic_details_page/comic_page.dart';
-import 'package:venera/pages/downloading_page.dart';
 import 'package:venera/pages/favorites/favorites_page.dart';
 import 'package:venera/utils/cbz.dart';
 import 'package:venera/utils/comic_search.dart';
@@ -839,15 +838,6 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
       Tooltip(
         message: "Sort".tl,
         child: IconButton(icon: const Icon(Icons.sort), onPressed: sort),
-      ),
-      Tooltip(
-        message: "Downloading".tl,
-        child: IconButton(
-          icon: const Icon(Icons.download),
-          onPressed: () {
-            showPopUpWidget(context, const DownloadingPage());
-          },
-        ),
       ),
     ];
 

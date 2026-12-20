@@ -1186,6 +1186,7 @@ class LocalManager with ChangeNotifier {
     task.completeBackgroundTask();
     notifyListeners();
     downloadingTasks.firstOrNull?.resume();
+    refreshDownloadBackgroundTasks();
     if (task.convertToJxl ?? JxlTranscodeService.autoEnabled) {
       unawaited(
         JxlTranscodeService.autoTranscode(task.toLocalComic(), enabled: true),
@@ -1197,6 +1198,7 @@ class LocalManager with ChangeNotifier {
     downloadingTasks.remove(task);
     notifyListeners();
     saveCurrentDownloadingTasks();
+    refreshDownloadBackgroundTasks();
   }
 
   void moveToFirst(DownloadTask task) {
@@ -1210,6 +1212,7 @@ class LocalManager with ChangeNotifier {
       if (shouldResume) {
         downloadingTasks.first.resume();
       }
+      refreshDownloadBackgroundTasks();
     }
   }
 
@@ -1284,6 +1287,13 @@ class LocalManager with ChangeNotifier {
     notifyListeners();
     saveCurrentDownloadingTasks();
     downloadingTasks.first.resume();
+    refreshDownloadBackgroundTasks();
+  }
+
+  void refreshDownloadBackgroundTasks() {
+    for (final task in List<DownloadTask>.of(downloadingTasks)) {
+      task.refreshBackgroundTask();
+    }
   }
 
   void deleteComic(LocalComic c, [bool removeFileOnDisk = true]) {

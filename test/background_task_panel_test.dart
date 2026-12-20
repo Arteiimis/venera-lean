@@ -279,6 +279,63 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('download controls run from the row and expanded actions', (
+    tester,
+  ) async {
+    var paused = 0;
+    var moved = 0;
+    var cancelled = 0;
+    final task =
+        BackgroundTasks.instance.start(
+            'download-controls',
+            'Download: Sample',
+            cancellable: true,
+          )
+          ..actionLabel = 'Pause'
+          ..onAction = () => paused++;
+    task.update(
+      completed: 1,
+      total: 4,
+      message: 'Downloading · 1.0 MB/s',
+      actions: [
+        BackgroundTaskAction(
+          kind: BackgroundTaskActionKind.moveToFirst,
+          label: 'Move To First',
+          onPressed: () => moved++,
+        ),
+        BackgroundTaskAction(
+          kind: BackgroundTaskActionKind.cancel,
+          label: 'Cancel',
+          onPressed: () => cancelled++,
+        ),
+      ],
+    );
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.text('Downloading · 1.0 MB/s'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('background-task-action')));
+    await tester.pumpAndSettle();
+    expect(paused, 1);
+
+    await tester.tap(find.text('Download: Sample'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('background-task-move-first')), findsOneWidget);
+    expect(find.byKey(const Key('background-task-cancel')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('background-task-move-first')));
+    await tester.pumpAndSettle();
+    expect(moved, 1);
+
+    await tester.tap(find.text('Download: Sample'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('background-task-cancel')));
+    await tester.pumpAndSettle();
+    expect(cancelled, 1);
+    await tester.pumpWidget(const SizedBox());
+    task.finish();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a failed task expands errors and copies them inline', (
     tester,
   ) async {

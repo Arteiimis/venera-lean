@@ -5,6 +5,31 @@ enum BackgroundTaskStatus { running, waiting, completed, failed, cancelled }
 
 enum BackgroundTaskAttention { result, failed }
 
+enum BackgroundTaskActionKind { cancel, moveToFirst }
+
+class BackgroundTaskAction {
+  const BackgroundTaskAction({
+    required this.kind,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final BackgroundTaskActionKind kind;
+
+  /// Translation key resolved by the panel when it renders the action.
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BackgroundTaskAction &&
+      other.kind == kind &&
+      other.label == label;
+
+  @override
+  int get hashCode => Object.hash(kind, label);
+}
+
 class BackgroundTask extends ChangeNotifier {
   BackgroundTask._(
     this.id,
@@ -35,9 +60,17 @@ class BackgroundTask extends ChangeNotifier {
   VoidCallback? onAction;
   bool _pinned;
   bool _needsAttention = false;
+  bool _paused = false;
+  bool _queued = false;
+  int? _order;
+  List<BackgroundTaskAction> _actions = const [];
 
   bool get pinned => _pinned;
   bool get needsAttention => _needsAttention;
+  bool get isPaused => _paused;
+  bool get isQueued => _queued;
+  int? get order => _order;
+  List<BackgroundTaskAction> get actions => _actions;
 
   /// Presentation can change after work finishes, for example while a
   /// downloaded update waits for installation.
@@ -50,6 +83,19 @@ class BackgroundTask extends ChangeNotifier {
     if (pinned != null) _pinned = pinned;
     if (needsAttention != null) _needsAttention = needsAttention;
     if (message != null) this.message = message;
+    _notify();
+  }
+
+  void setActions(List<BackgroundTaskAction> actions) {
+    final next = List<BackgroundTaskAction>.unmodifiable(actions);
+    if (listEquals(next, _actions)) return;
+    _actions = next;
+    _notify();
+  }
+
+  void setOrder(int? order) {
+    if (order == _order) return;
+    _order = order;
     _notify();
   }
 
@@ -67,6 +113,9 @@ class BackgroundTask extends ChangeNotifier {
     int? total,
     String? message,
     String? progressLabel,
+    bool? paused,
+    bool? queued,
+    List<BackgroundTaskAction>? actions,
   }) {
     if (!isRunning) return;
     final nextLabel = progressLabel == null
@@ -74,18 +123,29 @@ class BackgroundTask extends ChangeNotifier {
         : progressLabel.isEmpty
         ? null
         : progressLabel;
+    final nextPaused = paused ?? _paused;
+    final nextQueued = queued ?? _queued;
+    final nextActions = actions == null
+        ? _actions
+        : List<BackgroundTaskAction>.unmodifiable(actions);
+    final actionsChanged =
+        actions != null && !listEquals(nextActions, _actions);
     if ((completed == null || completed == this.completed) &&
         (total == null || total == this.total) &&
         (message == null || message == this.message) &&
-        nextLabel == this.progressLabel) {
+        nextLabel == this.progressLabel &&
+        nextPaused == _paused &&
+        nextQueued == _queued &&
+        !actionsChanged) {
       return;
     }
     if (completed != null) this.completed = completed;
     if (total != null) this.total = total;
     if (message != null) this.message = message;
-    if (progressLabel != null) {
-      this.progressLabel = progressLabel.isEmpty ? null : progressLabel;
-    }
+    if (progressLabel != null) this.progressLabel = nextLabel;
+    _paused = nextPaused;
+    _queued = nextQueued;
+    if (actions != null) _actions = nextActions;
     _notify();
   }
 
@@ -108,11 +168,17 @@ class BackgroundTask extends ChangeNotifier {
     String? message,
     String? actionLabel,
     VoidCallback? onAction,
+    List<BackgroundTaskAction>? actions,
   }) {
     if (!isRunning) return;
     if (message != null) this.message = message;
     this.actionLabel = actionLabel ?? this.actionLabel;
     this.onAction = onAction ?? this.onAction;
+    if (actions != null) {
+      _actions = List<BackgroundTaskAction>.unmodifiable(actions);
+    }
+    _paused = false;
+    _queued = false;
     status = BackgroundTaskStatus.waiting;
     _notify();
   }
@@ -128,12 +194,15 @@ class BackgroundTask extends ChangeNotifier {
     if (status == BackgroundTaskStatus.cancelled && message == null) {
       this.message = '';
     }
+    _paused = false;
+    _queued = false;
+    _actions = const [];
     finishedAt = DateTime.now();
     onCancel = null;
     _notify();
   }
 
-  void fail(Object error) {
+  void fail(Object error, {List<BackgroundTaskAction>? actions}) {
     if (!isRunning && !isWaiting) return;
     errors.add(error.toString());
     message = '';
@@ -141,6 +210,11 @@ class BackgroundTask extends ChangeNotifier {
         ? BackgroundTaskStatus.cancelled
         : BackgroundTaskStatus.failed;
     if (status == BackgroundTaskStatus.cancelled) message = '';
+    if (actions != null) {
+      _actions = List<BackgroundTaskAction>.unmodifiable(actions);
+    }
+    _paused = false;
+    _queued = false;
     finishedAt = DateTime.now();
     onCancel = null;
     _notify();
@@ -171,11 +245,21 @@ class BackgroundTasks extends ChangeNotifier {
   VoidCallback? _persist;
   int _id = 0;
 
-  List<BackgroundTask> get tasks => List.unmodifiable([
-    ..._tasks.reversed.where((task) => task.pinned),
-    ..._tasks.reversed.where((task) => !task.pinned && task.isRunning),
-    ..._tasks.reversed.where((task) => !task.pinned && !task.isRunning),
-  ]);
+  List<BackgroundTask> get tasks {
+    final running = _tasks.reversed
+        .where((task) => !task.pinned && task.isRunning)
+        .toList();
+    final ordered = running.where((task) => task.order != null).toList()
+      ..sort((a, b) => a.order!.compareTo(b.order!));
+    final unordered = running.where((task) => task.order == null);
+    return List.unmodifiable([
+      ..._tasks.reversed.where((task) => task.pinned),
+      ...ordered,
+      ...unordered,
+      ..._tasks.reversed.where((task) => !task.pinned && !task.isRunning),
+    ]);
+  }
+
   int get activeCount => _tasks.where((t) => t.isRunning).length;
   Map<String, dynamic> get history => _history;
 
@@ -284,6 +368,12 @@ class BackgroundTasks extends ChangeNotifier {
   void clearFinished() {
     _tasks.removeWhere((t) => !t.isRunning && !t.pinned);
     _notifyState();
+  }
+
+  void discard(BackgroundTask task) {
+    if (_tasks.remove(task)) {
+      _notifyState();
+    }
   }
 
   void _notifyState() {

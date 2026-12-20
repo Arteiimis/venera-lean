@@ -123,8 +123,11 @@ BuildContext _navigationContext(BuildContext context) =>
 /// Only exceptional states need a text label; running jobs show their detail,
 /// progress and count, while completed jobs are implied by the check icon.
 String? _stateLabel(BackgroundTask task) {
+  if (task.cancelRequested &&
+      task.status != BackgroundTaskStatus.cancelled) {
+    return 'Cancelling'.tl;
+  }
   if (task.isWaiting) return 'Waiting for approval'.tl;
-  if (task.isRunning && task.cancelRequested) return 'Cancelling'.tl;
   if (task.status == BackgroundTaskStatus.cancelled) return 'Cancelled'.tl;
   if (task.status == BackgroundTaskStatus.failed && task.errors.isEmpty) {
     return 'Failed'.tl;
@@ -378,13 +381,28 @@ bool _showsTrailingResult(BackgroundTask task) =>
     task.onOpenResult != null;
 
 bool _expandsCancel(BackgroundTask task) =>
-    task.isRunning && task.cancellable && !task.cancelRequested;
+    task.isRunning &&
+    task.cancellable &&
+    !task.cancelRequested &&
+    !task.actions.any(
+      (action) => action.kind == BackgroundTaskActionKind.cancel,
+    );
 
 bool _expandsResult(BackgroundTask task) =>
     !task.isRunning && task.onOpenResult != null && !_showsTrailingResult(task);
 
 bool _hasExpandedContent(BackgroundTask task) =>
-    task.errors.isNotEmpty || _expandsCancel(task) || _expandsResult(task);
+    task.errors.isNotEmpty ||
+    task.actions.isNotEmpty ||
+    _expandsCancel(task) ||
+    _expandsResult(task);
+
+Key _taskActionKey(BackgroundTaskActionKind kind) => switch (kind) {
+  BackgroundTaskActionKind.cancel => const Key('background-task-cancel'),
+  BackgroundTaskActionKind.moveToFirst => const Key(
+    'background-task-move-first',
+  ),
+};
 
 class _BackgroundTasksPanel extends StatefulWidget {
   const _BackgroundTasksPanel();
@@ -470,10 +488,14 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
       children: [
         ListTile(
           leading: Icon(
-            task.isRunning
-                ? Icons.sync
-                : task.isWaiting
+            task.isWaiting
                 ? Icons.hourglass_empty
+                : task.isPaused
+                ? Icons.pause_circle_outline
+                : task.isQueued
+                ? Icons.schedule
+                : task.isRunning
+                ? Icons.sync
                 : task.status == BackgroundTaskStatus.failed ||
                       task.errors.isNotEmpty
                 ? Icons.error_outline
@@ -575,7 +597,7 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
                 child: SelectableText(error),
               ),
           ],
-          if (showCancel || showResult)
+          if (showCancel || showResult || task.actions.isNotEmpty)
             Align(
               alignment: Alignment.centerRight,
               child: Wrap(
@@ -583,6 +605,17 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  for (final action in task.actions)
+                    OutlinedButton(
+                      key: _taskActionKey(action.kind),
+                      onPressed: () {
+                        setState(() {
+                          _expandedTaskId = null;
+                        });
+                        action.onPressed();
+                      },
+                      child: Text(action.label.tl),
+                    ),
                   if (showCancel)
                     OutlinedButton(
                       key: const Key('background-task-cancel'),

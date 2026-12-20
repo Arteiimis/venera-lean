@@ -4,6 +4,26 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.7] - 2026-12-21
+
+### Added
+
+- Local comics: tiles show a "JXL" badge on the cover when every page is already JPEG XL and "Partial JXL" when only some pages are, and "Compress to JPEG XL" is hidden when every selected comic is already fully JPEG XL.
+- Comic tiles: a comic in the online favorites of a logged-in source shows an orange badge beside the local favorite mark, controlled by "Show online favorite status on comic tile" in Settings → Explore.
+- Favorites: "Sync online favorites" in the overview menu reads every page of the logged-in sources' online favorites as a cancellable background task and updates the tile badges from the result without changing the favorites, with progress shown per source.
+
+### Changed
+
+- Compress to JPEG XL: a page whose JPEG XL output is not smaller than the original is left untouched and counted as skipped, instead of growing the file and deleting the original.
+- Comic details: opening the favorite panel reuses the folders and favorite state the page already loaded instead of requesting them again.
+- Requests: open comments and preview thumbnails on comic details no longer send the same request twice when loading starts or finishes, and repeated taps while an explore or favorites page loads no longer repeat the request.
+
+### Fixed
+
+- Explore pages and multi-folder favorites: a failed request shows its error and stops loading instead of spinning indefinitely.
+- Comments: a page that finishes loading after the comment thread was reloaded no longer overwrites the newer list.
+- History covers: a cover missing from the cache waits for the refreshed cover from the source instead of loading the stale one alongside it.
+
 ## [2026.12.6] - 2026-12-19
 
 ### Added
@@ -155,6 +175,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.7]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.6...v2026.12.7
 [2026.12.6]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.5...v2026.12.6
 [2026.12.5]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.4...v2026.12.5
 [2026.12.4]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.3...v2026.12.4

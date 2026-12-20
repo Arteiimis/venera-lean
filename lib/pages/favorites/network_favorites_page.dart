@@ -57,6 +57,11 @@ Future<bool> _deleteComic(
                     favId,
                   );
                   if (res.success) {
+                    NetworkFavoriteStatusManager().setFavorite(
+                      sourceKey,
+                      cid,
+                      false,
+                    );
                     NetworkCacheManager().clear();
                     context.showMessage(message: "Deleted".tl);
                     result = true;
@@ -181,10 +186,16 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
       ),
       loadPage: widget.data.loadComic == null
           ? null
-          : (i) => widget.data.loadComic!(i),
+          : (i) => _markOnlineFavorites(
+              widget.data.key,
+              widget.data.loadComic!(i),
+            ),
       loadNext: widget.data.loadNext == null
           ? null
-          : (next) => widget.data.loadNext!(next),
+          : (next) => _markOnlineFavorites(
+              widget.data.key,
+              widget.data.loadNext!(next),
+            ),
       menuBuilder: (comic) {
         return [
           MenuEntry(
@@ -641,10 +652,11 @@ class _FavoriteFolder extends StatelessWidget {
       ),
       loadPage: data.loadComic == null
           ? null
-          : (i) => data.loadComic!(i, folderID),
+          : (i) => _markOnlineFavorites(data.key, data.loadComic!(i, folderID)),
       loadNext: data.loadNext == null
           ? null
-          : (next) => data.loadNext!(next, folderID),
+          : (next) =>
+                _markOnlineFavorites(data.key, data.loadNext!(next, folderID)),
       menuBuilder: (comic) {
         return [
           MenuEntry(

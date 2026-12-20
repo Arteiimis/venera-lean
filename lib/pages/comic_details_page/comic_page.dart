@@ -20,6 +20,7 @@ import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
 import 'package:venera/foundation/jxl_transcode.dart';
 import 'package:venera/foundation/local.dart';
+import 'package:venera/foundation/network_favorite_status.dart';
 import 'package:venera/foundation/read_later.dart';
 import 'package:venera/utils/chapter_visibility.dart';
 import 'package:venera/utils/chapter_order.dart';
@@ -273,15 +274,20 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   Future<void> onDataLoaded() async {
     isLiked = comic.isLiked ?? false;
     isFavorite = comic.isFavorite ?? false;
+    void cacheFavorite(bool favorite) => NetworkFavoriteStatusManager()
+        .setFavorite(widget.sourceKey, comic.id, favorite);
+    if (comic.isFavorite == true) cacheFavorite(true);
     if (comicSource.favoriteData?.loadFolders != null && comicSource.isLogged) {
       var res = await comicSource.favoriteData!.loadFolders!(comic.id);
-      if (!res.error) {
-        if (res.subData is List) {
-          var list = List<String>.from(res.subData);
-          isFavorite = list.isNotEmpty;
-          update();
-        }
+      if (!res.error && res.subData is List) {
+        isFavorite = (res.subData as List).isNotEmpty;
+        cacheFavorite(isFavorite);
+        update();
       }
+    } else if (comic.isFavorite == false &&
+        comicSource.favoriteData != null &&
+        comicSource.isLogged) {
+      cacheFavorite(false);
     }
     if (comic.chapters == null) {
       isDownloaded = LocalManager().isDownloaded(comic.id, comic.comicType, 0);
@@ -770,7 +776,10 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(child: ListTile(title: Text("Related".tl))),
-        SliverGridComics(comics: comic.recommend!),
+        SliverGridComics(
+          comics: comic.recommend!,
+          showOnlineFavoriteStatus: true,
+        ),
       ],
     );
   }

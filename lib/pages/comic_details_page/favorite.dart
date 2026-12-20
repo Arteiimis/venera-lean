@@ -196,9 +196,13 @@ class _NetworkSectionState extends State<_NetworkSection> {
           addedFolders.clear();
           localIsFavorite = false;
         }
+        NetworkFavoriteStatusManager().setFavorite(
+          widget.comicSource.key,
+          widget.cid,
+          localIsFavorite ?? false,
+        );
       } else {
         addedFolders.clear();
-        localIsFavorite = false;
       }
       setState(() {
         isLoadingFolders = false;
@@ -325,6 +329,11 @@ class _NetworkSectionState extends State<_NetworkSection> {
                       setState(() {
                         localIsFavorite = !isFavorite;
                       });
+                      NetworkFavoriteStatusManager().setFavorite(
+                        widget.comicSource.key,
+                        widget.cid,
+                        !isFavorite,
+                      );
                       widget.onFavorite(!isFavorite);
                       App.rootContext.showMessage(
                         message: isFavorite ? "Removed".tl : "Added".tl,
@@ -423,6 +432,11 @@ class _NetworkSectionState extends State<_NetworkSection> {
                           }
                           localIsFavorite = addedFolders.isNotEmpty;
                         });
+                        NetworkFavoriteStatusManager().setFavorite(
+                          widget.comicSource.key,
+                          widget.cid,
+                          addedFolders.isNotEmpty,
+                        );
                         widget.onFavorite(addedFolders.isNotEmpty);
                         context.showMessage(message: "Success".tl);
                         if (appdata.settings['autoCloseFavoritePanel'] ??

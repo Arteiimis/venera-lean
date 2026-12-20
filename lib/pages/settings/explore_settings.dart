@@ -46,6 +46,10 @@ class _ExploreSettingsState extends State<ExploreSettings> {
           settingKey: "showFavoriteStatusOnTile",
         ).toSliver(),
         _SwitchSetting(
+          title: "Show online favorite status on comic tile".tl,
+          settingKey: "showOnlineFavoriteStatusOnTile",
+        ).toSliver(),
+        _SwitchSetting(
           title: "Show history on comic tile".tl,
           settingKey: "showHistoryStatusOnTile",
         ).toSliver(),

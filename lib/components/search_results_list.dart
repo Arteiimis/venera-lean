@@ -319,6 +319,7 @@ class _SearchResultsListState extends State<SearchResultsList> {
                     SliverGridComics(
                       key: _grids.putIfAbsent(page, GlobalKey.new),
                       comics: _data[page]!,
+                      showOnlineFavoriteStatus: true,
                       onLastItemBuild: !_continuous || page != _lastPage
                           ? null
                           : () {

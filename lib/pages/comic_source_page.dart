@@ -15,6 +15,7 @@ import 'package:venera/foundation/comic_source/availability.dart';
 import 'package:venera/foundation/image_provider/reader_image.dart';
 import 'package:venera/foundation/comic_source/source_library.dart';
 import 'package:venera/foundation/log.dart';
+import 'package:venera/foundation/network_favorite_status.dart';
 import 'package:venera/network/app_dio.dart';
 import 'package:venera/network/cookie_jar.dart';
 import 'package:venera/pages/webview.dart';
@@ -643,6 +644,7 @@ class _BodyState extends State<_Body> {
         var file = File(source.filePath);
         file.delete();
         ComicSourceManager().remove(source.key);
+        NetworkFavoriteStatusManager().clearSource(source.key);
         SourceCheckManager.instance.clear(source.key);
         _validatePages();
         App.forceRebuild();
@@ -1924,6 +1926,7 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
         title: Text("Log out".tl),
         onTap: () {
           source.data["account"] = null;
+          NetworkFavoriteStatusManager().clearSource(source.key);
           source.account?.logout();
           source.saveData();
           ComicSourceManager().notifyStateChange();

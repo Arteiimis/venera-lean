@@ -43,6 +43,7 @@ class ComicTile extends StatelessWidget {
     this.onTap,
     this.onLongPressed,
     this.heroID,
+    this.showOnlineFavoriteStatus = false,
   });
 
   final Comic comic;
@@ -62,6 +63,8 @@ class ComicTile extends StatelessWidget {
   final VoidCallback? onLongPressed;
 
   final int? heroID;
+
+  final bool showOnlineFavoriteStatus;
 
   void _onTap() {
     if (onTap != null) {
@@ -153,19 +156,13 @@ class ComicTile extends StatelessWidget {
         ? _buildDetailedMode(context, badgeOnCover ? badge : null)
         : _buildBriefMode(context);
 
-    var isFavorite = appdata.settings['showFavoriteStatusOnTile']
-        ? LocalFavoritesManager().isExist(
-            comic.id,
-            ComicType(comic.sourceKey.hashCode),
-          )
-        : false;
     // Tile-sized summary instead of the full history row: the badge only needs
     // page and maxPage, and this keeps the per-build work out of the database.
     var historyBadge = appdata.settings['showHistoryStatusOnTile']
         ? HistoryManager().badge(comic.id, ComicType(comic.sourceKey.hashCode))
         : null;
 
-    if (!isFavorite && historyBadge == null) {
+    if (historyBadge == null) {
       return child;
     }
 
@@ -177,42 +174,34 @@ class ComicTile extends StatelessWidget {
           top: 8,
           child: Container(
             height: 24,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(4)),
+            constraints: const BoxConstraints(minWidth: 24),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: Colors.blue.toOpacity(0.9),
+              borderRadius: BorderRadius.circular(4),
+            ),
             clipBehavior: Clip.antiAlias,
-            child: Row(
-              children: [
-                if (isFavorite)
-                  Container(
-                    height: 24,
-                    width: 24,
-                    color: Colors.green,
-                    child: const Icon(
-                      Icons.bookmark_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-                if (historyBadge != null)
-                  Container(
-                    height: 24,
-                    color: Colors.blue.toOpacity(0.9),
-                    constraints: const BoxConstraints(minWidth: 24),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: CustomPaint(
-                      painter: _ReadingHistoryPainter(
-                        // Legacy rows may still store page 0.
-                        historyBadge.page == 0 ? 1 : historyBadge.page,
-                        historyBadge.maxPage,
-                      ),
-                    ),
-                  ),
-              ],
+            child: CustomPaint(
+              painter: _ReadingHistoryPainter(
+                // Legacy rows may still store page 0.
+                historyBadge.page == 0 ? 1 : historyBadge.page,
+                historyBadge.maxPage,
+              ),
             ),
           ),
         ),
       ],
     );
   }
+
+  Widget _favoriteBadge() => Positioned(
+    top: 0,
+    right: 6,
+    child: _FavoriteStatusBadge(
+      comic: comic,
+      showOnline: showOnlineFavoriteStatus,
+    ),
+  );
 
   Widget buildImage(BuildContext context) {
     var image = _findImageProvider(comic);
@@ -261,6 +250,7 @@ class ComicTile extends StatelessWidget {
                     coverWidth,
                   ),
                 ),
+              _favoriteBadge(),
             ],
           ),
         );
@@ -325,7 +315,10 @@ class ComicTile extends StatelessWidget {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: buildImage(context),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [buildImage(context), _favoriteBadge()],
+          ),
         );
 
         if (heroID != null) {
@@ -557,6 +550,113 @@ class ComicTile extends StatelessWidget {
       },
     );
   }
+}
+
+class _FavoriteStatusBadge extends StatelessWidget {
+  const _FavoriteStatusBadge({required this.comic, required this.showOnline});
+
+  final Comic comic;
+
+  final bool showOnline;
+
+  @override
+  Widget build(BuildContext context) {
+    final localEnabled = appdata.settings['showFavoriteStatusOnTile'] == true;
+    final onlineEnabled =
+        showOnline &&
+        comic.sourceKey != 'local' &&
+        appdata.settings['showOnlineFavoriteStatusOnTile'] != false;
+    if (!localEnabled && !onlineEnabled) {
+      return const SizedBox.shrink();
+    }
+
+    Widget buildWithLocal(bool online) {
+      if (!localEnabled) return _badge(false, online);
+      return ListenableBuilder(
+        listenable: LocalFavoritesManager(),
+        builder: (context, _) => _badge(
+          LocalFavoritesManager().isExist(
+            comic.id,
+            ComicType(comic.sourceKey.hashCode),
+          ),
+          online,
+        ),
+      );
+    }
+
+    if (!onlineEnabled) return buildWithLocal(false);
+    return ValueListenableBuilder<bool>(
+      valueListenable: NetworkFavoriteStatusManager().listenable(
+        comic.sourceKey,
+        comic.id,
+      ),
+      builder: (context, online, _) => buildWithLocal(online),
+    );
+  }
+
+  Widget _badge(bool local, bool online) {
+    if (!local && !online) return const SizedBox.shrink();
+    final color = local ? Colors.green : Colors.orange;
+    return SizedBox(
+      width: 14,
+      height: 24,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: CustomPaint(
+              key: ValueKey(
+                local ? 'local_favorite_badge' : 'online_favorite_badge',
+              ),
+              painter: _BookmarkBadgePainter(color),
+            ),
+          ),
+          if (local && online)
+            Positioned(
+              right: -2,
+              bottom: 1,
+              child: Container(
+                key: const ValueKey('online_favorite_marker'),
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: Colors.orange,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BookmarkBadgePainter extends CustomPainter {
+  const _BookmarkBadgePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    const radius = 2.0;
+    final path = Path()
+      ..moveTo(0, radius)
+      ..quadraticBezierTo(0, 0, radius, 0)
+      ..lineTo(w - radius, 0)
+      ..quadraticBezierTo(w, 0, w, radius)
+      ..lineTo(w, h)
+      ..lineTo(w / 2, h - h * 0.22)
+      ..lineTo(0, h)
+      ..close();
+    canvas.drawShadow(path, Colors.black54, 2, false);
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _BookmarkBadgePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 String _formatBadge(String badge) {
@@ -1204,6 +1304,7 @@ class SliverGridComics extends StatefulWidget {
     this.selections,
     this.footerBuilder,
     this.tileWrapper,
+    this.showOnlineFavoriteStatus = false,
   });
 
   final List<Comic> comics;
@@ -1225,6 +1326,8 @@ class SliverGridComics extends StatefulWidget {
   final void Function(Comic, int heroID)? onTap;
 
   final void Function(Comic, int heroID)? onLongPressed;
+
+  final bool showOnlineFavoriteStatus;
 
   @override
   State<SliverGridComics> createState() => _SliverGridComicsState();
@@ -1304,6 +1407,7 @@ class _SliverGridComicsState extends State<SliverGridComics> {
       onTap: widget.onTap,
       onLongPressed: widget.onLongPressed,
       tileWrapper: widget.tileWrapper,
+      showOnlineFavoriteStatus: widget.showOnlineFavoriteStatus,
     );
   }
 }
@@ -1321,6 +1425,7 @@ class _SliverGridComics extends StatelessWidget {
     this.selection,
     this.footerBuilder,
     this.tileWrapper,
+    this.showOnlineFavoriteStatus = false,
   });
 
   final List<Comic> comics;
@@ -1344,6 +1449,8 @@ class _SliverGridComics extends StatelessWidget {
   final void Function(Comic, int heroID)? onTap;
 
   final void Function(Comic, int heroID)? onLongPressed;
+
+  final bool showOnlineFavoriteStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -1373,6 +1480,7 @@ class _SliverGridComics extends StatelessWidget {
               ? () => onLongPressed!(comics[index], heroIDs[index])
               : null,
           heroID: heroIDs[index],
+          showOnlineFavoriteStatus: showOnlineFavoriteStatus,
         );
         if (tileWrapper != null) {
           tile = tileWrapper!(context, index, tile);
@@ -1443,6 +1551,7 @@ class ComicList extends StatefulWidget {
     this.controller,
     this.refreshHandlerCallback,
     this.enablePageStorage = false,
+    this.showOnlineFavoriteStatus = false,
   });
 
   final Future<Res<List<Comic>>> Function(int page)? loadPage;
@@ -1462,6 +1571,8 @@ class ComicList extends StatefulWidget {
   final void Function(VoidCallback c)? refreshHandlerCallback;
 
   final bool enablePageStorage;
+
+  final bool showOnlineFavoriteStatus;
 
   @override
   State<ComicList> createState() => ComicListState();
@@ -1746,6 +1857,7 @@ class ComicListState extends State<ComicList> {
         SliverGridComics(
           comics: _data[_page] ?? const [],
           menuBuilder: widget.menuBuilder,
+          showOnlineFavoriteStatus: widget.showOnlineFavoriteStatus,
         ),
         if (_data[_page]!.length > 6 && _maxPage != 1)
           _buildSliverPageSelector(),
@@ -1791,6 +1903,7 @@ class ComicListState extends State<ComicList> {
         SliverGridComics(
           comics: _data.values.expand((element) => element).toList(),
           menuBuilder: widget.menuBuilder,
+          showOnlineFavoriteStatus: widget.showOnlineFavoriteStatus,
           onLastItemBuild: () {
             if (_error == null &&
                 (_maxPage == null || _data.length < _maxPage!)) {

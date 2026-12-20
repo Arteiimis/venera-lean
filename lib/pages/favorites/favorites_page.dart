@@ -18,6 +18,8 @@ import 'package:venera/foundation/favorite_folder_title_action.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/log.dart';
+import 'package:venera/foundation/network_favorite_status.dart';
+import 'package:venera/foundation/network_favorite_sync.dart';
 import 'package:venera/foundation/res.dart';
 import 'package:venera/network/download.dart';
 import 'package:venera/network/cache.dart';

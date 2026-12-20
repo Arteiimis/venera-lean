@@ -126,6 +126,7 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
     } else {
       body = ComicList(
         key: Key(widget.category + optionsValue.toString()),
+        showOnlineFavoriteStatus: true,
         errorLeading: buildOptions().paddingTop(topPadding),
         leadingSliver: buildOptions().paddingTop(topPadding).toSliver(),
         loadPage: (i) =>

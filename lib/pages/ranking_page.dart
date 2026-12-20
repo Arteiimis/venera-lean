@@ -44,6 +44,7 @@ class _RankingPageState extends State<RankingPage> {
       appBar: Appbar(title: Text("Ranking".tl)),
       body: ComicList(
         key: Key(optionValue),
+        showOnlineFavoriteStatus: true,
         errorLeading: SizedBox(height: topPadding),
         leadingSliver: buildOptions().sliverPadding(
           EdgeInsets.only(top: topPadding),

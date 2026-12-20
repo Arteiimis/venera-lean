@@ -511,6 +511,7 @@ class Settings with ChangeNotifier {
     'favorites': [],
     'searchSources': null,
     'showFavoriteStatusOnTile': true,
+    'showOnlineFavoriteStatusOnTile': true,
     'showHistoryStatusOnTile': false,
     'blockedWords': [],
     'blockedCommentWords': [],

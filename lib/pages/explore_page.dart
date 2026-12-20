@@ -297,6 +297,7 @@ class _SingleExplorePageState extends AutomaticGlobalState<_SingleExplorePage>
     } else if (data.loadPage != null || data.loadNext != null) {
       return ComicList(
         enablePageStorage: true,
+        showOnlineFavoriteStatus: true,
         loadPage: data.loadPage,
         loadNext: data.loadNext,
         key: const PageStorageKey("comic_list"),
@@ -380,7 +381,10 @@ class _MixedExplorePageState
     for (var part in data) {
       if (part is ExplorePagePart) {
         if (cache.isNotEmpty) {
-          yield SliverGridComics(comics: (cache));
+          yield SliverGridComics(
+            comics: (cache),
+            showOnlineFavoriteStatus: true,
+          );
           yield const SliverToBoxAdapter(child: Divider());
           cache.clear();
         }
@@ -391,7 +395,7 @@ class _MixedExplorePageState
       }
     }
     if (cache.isNotEmpty) {
-      yield SliverGridComics(comics: (cache));
+      yield SliverGridComics(comics: (cache), showOnlineFavoriteStatus: true);
     }
   }
 
@@ -457,7 +461,10 @@ Iterable<Widget> _buildExplorePagePart(
   }
 
   Widget buildComics(ExplorePagePart part) {
-    return SliverGridComics(comics: part.comics);
+    return SliverGridComics(
+      comics: part.comics,
+      showOnlineFavoriteStatus: true,
+    );
   }
 
   yield buildTitle(part);

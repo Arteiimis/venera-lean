@@ -150,6 +150,12 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
                     onClick: () => updateAllComicsInfo(),
                   ),
                 ],
+                if (syncableNetworkFavoriteSources().isNotEmpty)
+                  MenuEntry(
+                    icon: Icons.sync,
+                    text: 'Sync online favorites'.tl,
+                    onClick: () => syncAllOnlineFavorites(),
+                  ),
               ],
             ),
           ],

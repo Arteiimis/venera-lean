@@ -175,7 +175,7 @@ class _NetworkFavoritesSearchPageState
     int submitted,
     Future<Res<List<Comic>>> future,
   ) async {
-    final res = await future;
+    final res = await _markOnlineFavorites(widget.data.key, future);
     if (mounted && res.success && submitted == request) {
       setState(() {
         loadedAnyPage = true;

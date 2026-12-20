@@ -1,5 +1,19 @@
 part of 'favorites_page.dart';
 
+Future<Res<List<Comic>>> _markOnlineFavorites(
+  String sourceKey,
+  Future<Res<List<Comic>>> future,
+) async {
+  final res = await future;
+  if (res.success) {
+    NetworkFavoriteStatusManager().markFavorites(
+      sourceKey,
+      res.data.map((comic) => comic.id),
+    );
+  }
+  return res;
+}
+
 Future<bool> importFavoriteFolder() async {
   try {
     final file = await selectFile(ext: ['json']);
@@ -285,6 +299,78 @@ Future<void> updateAllComicsInfo() async {
   await updateComicsInfo(null);
 }
 
+Future<void> syncAllOnlineFavorites() async {
+  final sources = syncableNetworkFavoriteSources();
+  if (sources.isEmpty) {
+    App.rootContext.showMessage(message: 'No logged-in favorite sources'.tl);
+    return;
+  }
+  final confirmed = await showDialog<bool>(
+    context: App.rootContext,
+    builder: (context) => ContentDialog(
+      title: 'Sync online favorites'.tl,
+      content: Text(
+        'This reads all pages of online favorites from logged-in sources to update tile badges. It only updates the local cache, does not change your favorites, and may take a while.'
+            .tl,
+      ).paddingHorizontal(16),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text('Cancel'.tl),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text('Confirm'.tl),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true) return;
+  const key = 'network-favorites-sync';
+  final tasks = BackgroundTasks.instance;
+  final future = tasks.run<NetworkFavoriteSyncResult>(
+    key,
+    'Sync online favorites'.tl,
+    (task) async {
+      final result = await syncAllNetworkFavorites(
+        isCancelled: () => task.cancelRequested,
+        onProgress: (progress) {
+          task.update(
+            total: progress.sourceCount,
+            completed: progress.sourceIndex,
+            message: '@name: @pages pages, @favorites favorites'.tlParams({
+              'name': progress.sourceName,
+              'pages': progress.pages,
+              'favorites': progress.favorites,
+            }),
+          );
+        },
+      );
+      for (final error in result.errors) {
+        task.addError(error);
+      }
+      task.update(
+        total: result.totalSources,
+        completed: result.succeededSources + result.failedSources,
+        message: result.cancelled
+            ? null
+            : 'Synced @sources sources, @favorites favorites'.tlParams({
+                'sources': result.succeededSources,
+                'favorites': result.favorites,
+              }),
+      );
+      return result;
+    },
+    cancellable: true,
+  );
+  showBackgroundTask(App.rootContext, tasks.latest(key)!);
+  try {
+    await future;
+  } catch (error, stack) {
+    Log.error('Sync online favorites', error, stack);
+  }
+}
+
 Future<void> sortFolders() async {
   var folders = LocalFavoritesManager().folderNames;
 
@@ -437,6 +523,10 @@ Future<void> importNetworkFolder(
             throw StateError('Favorite folder was removed or its link changed');
           }
           received += result.data.length;
+          NetworkFavoriteStatusManager().markFavorites(
+            source,
+            result.data.map((comic) => comic.id),
+          );
           for (final comic in result.data) {
             if (seen.add(comic.id) &&
                 !manager.comicExists(resultName, comic.id, type)) {

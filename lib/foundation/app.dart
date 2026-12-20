@@ -8,6 +8,7 @@ import 'package:venera/foundation/history.dart';
 import 'appdata.dart';
 import 'favorites.dart';
 import 'local.dart';
+import 'network_favorite_status.dart';
 import 'read_later.dart';
 
 export "widget_utils.dart";
@@ -99,6 +100,9 @@ class _App {
     await favorites.init();
     await local.init();
     await readLater.init();
+    NetworkFavoriteStatusManager().init(
+      '${App.dataPath}/online_favorite_cache.json',
+    );
   }
 
   void closeComponents() {

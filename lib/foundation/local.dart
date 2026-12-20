@@ -1200,25 +1200,34 @@ class LocalManager with ChangeNotifier {
   }
 
   void removeTask(DownloadTask task) {
+    final wasHead =
+        downloadingTasks.isNotEmpty && downloadingTasks.first == task;
     downloadingTasks.remove(task);
+    task.refreshBackgroundTask();
     notifyListeners();
     saveCurrentDownloadingTasks();
     refreshDownloadBackgroundTasks();
+    if (wasHead &&
+        downloadingTasks.isNotEmpty &&
+        !downloadingTasks.first.isError) {
+      downloadingTasks.first.resume();
+    }
   }
 
   void moveToFirst(DownloadTask task) {
-    if (downloadingTasks.first != task) {
-      var shouldResume = !downloadingTasks.first.isPaused;
-      downloadingTasks.first.pause();
-      downloadingTasks.remove(task);
-      downloadingTasks.insert(0, task);
-      notifyListeners();
-      saveCurrentDownloadingTasks();
-      if (shouldResume) {
-        downloadingTasks.first.resume();
-      }
-      refreshDownloadBackgroundTasks();
+    if (!downloadingTasks.contains(task) || downloadingTasks.first == task) {
+      return;
     }
+    var shouldResume = !downloadingTasks.first.isPaused;
+    downloadingTasks.first.pause();
+    downloadingTasks.remove(task);
+    downloadingTasks.insert(0, task);
+    notifyListeners();
+    saveCurrentDownloadingTasks();
+    if (shouldResume) {
+      downloadingTasks.first.resume();
+    }
+    refreshDownloadBackgroundTasks();
   }
 
   void retryTask(DownloadTask task) {

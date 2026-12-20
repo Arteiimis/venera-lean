@@ -33,6 +33,7 @@ abstract class DownloadTask with ChangeNotifier {
     Future<void> Function() action,
     void Function(String) onError,
   ) {
+    if (_cancellingBackgroundTask != null) return;
     if (_activeRun != null) {
       if (isPaused) _resumeRequested = true;
       return;
@@ -45,11 +46,12 @@ abstract class DownloadTask with ChangeNotifier {
         })
         .whenComplete(() {
           _activeRun = null;
-          if (_resumeRequested) resume();
+          if (_resumeRequested && _cancellingBackgroundTask == null) resume();
         });
   }
 
   BackgroundTask? _backgroundTask;
+  BackgroundTask? _cancellingBackgroundTask;
 
   String get backgroundTaskKey => 'download:${comicType.value}:$id';
 
@@ -62,6 +64,20 @@ abstract class DownloadTask with ChangeNotifier {
   bool get _isQueueHead =>
       _inDownloadQueue && LocalManager().downloadingTasks.first == this;
 
+  late final BackgroundTaskAction _moveToFirstBackgroundAction =
+      BackgroundTaskAction(
+        kind: BackgroundTaskActionKind.moveToFirst,
+        label: 'Move To First',
+        onPressed: () => LocalManager().moveToFirst(this),
+      );
+
+  late final BackgroundTaskAction _cancelBackgroundAction =
+      BackgroundTaskAction(
+        kind: BackgroundTaskActionKind.cancel,
+        label: 'Cancel',
+        onPressed: cancel,
+      );
+
   void trackBackgroundTask({bool queued = false}) {
     final previous = _backgroundTask;
     if (previous != null && !previous.isRunning) {
@@ -69,15 +85,22 @@ abstract class DownloadTask with ChangeNotifier {
       _backgroundTask = null;
     }
     if (_backgroundTask?.isRunning != true) {
-      _backgroundTask = BackgroundTasks.instance.start(
-        backgroundTaskKey,
-        'Download: $title',
-        cancellable: true,
-      )..onCancel = cancel;
-      _backgroundTask!.actionLabel = null;
-      _backgroundTask!.onAction = null;
-      _backgroundTask!.setPresentation(pinned: false);
+      BackgroundTasks.instance.discardFinished(backgroundTaskKey);
+      final running = BackgroundTasks.instance.latest(backgroundTaskKey);
+      if (running != null && running.isRunning) {
+        _backgroundTask = running;
+      } else {
+        _backgroundTask = BackgroundTasks.instance.start(
+          backgroundTaskKey,
+          'Download: $title',
+          cancellable: true,
+        );
+        _backgroundTask!.actionLabel = null;
+        _backgroundTask!.onAction = null;
+        _backgroundTask!.setPresentation(pinned: false);
+      }
     }
+    _backgroundTask!.onCancel = cancel;
     _updateBackgroundTask(queued: queued);
   }
 
@@ -86,21 +109,16 @@ abstract class DownloadTask with ChangeNotifier {
     _updateBackgroundTask(queued: _inDownloadQueue && !_isQueueHead);
   }
 
-  List<BackgroundTaskAction> _backgroundActions() => [
-    if (_inDownloadQueue && !_isQueueHead)
-      BackgroundTaskAction(
-        kind: BackgroundTaskActionKind.moveToFirst,
-        label: 'Move To First',
-        onPressed: () => LocalManager().moveToFirst(this),
-      ),
-    BackgroundTaskAction(
-      kind: BackgroundTaskActionKind.cancel,
-      label: 'Cancel',
-      onPressed: cancel,
-    ),
+  List<BackgroundTaskAction> _backgroundActions({
+    bool allowMoveToFirst = true,
+  }) => [
+    if (allowMoveToFirst && _inDownloadQueue && !_isQueueHead)
+      _moveToFirstBackgroundAction,
+    _cancelBackgroundAction,
   ];
 
   void _retryDownload() {
+    if (_cancellingBackgroundTask != null) return;
     if (_inDownloadQueue) {
       LocalManager().retryTask(this);
     } else {
@@ -111,6 +129,7 @@ abstract class DownloadTask with ChangeNotifier {
   void _updateBackgroundTask({bool queued = false}) {
     final task = _backgroundTask;
     if (task == null) return;
+    task.setTitle('Download: $title');
     final queueIndex = LocalManager().downloadingTasks.indexOf(this);
     task.setOrder(queueIndex >= 0 ? queueIndex : null);
     final waitingApproval = awaitingArchiveLimitApproval;
@@ -130,15 +149,20 @@ abstract class DownloadTask with ChangeNotifier {
         message: progressMessage,
         actionLabel: 'Allow once',
         onAction: allowArchiveLimitOnce,
-        actions: _backgroundActions(),
+        actions: _backgroundActions(allowMoveToFirst: false),
       );
       return;
     }
-    if (failed && (task.isRunning || task.isWaiting)) {
+    if (failed) {
+      final actions = _backgroundActions(allowMoveToFirst: false);
       task.actionLabel = 'Retry';
       task.onAction = _retryDownload;
-      task.setPresentation(pinned: false);
-      task.fail(message, actions: _backgroundActions());
+      task.setPresentation(pinned: true);
+      if (task.isRunning || task.isWaiting) {
+        task.fail(message, actions: actions);
+      } else if (task.status == BackgroundTaskStatus.failed) {
+        task.setActions(actions);
+      }
       return;
     }
     if (task.isRunning) {
@@ -161,15 +185,13 @@ abstract class DownloadTask with ChangeNotifier {
       }
       task.actionLabel = actionLabel;
       task.onAction = onAction;
-      var detail = progressMessage;
-      if (active && !task.cancelRequested && speed > 0) {
-        final rate = '${bytesToReadableString(speed)}/s';
-        detail = detail.isEmpty ? rate : '$detail · $rate';
-      }
       task.update(
         completed: completedUnits,
         total: totalUnits,
-        message: detail,
+        message: progressMessage,
+        detailSuffix: active && !task.cancelRequested && speed > 0
+            ? '${bytesToReadableString(speed)}/s'
+            : '',
         progressLabel: progressLabel ?? '',
         paused:
             isPaused &&
@@ -215,25 +237,27 @@ abstract class DownloadTask with ChangeNotifier {
   void _requestBackgroundCancellation() {
     _resumeRequested = false;
     final task = _backgroundTask;
-    if (task == null || (!task.isRunning && !task.isWaiting)) return;
-    task.cancelRequested = true;
-    task.actionLabel = null;
-    task.onAction = null;
-    task.setActions(const []);
-    if (task.isRunning) {
-      task.update(message: '', paused: false, queued: false);
-    }
+    if (task == null) return;
+    final cancellableTask =
+        task.isRunning ||
+        task.isWaiting ||
+        task.status == BackgroundTaskStatus.failed;
+    if (!cancellableTask) return;
+    _cancellingBackgroundTask = task;
+    task.beginCancellation();
   }
 
   void _finishBackgroundCancellation() {
-    final task = _backgroundTask;
+    final task = _cancellingBackgroundTask;
+    _cancellingBackgroundTask = null;
     if (task == null) return;
     task.onCancel = null;
     if (task.status == BackgroundTaskStatus.failed) {
       BackgroundTasks.instance.discard(task);
-      _backgroundTask = null;
+      if (identical(_backgroundTask, task)) _backgroundTask = null;
       return;
     }
+    task.setPresentation(pinned: false);
     task.finish();
   }
 
@@ -386,7 +410,9 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
               try {
                 await Directory(downloadPath).delete(recursive: true);
               } catch (e, s) {
-                _backgroundTask?.addError('Failed to delete directory: $e');
+                (_cancellingBackgroundTask ?? _backgroundTask)?.addError(
+                  'Failed to delete directory: $e',
+                );
                 Log.error("Download", "Failed to delete directory: $e", s);
               }
             } else if (replace) {
@@ -411,7 +437,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
                     await dir.delete(recursive: true);
                   }
                 } catch (e, s) {
-                  _backgroundTask?.addError(
+                  (_cancellingBackgroundTask ?? _backgroundTask)?.addError(
                     'Failed to delete chapter directory: $e',
                   );
                   Log.error(
@@ -424,7 +450,9 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
             }
           })
           .catchError((e, s) {
-            _backgroundTask?.addError('Failed to cancel download cleanup: $e');
+            (_cancellingBackgroundTask ?? _backgroundTask)?.addError(
+              'Failed to cancel download cleanup: $e',
+            );
             Log.error("Download", "Failed to cancel download cleanup: $e", s);
           })
           .whenComplete(_finishBackgroundCancellation),
@@ -950,6 +978,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
 
   Future<void> _resume() async {
     if (_isRunning) return;
+    comicTitle ??= comic?.title;
     _isError = false;
     _message = "Resuming";
     _isRunning = true;
@@ -982,6 +1011,8 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
         return;
       } else {
         comic = res.data;
+        comicTitle = res.data.title;
+        notifyListeners();
       }
     }
 
@@ -1224,6 +1255,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       "source": source.key,
       "comicId": comicId,
       "comic": comic?.toJson(),
+      "comicTitle": comicTitle,
       "chapters": chapters,
       "path": path,
       "cover": _cover,
@@ -1254,12 +1286,16 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
 
     final source = ComicSource.find(json["source"]);
     if (source == null) return null;
+    final comic = json["comic"] == null
+        ? null
+        : ComicDetails.fromJson(json["comic"]);
     return ImagesDownloadTask(
         source: source,
         comicId: json["comicId"],
-        comic: json["comic"] == null
-            ? null
-            : ComicDetails.fromJson(json["comic"]),
+        comic: comic,
+        comicTitle: json["comicTitle"] is String
+            ? json["comicTitle"] as String
+            : comic?.title,
         chapters: ListOrNull.from(json["chapters"]),
         replace: json["replace"] == true,
         convertToJxl: json["convertToJxl"] is bool
@@ -1577,6 +1613,7 @@ class ArchiveDownloadTask extends DownloadTask {
   void _setError(String message) {
     _isRunning = false;
     _isError = true;
+    _speed = 0;
     _message = message;
     _clearLimitApproval();
     // A failed attempt must not reuse the confirmation given to the previous
@@ -1614,9 +1651,9 @@ class ArchiveDownloadTask extends DownloadTask {
   void cancel() async {
     _requestBackgroundCancellation();
     _isRunning = false;
+    _speed = 0;
     _clearLimitApproval();
     _oneOffLimits = null;
-    _clearBackgroundAction();
     try {
       await _downloader?.stop();
       try {
@@ -1638,7 +1675,9 @@ class ArchiveDownloadTask extends DownloadTask {
       path = null;
       LocalManager().removeTask(this);
     } catch (error) {
-      _backgroundTask?.addError(error.toString());
+      (_cancellingBackgroundTask ?? _backgroundTask)?.addError(
+        error.toString(),
+      );
       rethrow;
     } finally {
       _finishBackgroundCancellation();
@@ -1688,6 +1727,7 @@ class ArchiveDownloadTask extends DownloadTask {
     if (_awaitingLimitApproval) return;
     _resumeRequested = false;
     _isRunning = false;
+    _speed = 0;
     _message = "Paused";
     _downloader?.stop();
     notifyListeners();
@@ -1721,6 +1761,7 @@ class ArchiveDownloadTask extends DownloadTask {
     }
     _isError = false;
     _isRunning = true;
+    _speed = 0;
     _message = "Downloading";
     trackBackgroundTask();
     notifyListeners();
@@ -1749,6 +1790,7 @@ class ArchiveDownloadTask extends DownloadTask {
       return;
     }
 
+    _speed = 0;
     if (!_isRunning) {
       return;
     }
@@ -1824,6 +1866,7 @@ class ArchiveDownloadTask extends DownloadTask {
       return false;
     }
 
+    _speed = 0;
     _message = 'Extracting archive';
     notifyListeners();
     try {
@@ -1866,6 +1909,7 @@ class ArchiveDownloadTask extends DownloadTask {
     _pendingLimitBytes = inspection.limitFor(limits, kind);
     _isRunning = false;
     _isError = false;
+    _speed = 0;
     _message =
         (_pendingKind == ArchiveLimitKind.singleFile
                 ? 'A file inside needs @size, above the @limit limit'
@@ -1897,6 +1941,7 @@ class ArchiveDownloadTask extends DownloadTask {
     final archiveFile = _archiveFile;
     _isError = false;
     _isRunning = true;
+    _speed = 0;
     _message = "Extracting archive";
     trackBackgroundTask();
     notifyListeners();

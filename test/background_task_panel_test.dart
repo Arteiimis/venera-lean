@@ -296,7 +296,8 @@ void main() {
     task.update(
       completed: 1,
       total: 4,
-      message: 'Downloading · 1.0 MB/s',
+      message: 'Downloading',
+      detailSuffix: '1.0 MB/s',
       actions: [
         BackgroundTaskAction(
           kind: BackgroundTaskActionKind.moveToFirst,

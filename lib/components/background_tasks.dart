@@ -123,8 +123,7 @@ BuildContext _navigationContext(BuildContext context) =>
 /// Only exceptional states need a text label; running jobs show their detail,
 /// progress and count, while completed jobs are implied by the check icon.
 String? _stateLabel(BackgroundTask task) {
-  if (task.cancelRequested &&
-      task.status != BackgroundTaskStatus.cancelled) {
+  if (task.cancelRequested && task.status != BackgroundTaskStatus.cancelled) {
     return 'Cancelling'.tl;
   }
   if (task.isWaiting) return 'Waiting for approval'.tl;
@@ -136,8 +135,11 @@ String? _stateLabel(BackgroundTask task) {
 }
 
 String? _detailText(BackgroundTask task) {
-  if (task.message.isEmpty) return null;
-  return task.message.tl;
+  final suffix = task.detailSuffix;
+  if (task.message.isEmpty) return suffix;
+  final message = task.message.tl;
+  if (suffix == null) return message;
+  return '$message · $suffix';
 }
 
 String? _progressText(BackgroundTask task) {

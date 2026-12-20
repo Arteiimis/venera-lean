@@ -165,4 +165,94 @@ void main() {
       expect(source.started.isCompleted, isFalse);
     },
   );
+
+  test(
+    'restored download keeps its title before comic info is loaded',
+    () async {
+      final original = ImagesDownloadTask(
+        source: source,
+        comicId: 'titled',
+        comicTitle: 'Saved title',
+      );
+      final json = original.toJson();
+      expect(json['comicTitle'], 'Saved title');
+      final restored = ImagesDownloadTask.fromJson(json)!;
+      expect(restored.title, 'Saved title');
+
+      manager.downloadingTasks.add(restored);
+      await manager.saveCurrentDownloadingTasks();
+      manager.downloadingTasks.clear();
+      manager.restoreDownloadingTasks();
+      final queued = manager.downloadingTasks.single;
+      final tracked = BackgroundTasks.instance.latest(
+        queued.backgroundTaskKey,
+      )!;
+      expect(tracked.title, 'Download: Saved title');
+    },
+  );
+
+  test('download title updates after comic info loads', () async {
+    final download = ImagesDownloadTask(
+      source: source,
+      comicId: 'loading-title',
+    )..path = root.path;
+    manager.addTask(download);
+    await source.started.future;
+    final tracked = BackgroundTasks.instance.latest(
+      download.backgroundTaskKey,
+    )!;
+    expect(tracked.title, 'Download: Loading...');
+
+    source.response.complete(Res(comic()));
+    for (var i = 0; i < 50 && tracked.title != 'Download: Fixture'; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(tracked.title, 'Download: Fixture');
+    expect(download.title, 'Fixture');
+  });
+
+  test(
+    'cancelling a failed download clears controls and stale retry cannot resume',
+    () async {
+      final download = ImagesDownloadTask(
+        source: source,
+        comicId: 'failed-cancel',
+        comic: comic(),
+        comicTitle: 'Fixture',
+      )..path = root.path;
+      manager.addTask(download);
+      for (var i = 0; i < 50 && !download.isError; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(download.isError, isTrue);
+      final failed = BackgroundTasks.instance.latest(
+        download.backgroundTaskKey,
+      )!;
+      expect(failed.status, BackgroundTaskStatus.failed);
+      expect(failed.pinned, isTrue);
+      final staleRetry = failed.onAction!;
+
+      BackgroundTasks.instance.clearFinished();
+      expect(BackgroundTasks.instance.tasks, contains(failed));
+
+      failed.actions
+          .firstWhere((a) => a.kind == BackgroundTaskActionKind.cancel)
+          .onPressed();
+      expect(failed.actionLabel, isNull);
+      expect(failed.onAction, isNull);
+      expect(failed.actions, isEmpty);
+      staleRetry();
+
+      for (
+        var i = 0;
+        i < 50 && BackgroundTasks.instance.tasks.contains(failed);
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(manager.downloadingTasks, isEmpty);
+      expect(BackgroundTasks.instance.tasks.contains(failed), isFalse);
+      expect(download.isPaused, isTrue);
+    },
+  );
 }

@@ -24,24 +24,26 @@ class BackgroundTaskAction {
   bool operator ==(Object other) =>
       other is BackgroundTaskAction &&
       other.kind == kind &&
-      other.label == label;
+      other.label == label &&
+      other.onPressed == onPressed;
 
   @override
-  int get hashCode => Object.hash(kind, label);
+  int get hashCode => Object.hash(kind, label, onPressed);
 }
 
 class BackgroundTask extends ChangeNotifier {
   BackgroundTask._(
     this.id,
     this.key,
-    this.title,
+    this._title,
     this.cancellable,
     this._pinned,
     this._changed,
   );
   final int id;
   final String key;
-  final String title;
+  String _title;
+  String get title => _title;
   final bool cancellable;
   final VoidCallback _changed;
   DateTime? finishedAt;
@@ -64,6 +66,7 @@ class BackgroundTask extends ChangeNotifier {
   bool _queued = false;
   int? _order;
   List<BackgroundTaskAction> _actions = const [];
+  String? _detailSuffix;
 
   bool get pinned => _pinned;
   bool get needsAttention => _needsAttention;
@@ -71,6 +74,13 @@ class BackgroundTask extends ChangeNotifier {
   bool get isQueued => _queued;
   int? get order => _order;
   List<BackgroundTaskAction> get actions => _actions;
+  String? get detailSuffix => _detailSuffix;
+
+  void setTitle(String title) {
+    if (title == _title) return;
+    _title = title;
+    _notify();
+  }
 
   /// Presentation can change after work finishes, for example while a
   /// downloaded update waits for installation.
@@ -113,6 +123,7 @@ class BackgroundTask extends ChangeNotifier {
     int? total,
     String? message,
     String? progressLabel,
+    String? detailSuffix,
     bool? paused,
     bool? queued,
     List<BackgroundTaskAction>? actions,
@@ -123,6 +134,11 @@ class BackgroundTask extends ChangeNotifier {
         : progressLabel.isEmpty
         ? null
         : progressLabel;
+    final nextSuffix = detailSuffix == null
+        ? _detailSuffix
+        : detailSuffix.isEmpty
+        ? null
+        : detailSuffix;
     final nextPaused = paused ?? _paused;
     final nextQueued = queued ?? _queued;
     final nextActions = actions == null
@@ -134,6 +150,7 @@ class BackgroundTask extends ChangeNotifier {
         (total == null || total == this.total) &&
         (message == null || message == this.message) &&
         nextLabel == this.progressLabel &&
+        nextSuffix == _detailSuffix &&
         nextPaused == _paused &&
         nextQueued == _queued &&
         !actionsChanged) {
@@ -143,6 +160,7 @@ class BackgroundTask extends ChangeNotifier {
     if (total != null) this.total = total;
     if (message != null) this.message = message;
     if (progressLabel != null) this.progressLabel = nextLabel;
+    if (detailSuffix != null) _detailSuffix = nextSuffix;
     _paused = nextPaused;
     _queued = nextQueued;
     if (actions != null) _actions = nextActions;
@@ -159,6 +177,20 @@ class BackgroundTask extends ChangeNotifier {
     if (!isRunning || !cancellable || cancelRequested) return;
     cancelRequested = true;
     onCancel?.call();
+    _notify();
+  }
+
+  void beginCancellation() {
+    cancelRequested = true;
+    actionLabel = null;
+    onAction = null;
+    _actions = const [];
+    if (isRunning) {
+      message = '';
+      _paused = false;
+      _queued = false;
+      _detailSuffix = null;
+    }
     _notify();
   }
 
@@ -179,6 +211,7 @@ class BackgroundTask extends ChangeNotifier {
     }
     _paused = false;
     _queued = false;
+    _detailSuffix = null;
     status = BackgroundTaskStatus.waiting;
     _notify();
   }
@@ -196,6 +229,7 @@ class BackgroundTask extends ChangeNotifier {
     }
     _paused = false;
     _queued = false;
+    _detailSuffix = null;
     _actions = const [];
     finishedAt = DateTime.now();
     onCancel = null;
@@ -215,6 +249,7 @@ class BackgroundTask extends ChangeNotifier {
     }
     _paused = false;
     _queued = false;
+    _detailSuffix = null;
     finishedAt = DateTime.now();
     onCancel = null;
     _notify();
@@ -250,7 +285,10 @@ class BackgroundTasks extends ChangeNotifier {
         .where((task) => !task.pinned && task.isRunning)
         .toList();
     final ordered = running.where((task) => task.order != null).toList()
-      ..sort((a, b) => a.order!.compareTo(b.order!));
+      ..sort((a, b) {
+        final byOrder = a.order!.compareTo(b.order!);
+        return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
+      });
     final unordered = running.where((task) => task.order == null);
     return List.unmodifiable([
       ..._tasks.reversed.where((task) => task.pinned),
@@ -374,6 +412,14 @@ class BackgroundTasks extends ChangeNotifier {
     if (_tasks.remove(task)) {
       _notifyState();
     }
+  }
+
+  void discardFinished(String key) {
+    final before = _tasks.length;
+    _tasks.removeWhere(
+      (task) => task.key == key && !task.isRunning && !task.isWaiting,
+    );
+    if (_tasks.length != before) _notifyState();
   }
 
   void _notifyState() {

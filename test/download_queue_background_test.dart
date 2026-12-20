@@ -91,16 +91,19 @@ class _FakeDownloadTask extends DownloadTask {
   @override
   void cancel() {
     final bg = BackgroundTasks.instance.latest(backgroundTaskKey);
-    if (bg != null && (bg.isRunning || bg.isWaiting)) {
-      bg.cancelRequested = true;
-      bg.actionLabel = null;
-      bg.onAction = null;
-      bg.setActions(const []);
-    }
+    final failed = bg?.status == BackgroundTaskStatus.failed;
+    bg?.beginCancellation();
     _running = false;
     _speed = 0;
     LocalManager().removeTask(this);
-    bg?.finish();
+    if (bg != null) {
+      if (failed) {
+        BackgroundTasks.instance.discard(bg);
+      } else {
+        bg.setPresentation(pinned: false, needsAttention: false);
+        bg.finish();
+      }
+    }
   }
 
   @override
@@ -155,8 +158,8 @@ void main() {
     final active = tracked(task);
     expect(active.actionLabel, 'Pause');
     expect(active.isPaused, isFalse);
-    expect(active.message, contains('Downloading'));
-    expect(active.message, contains('/s'));
+    expect(active.message, 'Downloading');
+    expect(active.detailSuffix, contains('/s'));
     expect(active.actions.map((action) => action.kind), [
       BackgroundTaskActionKind.cancel,
     ]);
@@ -164,6 +167,7 @@ void main() {
     active.onAction!();
     expect(task.isPaused, isTrue);
     expect(active.message, 'Paused');
+    expect(active.detailSuffix, isNull);
     expect(active.actionLabel, 'Start');
     expect(active.isPaused, isTrue);
 
@@ -206,6 +210,38 @@ void main() {
         .onPressed();
     expect(manager.downloadingTasks, [first]);
     expect(tracked(second).status, BackgroundTaskStatus.cancelled);
+    expect(tracked(second).order, isNull);
+  });
+
+  test('removing the running download starts the next queued task', () {
+    final first = _FakeDownloadTask('first', 'First');
+    final second = _FakeDownloadTask('second', 'Second');
+    manager.addTask(first);
+    manager.addTask(second);
+    expect(tracked(second).isQueued, isTrue);
+
+    tracked(first).actions
+        .firstWhere((action) => action.kind == BackgroundTaskActionKind.cancel)
+        .onPressed();
+    expect(manager.downloadingTasks, [second]);
+    expect(tracked(first).order, isNull);
+    expect(tracked(second).order, 0);
+    expect(tracked(second).actionLabel, 'Pause');
+    expect(second.isPaused, isFalse);
+  });
+
+  test('move to first ignores tasks outside the queue', () {
+    expect(
+      () => manager.moveToFirst(_FakeDownloadTask('ghost', 'Ghost')),
+      returnsNormally,
+    );
+    expect(manager.downloadingTasks, isEmpty);
+
+    final first = _FakeDownloadTask('first', 'First');
+    manager.addTask(first);
+    final ghost = _FakeDownloadTask('ghost', 'Ghost');
+    expect(() => manager.moveToFirst(ghost), returnsNormally);
+    expect(manager.downloadingTasks, [first]);
   });
 
   test('failed download retries into one tracked attempt', () {
@@ -215,11 +251,16 @@ void main() {
     final failed = tracked(task);
     final previousId = failed.id;
     expect(failed.status, BackgroundTaskStatus.failed);
+    expect(failed.pinned, isTrue);
     expect(failed.actionLabel, 'Retry');
     expect(failed.errors, ['Page 1: HTTP 500']);
     expect(failed.actions.map((action) => action.kind), [
       BackgroundTaskActionKind.cancel,
     ]);
+
+    BackgroundTasks.instance.clearFinished();
+    expect(BackgroundTasks.instance.tasks, contains(failed));
+    expect(manager.downloadingTasks, [task]);
 
     failed.onAction!();
     final retried = tracked(task);
@@ -228,6 +269,54 @@ void main() {
     expect(retried.status, BackgroundTaskStatus.running);
     expect(retried.actionLabel, 'Pause');
     expect(manager.downloadingTasks, contains(task));
+  });
+
+  test('refresh keeps failed downloads pinned and drops move-to-first', () {
+    final first = _FakeDownloadTask('first', 'First');
+    final second = _FakeDownloadTask('second', 'Second');
+    manager.addTask(first);
+    manager.addTask(second);
+    second.failDownload('Boom');
+    final failed = tracked(second);
+    expect(failed.pinned, isTrue);
+    expect(failed.actionLabel, 'Retry');
+    expect(failed.actions.map((action) => action.kind), [
+      BackgroundTaskActionKind.cancel,
+    ]);
+    expect(failed.order, 1);
+
+    manager.removeTask(first);
+    expect(manager.downloadingTasks, [second]);
+    expect(failed.pinned, isTrue);
+    expect(failed.order, 0);
+    expect(failed.actionLabel, 'Retry');
+    expect(failed.actions.map((action) => action.kind), [
+      BackgroundTaskActionKind.cancel,
+    ]);
+
+    BackgroundTasks.instance.clearFinished();
+    expect(BackgroundTasks.instance.tasks, contains(failed));
+  });
+
+  test('redownloading the same comic replaces the finished entry', () {
+    final first = _FakeDownloadTask('same', 'Same');
+    manager.addTask(first);
+    tracked(first).actions
+        .firstWhere((action) => action.kind == BackgroundTaskActionKind.cancel)
+        .onPressed();
+    final old = tracked(first);
+    expect(old.status, BackgroundTaskStatus.cancelled);
+    expect(manager.downloadingTasks, isEmpty);
+
+    final second = _FakeDownloadTask('same', 'Same');
+    manager.addTask(second);
+    final fresh = tracked(second);
+    expect(fresh.id, greaterThan(old.id));
+    expect(BackgroundTasks.instance.tasks.contains(old), isFalse);
+    expect(
+      BackgroundTasks.instance.tasks.where((t) => t.key == old.key).length,
+      1,
+    );
   });
 
   test('parked download can be approved or cancelled from the panel', () {
@@ -245,5 +334,6 @@ void main() {
         .onPressed();
     expect(manager.downloadingTasks, isEmpty);
     expect(tracked(task).status, BackgroundTaskStatus.cancelled);
+    expect(tracked(task).pinned, isFalse);
   });
 }

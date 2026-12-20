@@ -126,6 +126,7 @@ void main() {
       expect(parked.actionLabel, 'Allow once');
       expect(parked.onAction, isNotNull);
       expect(parked.pinned, isTrue);
+      expect(parked.detailSuffix, isNull);
 
       task.allowArchiveLimitOnce();
       await task.settled.timeout(const Duration(seconds: 15));
@@ -177,6 +178,7 @@ void main() {
       expect(task.awaitingArchiveLimitApproval, isFalse);
       expect(manager.downloadingTasks, isEmpty);
       expect(tracked.status, BackgroundTaskStatus.cancelled);
+      expect(tracked.pinned, isFalse);
       expect(stagedArchives(), isEmpty);
       task.dispose();
     } finally {

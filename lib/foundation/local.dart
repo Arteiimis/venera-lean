@@ -64,6 +64,10 @@ class LocalComic with HistoryMixin implements Comic {
 
   final DateTime? sizeCheckedAt;
 
+  final int? pageCount;
+
+  final int? jxlPageCount;
+
   const LocalComic({
     required this.id,
     required this.title,
@@ -79,6 +83,8 @@ class LocalComic with HistoryMixin implements Comic {
     this.managedByApp = true,
     this.sizeBytes,
     this.sizeCheckedAt,
+    this.pageCount,
+    this.jxlPageCount,
   });
 
   LocalComic.fromRow(Row row)
@@ -101,13 +107,27 @@ class LocalComic with HistoryMixin implements Comic {
       sizeBytes = row['size_bytes'] as int?,
       sizeCheckedAt = row['size_checked_at'] == null
           ? null
-          : DateTime.fromMillisecondsSinceEpoch(row['size_checked_at'] as int);
+          : DateTime.fromMillisecondsSinceEpoch(row['size_checked_at'] as int),
+      pageCount = row['page_count'] as int?,
+      jxlPageCount = row['jxl_page_count'] as int?;
 
   File get coverFile => File(FilePath.join(baseDir, cover));
 
   String get baseDir => (directory.contains('/') || directory.contains('\\'))
       ? directory
       : FilePath.join(LocalManager().path, directory);
+
+  /// Directories the reader lists pages from; chaptered comics only read their
+  /// downloaded chapter folders, not the comic root.
+  List<String> get pageDirectories {
+    if (hasChapters) {
+      return [
+        for (final id in {...downloadedChapters})
+          FilePath.join(baseDir, LocalManager.getChapterDirectoryName(id)),
+      ];
+    }
+    return [baseDir];
+  }
 
   bool get isMissing => !Directory(baseDir).existsSync();
 
@@ -398,6 +418,8 @@ class LocalManager with ChangeNotifier {
         managed_by_app INTEGER NOT NULL DEFAULT 1,
         size_bytes INTEGER,
         size_checked_at INTEGER,
+        page_count INTEGER,
+        jxl_page_count INTEGER,
         PRIMARY KEY (id, comic_type)
       );
     ''');
@@ -433,11 +455,27 @@ class LocalManager with ChangeNotifier {
         column: 'size_checked_at',
         sql: 'ALTER TABLE comics ADD COLUMN size_checked_at INTEGER;',
       ),
+      (
+        column: 'page_count',
+        sql: 'ALTER TABLE comics ADD COLUMN page_count INTEGER;',
+      ),
+      (
+        column: 'jxl_page_count',
+        sql: 'ALTER TABLE comics ADD COLUMN jxl_page_count INTEGER;',
+      ),
     ];
+    final hadPageStats = columns.any((row) => row['name'] == 'page_count');
     for (final migration in columnMigrations) {
       if (!columns.any((row) => row['name'] == migration.column)) {
         _db.execute(migration.sql);
       }
+    }
+    if (!hadPageStats) {
+      // Cached sizes written before page stats existed have no matching page
+      // counts; clearing them makes the next tile view measure both.
+      _db.execute(
+        'UPDATE comics SET size_bytes = NULL, size_checked_at = NULL;',
+      );
     }
     if (File(FilePath.join(App.dataPath, 'local_path')).existsSync()) {
       final pathFile = File(FilePath.join(App.dataPath, 'local_path'));
@@ -503,7 +541,8 @@ class LocalManager with ChangeNotifier {
            directory = excluded.directory, chapters = excluded.chapters,
            cover = excluded.cover, downloadedChapters = excluded.downloadedChapters,
            created_at = excluded.created_at, managed_by_app = excluded.managed_by_app,
-           size_bytes = NULL, size_checked_at = NULL;''',
+           size_bytes = NULL, size_checked_at = NULL,
+           page_count = NULL, jxl_page_count = NULL;''',
       [
         id ?? comic.id,
         comic.title,
@@ -560,22 +599,60 @@ class LocalManager with ChangeNotifier {
     );
   }
 
+  void setStats(
+    String id,
+    ComicType comicType,
+    DirectoryStats stats, {
+    DateTime? now,
+  }) {
+    _db.execute(
+      'UPDATE comics SET size_bytes = ?, size_checked_at = ?, '
+      'page_count = ?, jxl_page_count = ? '
+      'WHERE id = ? AND comic_type = ?;',
+      [
+        stats.bytes,
+        (now ?? DateTime.now()).millisecondsSinceEpoch,
+        stats.pages,
+        stats.jxlPages,
+        id,
+        comicType.value,
+      ],
+    );
+  }
+
+  /// Drops measurements after a compression pass replaced pages; the next
+  /// visible tile measures the directory again.
+  void invalidateMeasurements(LocalComic comic) {
+    if (!isInitialized) return;
+    _db.execute(
+      'UPDATE comics SET size_bytes = NULL, size_checked_at = NULL, '
+      'page_count = NULL, jxl_page_count = NULL '
+      'WHERE id = ? AND comic_type = ?;',
+      [comic.id, comic.comicType.value],
+    );
+    notifyListeners();
+  }
+
   Future<void> _sizeQueue = Future<void>.value();
   int _sizeGeneration = 0;
 
-  /// Measures the comic directory on a worker isolate and records the result.
+  /// Measures the comic directory on a worker isolate and records its size and
+  /// page format counts.
   ///
   /// Measurements are serialized: a page with many stale tiles used to spawn
   /// one directory walk per visible tile at once, saturating the disk and CPU
   /// while the user was still entering the page.
-  Future<int> measureSize(LocalComic comic) {
+  Future<DirectoryStats> measureStats(LocalComic comic) {
     final generation = _sizeGeneration;
     final result = _sizeQueue.then((_) async {
-      final bytes = await directorySizeIsolate(comic.baseDir);
+      final stats = await directoryStatsIsolate(
+        comic.baseDir,
+        comic.pageDirectories,
+      );
       if (generation == _sizeGeneration && isInitialized) {
-        setSize(comic.id, comic.comicType, bytes);
+        setStats(comic.id, comic.comicType, stats);
       }
-      return bytes;
+      return stats;
     });
     _sizeQueue = result.then<void>(
       (_) {},
@@ -583,6 +660,9 @@ class LocalManager with ChangeNotifier {
     );
     return result;
   }
+
+  Future<int> measureSize(LocalComic comic) async =>
+      (await measureStats(comic)).bytes;
 
   late LocalLibrary library;
 
@@ -802,6 +882,8 @@ class LocalManager with ChangeNotifier {
       ),
       createdAt: existing.createdAt,
       managedByApp: existing.managedByApp,
+      pageCount: existing.pageCount,
+      jxlPageCount: existing.jxlPageCount,
     );
     if (!_sameLocalMetadata(existing, refreshed)) {
       await add(refreshed);

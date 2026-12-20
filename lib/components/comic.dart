@@ -37,6 +37,7 @@ class ComicTile extends StatelessWidget {
     required this.comic,
     this.enableLongPressed = true,
     this.badge,
+    this.badgeOnCover = false,
     this.footer,
     this.menuOptions,
     this.onTap,
@@ -49,6 +50,8 @@ class ComicTile extends StatelessWidget {
   final bool enableLongPressed;
 
   final String? badge;
+
+  final bool badgeOnCover;
 
   final Widget Function()? footer;
 
@@ -147,7 +150,7 @@ class ComicTile extends StatelessWidget {
     var type = appdata.settings['comicDisplayMode'];
 
     Widget child = type == 'detailed'
-        ? _buildDetailedMode(context)
+        ? _buildDetailedMode(context, badgeOnCover ? badge : null)
         : _buildBriefMode(context);
 
     var isFavorite = appdata.settings['showFavoriteStatusOnTile']
@@ -224,13 +227,14 @@ class ComicTile extends StatelessWidget {
     );
   }
 
-  Widget _buildDetailedMode(BuildContext context) {
+  Widget _buildDetailedMode(BuildContext context, String? coverBadge) {
     return LayoutBuilder(
       builder: (context, constrains) {
         final height = constrains.maxHeight - 16;
+        final coverWidth = height * 0.68;
 
         Widget image = Container(
-          width: height * 0.68,
+          width: coverWidth,
           height: double.infinity,
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.secondaryContainer,
@@ -244,7 +248,21 @@ class ComicTile extends StatelessWidget {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: buildImage(context),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              buildImage(context),
+              if (coverBadge != null)
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: _coverLabel(
+                    Text(_formatBadge(coverBadge)),
+                    _coverLabelFontSize(coverWidth),
+                    coverWidth,
+                  ),
+                ),
+            ],
+          ),
         );
 
         if (heroID != null) {
@@ -269,7 +287,9 @@ class ComicTile extends StatelessWidget {
                         : "[${comic.maxPage}P]${comic.title.replaceAll("\n", "")}",
                     subtitle: comic.subtitle ?? '',
                     description: comic.description,
-                    badge: badge ?? comic.language,
+                    badge: badgeOnCover
+                        ? comic.language
+                        : (badge ?? comic.language),
                     footer: footer?.call(),
                     tags: comic.tags,
                     maxLines: 2,
@@ -323,6 +343,15 @@ class ComicTile extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned.fill(child: image),
+                    if (badge != null)
+                      Align(
+                        alignment: Alignment.topLeft,
+                        child: _coverLabel(
+                          Text(_formatBadge(badge!)),
+                          _coverLabelFontSize(constraints.maxWidth),
+                          constraints.maxWidth,
+                        ),
+                      ),
                     Align(
                       alignment: Alignment.bottomRight,
                       child: (() {
@@ -530,6 +559,11 @@ class ComicTile extends StatelessWidget {
   }
 }
 
+String _formatBadge(String badge) {
+  if (badge.isEmpty || badge != badge.toLowerCase()) return badge;
+  return '${badge[0].toUpperCase()}${badge.substring(1)}';
+}
+
 class _ComicDescription extends StatelessWidget {
   const _ComicDescription({
     required this.title,
@@ -641,7 +675,7 @@ class _ComicDescription extends StatelessWidget {
                 ),
                 child: Center(
                   child: Text(
-                    "${badge![0].toUpperCase()}${badge!.substring(1).toLowerCase()}",
+                    _formatBadge(badge!),
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
@@ -1163,6 +1197,7 @@ class SliverGridComics extends StatefulWidget {
     required this.comics,
     this.onLastItemBuild,
     this.badgeBuilder,
+    this.badgeOnCover = false,
     this.menuBuilder,
     this.onTap,
     this.onLongPressed,
@@ -1182,6 +1217,8 @@ class SliverGridComics extends StatefulWidget {
   final void Function()? onLastItemBuild;
 
   final String? Function(Comic)? badgeBuilder;
+
+  final bool badgeOnCover;
 
   final List<MenuEntry> Function(Comic)? menuBuilder;
 
@@ -1262,6 +1299,7 @@ class _SliverGridComicsState extends State<SliverGridComics> {
       footerBuilder: widget.footerBuilder,
       onLastItemBuild: widget.onLastItemBuild,
       badgeBuilder: widget.badgeBuilder,
+      badgeOnCover: widget.badgeOnCover,
       menuBuilder: widget.menuBuilder,
       onTap: widget.onTap,
       onLongPressed: widget.onLongPressed,
@@ -1276,6 +1314,7 @@ class _SliverGridComics extends StatelessWidget {
     required this.heroIDs,
     this.onLastItemBuild,
     this.badgeBuilder,
+    this.badgeOnCover = false,
     this.menuBuilder,
     this.onTap,
     this.onLongPressed,
@@ -1298,6 +1337,8 @@ class _SliverGridComics extends StatelessWidget {
 
   final String? Function(Comic)? badgeBuilder;
 
+  final bool badgeOnCover;
+
   final List<MenuEntry> Function(Comic)? menuBuilder;
 
   final void Function(Comic, int heroID)? onTap;
@@ -1318,6 +1359,7 @@ class _SliverGridComics extends StatelessWidget {
         Widget tile = ComicTile(
           comic: comics[index],
           badge: badge,
+          badgeOnCover: badgeOnCover,
           footer: footerBuilder == null
               ? null
               : () => footerBuilder!(comics[index]),

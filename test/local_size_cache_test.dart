@@ -72,6 +72,55 @@ void main() {
     },
   );
 
+  test('directory page stats mirror the reader page listing', () async {
+    final comic = Directory('${library.path}/a')..createSync();
+    _write(comic, '1.jpg', 10);
+    _write(comic, '2.JXL', 20);
+    _write(comic, 'Cover.PNG', 30);
+    _write(comic, '.hidden.png', 40);
+    _write(comic, 'notes.txt', 50);
+    _write(comic, 'extra/nested.jxl', 60);
+    _write(comic, 'ch1/1.png', 70);
+    _write(comic, 'ch1/2.jxl', 80);
+    _write(comic, 'ch1/cover.jpg', 90);
+    _write(comic, 'ch1/sub/deep.jxl', 100);
+
+    final flat = await directoryStatsIsolate(comic.path, [comic.path]);
+    expect((flat.pages, flat.jxlPages), (2, 1));
+    expect(flat.bytes, 550);
+
+    final chaptered = await directoryStatsIsolate(comic.path, [
+      '${comic.path}/ch1',
+    ]);
+    expect((chaptered.pages, chaptered.jxlPages), (2, 1));
+
+    final missingChapter = await directoryStatsIsolate(comic.path, [
+      '${comic.path}/missing',
+    ]);
+    expect((missingChapter.pages, missingChapter.jxlPages), (0, 0));
+  });
+
+  test('measured page stats persist and reset on write', () async {
+    final comic = Directory('${library.path}/a')..createSync();
+    _write(comic, '1.jxl', 100);
+    _write(comic, '2.png', 200);
+    _write(comic, 'cover.png', 50);
+    await manager.add(_comic('1', 'a'));
+    expect(manager.find('1', ComicType.local)!.pageCount, isNull);
+
+    final stats = await manager.measureStats(
+      manager.find('1', ComicType.local)!,
+    );
+    expect((stats.pages, stats.jxlPages, stats.bytes), (2, 1, 350));
+    final stored = manager.find('1', ComicType.local)!;
+    expect((stored.pageCount, stored.jxlPageCount), (2, 1));
+
+    await manager.add(_comic('1', 'a'));
+    final rewritten = manager.find('1', ComicType.local)!;
+    expect(rewritten.pageCount, isNull);
+    expect(rewritten.jxlPageCount, isNull);
+  });
+
   test(
     'measured sizes persist, expire after the TTL and reset on write',
     () async {

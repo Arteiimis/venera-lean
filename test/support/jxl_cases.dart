@@ -131,6 +131,10 @@ void registerJxlTests({bool device = false}) {
       final stored = LocalManager().find(comic.id, comic.comicType)!;
       expect(stored.cover, 'cover.png');
       expect(stored.sizeBytes, isNull);
+      expect(stored.pageCount, isNull);
+      expect(stored.jxlPageCount, isNull);
+      final measured = await LocalManager().measureStats(stored);
+      expect((measured.pages, measured.jxlPages), (2, 2));
       final listed = await LocalManager().getImages(
         comic.id,
         comic.comicType,
@@ -173,6 +177,8 @@ void registerJxlTests({bool device = false}) {
       expect(File('${comicDir.path}/003.png').existsSync(), isTrue);
       final stored = LocalManager().find(comic.id, comic.comicType)!;
       expect(stored.cover, '001.jxl');
+      final measured = await LocalManager().measureStats(stored);
+      expect((measured.pages, measured.jxlPages), (3, 1));
     } finally {
       await disposeJxlWorkspace(root);
     }

@@ -191,7 +191,9 @@ class JxlTranscodeService {
       await worker.close();
     }
     if (converted > 0) {
-      await LocalManager().refreshComic(comic);
+      final manager = LocalManager();
+      await manager.refreshComic(comic);
+      manager.invalidateMeasurements(comic);
     }
     return JxlTranscodeResult(
       converted: converted,

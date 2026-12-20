@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart' as s;
 import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:venera/utils/file_type.dart';
+import 'package:venera/utils/image_extensions.dart';
 
 export 'dart:io';
 export 'dart:typed_data';
@@ -198,26 +199,60 @@ Future<void> copyDirectoryIsolate(
   await Isolate.run(() => overrideIO(() => copyDirectory(source, destination)));
 }
 
+class DirectoryStats {
+  const DirectoryStats({
+    required this.bytes,
+    required this.pages,
+    required this.jxlPages,
+  });
+
+  final int bytes;
+  final int pages;
+  final int jxlPages;
+}
+
 /// Total size in bytes of every regular file under [directory], measured on a
 /// worker isolate. The synchronous walk keeps the UI isolate free: the async
 /// `Directory.list` + `File.length` pair costs one IO service round trip per
 /// file on the calling isolate, which is noticeable for libraries with tens of
 /// thousands of pages. Links are not followed, matching the previous count.
 Future<int> directorySizeIsolate(String directory) =>
-    Isolate.run(() => _directorySizeSync(directory));
+    Isolate.run(() => _directoryStatsSync(directory, const []).bytes);
 
-int _directorySizeSync(String directory) {
+// Counts pages with the same file rules as LocalManager.getImages so cover.*,
+// hidden files, unrelated files and nested non-chapter folders are excluded.
+Future<DirectoryStats> directoryStatsIsolate(
+  String directory,
+  List<String> pageDirectories,
+) => Isolate.run(() => _directoryStatsSync(directory, pageDirectories));
+
+DirectoryStats _directoryStatsSync(
+  String directory,
+  List<String> pageDirectories,
+) {
+  final pageDirectorySet = {
+    for (final path in pageDirectories) p.canonicalize(path),
+  };
   var bytes = 0;
+  var pages = 0;
+  var jxlPages = 0;
   // The root is listed unguarded so that a missing comic reports an error
   // instead of a plausible zero.
-  final pending = <List<FileSystemEntity>>[
-    Directory(directory).listSync(followLinks: false),
+  final pending = <(List<FileSystemEntity>, bool)>[
+    (
+      Directory(directory).listSync(followLinks: false),
+      pageDirectorySet.contains(p.canonicalize(directory)),
+    ),
   ];
   while (pending.isNotEmpty) {
-    for (final entity in pending.removeLast()) {
+    final (entries, isPageDirectory) = pending.removeLast();
+    for (final entity in entries) {
       if (entity is Directory) {
         try {
-          pending.add(entity.listSync(followLinks: false));
+          pending.add((
+            entity.listSync(followLinks: false),
+            pageDirectorySet.contains(p.canonicalize(entity.path)),
+          ));
         } on FileSystemException {
           // An unreadable subdirectory must not void the whole total.
         }
@@ -227,10 +262,20 @@ int _directorySizeSync(String directory) {
         } on FileSystemException {
           // ignore: empty_catches
         }
+        if (!isPageDirectory) continue;
+        final name = entity.name.toLowerCase();
+        if (name.startsWith('.') || name.startsWith('cover.')) continue;
+        final dot = name.lastIndexOf('.');
+        final extension = dot <= 0 || dot == name.length - 1
+            ? ''
+            : name.substring(dot + 1);
+        if (!imageExtensions.contains(extension)) continue;
+        pages++;
+        if (extension == 'jxl') jxlPages++;
       }
     }
   }
-  return bytes;
+  return DirectoryStats(bytes: bytes, pages: pages, jxlPages: jxlPages);
 }
 
 String findValidDirectoryName(String path, String directory) {

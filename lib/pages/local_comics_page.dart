@@ -181,6 +181,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   final _measuredSizes = <String, int>{};
 
+  final _measuredStats = <String, DirectoryStats>{};
+
   final _unavailableSizes = <String>{};
 
   bool _drainingSizes = false;
@@ -215,12 +217,23 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     // The same applies to the values a size sort collected: a cleared row
     // means the files changed, so the old number can no longer rank it.
     _measuredSizes.removeWhere((dir, _) => current[dir]?.sizeBytes == null);
+    _measuredStats.removeWhere((dir, _) => current[dir]?.sizeBytes == null);
     _unavailableSizes.removeWhere((dir) => current[dir]?.sizeBytes == null);
     _applyFilter();
   }
 
   bool get _sortsBySize =>
       sortType == LocalSortType.sizeAsc || sortType == LocalSortType.sizeDesc;
+
+  String? _jxlBadge(LocalComic comic) {
+    final stats = _measuredStats[comic.baseDir];
+    final pages = stats?.pages ?? comic.pageCount;
+    final jxl = stats?.jxlPages ?? comic.jxlPageCount;
+    if (pages == null || jxl == null || pages <= 0 || jxl <= 0) {
+      return null;
+    }
+    return jxl >= pages ? 'JXL' : 'Partial JXL'.tl;
+  }
 
   int? _sizeOf(LocalComic comic) =>
       _measuredSizes[comic.baseDir] ?? comic.sizeBytes;
@@ -376,13 +389,15 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         request.started = true;
         final dir = request.comic.baseDir;
         try {
-          final bytes = await LocalManager().measureSize(request.comic);
+          final stats = await LocalManager().measureStats(request.comic);
           if (mounted && identical(_sizeRequests[dir], request)) {
-            _measuredSizes[dir] = bytes;
+            _measuredSizes[dir] = stats.bytes;
+            _measuredStats[dir] = stats;
             _sizeRequests.remove(dir);
+            setState(() {});
           }
           if (!request.completer.isCompleted) {
-            request.completer.complete(bytes);
+            request.completer.complete(stats.bytes);
           }
         } catch (error, stack) {
           if (mounted && identical(_sizeRequests[dir], request)) {
@@ -994,6 +1009,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             },
             comics: comics,
             selections: selectedComics,
+            badgeBuilder: (c) => _jxlBadge(c as LocalComic),
+            badgeOnCover: true,
             onLongPressed: (c, heroID) {
               setState(() {
                 multiSelectMode = true;

@@ -61,56 +61,98 @@ class CommentPageBody extends StatefulWidget {
 
 class _CommentPageBodyState extends State<CommentPageBody> {
   bool _loading = true;
+  bool _loadingFirst = false;
+  bool _loadingMore = false;
+  int _generation = 0;
   List<Comment>? _comments;
   String? _error;
   int _page = 1;
   int? maxPage;
 
   void firstLoad() async {
-    var res = await widget.loadComments(
-      widget.comicId,
-      widget.subId,
-      1,
-      widget.replyComment?.id,
-    );
-    if (res.error) {
+    if (_loadingFirst) return;
+    _loadingFirst = true;
+    final generation = _generation;
+    try {
+      var res = await widget.loadComments(
+        widget.comicId,
+        widget.subId,
+        1,
+        widget.replyComment?.id,
+      );
+      if (!mounted || generation != _generation) return;
+      if (res.error) {
+        setState(() {
+          _error = res.errorMessage;
+          _loading = false;
+        });
+      } else {
+        var filteredComments = res.data
+            .where((c) => !shouldBlockComment(c))
+            .toList();
+        setState(() {
+          _comments = filteredComments;
+          _error = null;
+          _loading = false;
+          _page = 1;
+          maxPage = res.subData;
+        });
+      }
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
       setState(() {
-        _error = res.errorMessage;
+        _error = error.toString();
         _loading = false;
       });
-    } else if (mounted) {
-      var filteredComments = res.data
-          .where((c) => !shouldBlockComment(c))
-          .toList();
-      setState(() {
-        _comments = filteredComments;
-        _loading = false;
-        maxPage = res.subData;
-      });
+    } finally {
+      _loadingFirst = false;
+      _reloadIfStale(generation);
     }
   }
 
   void loadMore() async {
-    var res = await widget.loadComments(
-      widget.comicId,
-      widget.subId,
-      _page + 1,
-      widget.replyComment?.id,
-    );
-    if (res.error) {
-      context.showMessage(message: res.errorMessage ?? "Unknown Error");
-    } else {
-      var filteredComments = res.data
-          .where((c) => !shouldBlockComment(c))
-          .toList();
-      setState(() {
-        _comments!.addAll(filteredComments);
-        _page++;
-        if (maxPage == null && res.data.isEmpty) {
-          maxPage = _page;
-        }
-      });
+    if (_loadingMore || _loadingFirst) return;
+    _loadingMore = true;
+    final generation = _generation;
+    final nextPage = _page + 1;
+    try {
+      var res = await widget.loadComments(
+        widget.comicId,
+        widget.subId,
+        nextPage,
+        widget.replyComment?.id,
+      );
+      if (!mounted || generation != _generation) return;
+      if (res.error) {
+        context.showMessage(message: res.errorMessage ?? "Unknown Error");
+      } else {
+        var filteredComments = res.data
+            .where((c) => !shouldBlockComment(c))
+            .toList();
+        setState(() {
+          _comments!.addAll(filteredComments);
+          _page = nextPage;
+          if (maxPage == null && res.data.isEmpty) {
+            maxPage = _page;
+          }
+        });
+      }
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      context.showMessage(message: error.toString());
+    } finally {
+      _loadingMore = false;
+      _reloadIfStale(generation);
     }
+  }
+
+  void _reloadIfStale(int generation) {
+    if (!mounted || generation == _generation || !_loading || _loadingFirst) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _loading && !_loadingFirst) firstLoad();
+    });
   }
 
   @override
@@ -217,7 +259,9 @@ class _CommentPageBodyState extends State<CommentPageBody> {
       ),
       onSent: () {
         setState(() {
+          _generation++;
           _loading = true;
+          _error = null;
           _comments?.clear();
           _page = 1;
           maxPage = null;

@@ -277,10 +277,16 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     void cacheFavorite(bool favorite) => NetworkFavoriteStatusManager()
         .setFavorite(widget.sourceKey, comic.id, favorite);
     if (comic.isFavorite == true) cacheFavorite(true);
-    if (comicSource.favoriteData?.loadFolders != null && comicSource.isLogged) {
+    if (comic.isFavorite == null &&
+        comicSource.favoriteData?.loadFolders != null &&
+        comicSource.isLogged) {
       var res = await comicSource.favoriteData!.loadFolders!(comic.id);
+      if (!mounted) return;
       if (!res.error && res.subData is List) {
-        isFavorite = (res.subData as List).isNotEmpty;
+        final favorited = List<String>.from(res.subData as List);
+        isFavorite = favorited.isNotEmpty;
+        _loadedFolders = res.data;
+        _loadedFavorited = favorited;
         cacheFavorite(isFavorite);
         update();
       }

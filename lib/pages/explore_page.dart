@@ -499,6 +499,8 @@ class _MultiPartExplorePageState extends State<_MultiPartExplorePage> {
 
   bool loading = true;
 
+  bool _requesting = false;
+
   String? message;
 
   Map<String, dynamic> get state => {
@@ -541,10 +543,13 @@ class _MultiPartExplorePageState extends State<_MultiPartExplorePage> {
   }
 
   void load() async {
-    var res = await data.loadMultiPart!();
-    loading = false;
-    if (mounted) {
+    if (_requesting) return;
+    _requesting = true;
+    try {
+      var res = await data.loadMultiPart!();
+      if (!mounted) return;
       setState(() {
+        loading = false;
         if (res.error) {
           message = res.errorMessage;
         } else {
@@ -552,6 +557,15 @@ class _MultiPartExplorePageState extends State<_MultiPartExplorePage> {
         }
       });
       storeState();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        message = error.toString();
+      });
+      storeState();
+    } finally {
+      _requesting = false;
     }
   }
 

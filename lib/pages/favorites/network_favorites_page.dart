@@ -233,6 +233,8 @@ class _MultiFolderFavoritesPage extends StatefulWidget {
 class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
   bool _loading = true;
 
+  bool _requesting = false;
+
   String? _errorMessage;
 
   Map<String, String>? folders;
@@ -244,16 +246,29 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
   }
 
   void loadPage() async {
-    var res = await widget.data.loadFolders!();
-    _loading = false;
-    if (res.error) {
+    if (_requesting) return;
+    _requesting = true;
+    try {
+      var res = await widget.data.loadFolders!();
+      if (!mounted) return;
+      _loading = false;
+      if (res.error) {
+        setState(() {
+          _errorMessage = res.errorMessage;
+        });
+      } else {
+        setState(() {
+          folders = res.data;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      _loading = false;
       setState(() {
-        _errorMessage = res.errorMessage;
+        _errorMessage = error.toString();
       });
-    } else {
-      setState(() {
-        folders = res.data;
-      });
+    } finally {
+      _requesting = false;
     }
   }
 

@@ -7,6 +7,8 @@ class _FavoritePanel extends StatefulWidget {
     required this.isFavorite,
     required this.onFavorite,
     required this.favoriteItem,
+    this.folders,
+    this.favorited,
   });
 
   final String cid;
@@ -18,6 +20,10 @@ class _FavoritePanel extends StatefulWidget {
   final void Function(bool?, bool?) onFavorite;
 
   final FavoriteItem favoriteItem;
+
+  final Map<String, String>? folders;
+
+  final List<String>? favorited;
 
   @override
   State<_FavoritePanel> createState() => _FavoritePanelState();
@@ -56,6 +62,8 @@ class _FavoritePanelState extends State<_FavoritePanel>
         hasNetwork: hasNetwork,
         localFolders: localFolders,
         added: added,
+        folders: widget.folders,
+        favorited: widget.favorited,
       ),
     );
   }
@@ -72,6 +80,8 @@ class _FavoriteList extends StatefulWidget {
     required this.hasNetwork,
     required this.localFolders,
     required this.added,
+    this.folders,
+    this.favorited,
   });
 
   final String cid;
@@ -83,6 +93,8 @@ class _FavoriteList extends StatefulWidget {
   final bool hasNetwork;
   final List<String> localFolders;
   final List<String> added;
+  final Map<String, String>? folders;
+  final List<String>? favorited;
 
   @override
   State<_FavoriteList> createState() => _FavoriteListState();
@@ -109,6 +121,8 @@ class _FavoriteListState extends State<_FavoriteList> {
             cid: widget.cid,
             comicSource: widget.comicSource,
             isFavorite: widget.isFavorite,
+            folders: widget.folders,
+            favorited: widget.favorited,
             onFavorite: (network) {
               widget.onFavorite(null, network);
             },
@@ -143,12 +157,16 @@ class _NetworkSection extends StatefulWidget {
     required this.comicSource,
     required this.isFavorite,
     required this.onFavorite,
+    this.folders,
+    this.favorited,
   });
 
   final String cid;
   final ComicSource comicSource;
   final bool? isFavorite;
   final void Function(bool) onFavorite;
+  final Map<String, String>? folders;
+  final List<String>? favorited;
 
   @override
   State<_NetworkSection> createState() => _NetworkSectionState();
@@ -171,7 +189,12 @@ class _NetworkSectionState extends State<_NetworkSection> {
       3,
       (_) => 0.3 + math.Random().nextDouble() * 0.5,
     );
-    if (widget.comicSource.favoriteData!.loadFolders != null) {
+    if (widget.folders != null && widget.favorited != null) {
+      folders = widget.folders;
+      addedFolders = widget.favorited!.toSet();
+      localIsFavorite = addedFolders.isNotEmpty;
+      isLoadingFolders = false;
+    } else if (widget.comicSource.favoriteData!.loadFolders != null) {
       loadFolders();
     } else {
       isLoadingFolders = false;

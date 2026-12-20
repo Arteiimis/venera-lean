@@ -31,6 +31,10 @@ mixin _ComicPageActions on State<ComicPage> {
 
   bool isFavorite = false;
 
+  Map<String, String>? _loadedFolders;
+
+  List<String>? _loadedFavorited;
+
   FavoriteItem _toFavoriteItem() {
     var tags = <String>[];
     for (var e in comic.tags.entries) {
@@ -47,6 +51,10 @@ mixin _ComicPageActions on State<ComicPage> {
   }
 
   void openFavPanel() {
+    final folders = _loadedFolders;
+    final favorited = _loadedFavorited;
+    _loadedFolders = null;
+    _loadedFavorited = null;
     showSideBar(
       context,
       _FavoritePanel(
@@ -63,6 +71,8 @@ mixin _ComicPageActions on State<ComicPage> {
           update();
         },
         favoriteItem: _toFavoriteItem(),
+        folders: folders,
+        favorited: favorited,
       ),
     );
   }

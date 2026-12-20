@@ -1,4 +1,4 @@
-import 'dart:async' show Future, unawaited;
+import 'dart:async' show Future;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/favorites.dart';
@@ -31,6 +31,21 @@ class HistoryImageProvider
 
   static final _sourceRefreshAt = <String, DateTime>{};
   static const _sourceRefreshInterval = Duration(hours: 6);
+
+  bool _claimSourceRefresh() {
+    if (history.sourceKey == 'local' || history.type.comicSource == null) {
+      return false;
+    }
+    final refreshKey = '${history.type.value}:${history.id}';
+    final now = DateTime.now();
+    final lastRefresh = _sourceRefreshAt[refreshKey];
+    if (lastRefresh != null &&
+        now.difference(lastRefresh) < _sourceRefreshInterval) {
+      return false;
+    }
+    _sourceRefreshAt[refreshKey] = now;
+    return true;
+  }
 
   Future<Uint8List> _loadThumbnail(String url, chunkEvents, checkStop) async {
     return readImageProgress(
@@ -75,21 +90,6 @@ class HistoryImageProvider
     return cover;
   }
 
-  void _scheduleSourceRefresh() {
-    if (history.sourceKey == 'local' || history.type.comicSource == null) {
-      return;
-    }
-    final refreshKey = '${history.type.value}:${history.id}';
-    final now = DateTime.now();
-    final lastRefresh = _sourceRefreshAt[refreshKey];
-    if (lastRefresh != null &&
-        now.difference(lastRefresh) < _sourceRefreshInterval) {
-      return;
-    }
-    _sourceRefreshAt[refreshKey] = now;
-    unawaited(_refreshCoverFromSource().then<void>((_) {}, onError: (_, _) {}));
-  }
-
   void _saveCover(String cover) {
     if (cover.isEmpty || cover == history.cover) {
       return;
@@ -132,7 +132,6 @@ class HistoryImageProvider
     if (url.contains('/')) {
       var data = await tryLoad(url);
       if (data != null) {
-        _scheduleSourceRefresh();
         return data;
       }
     }
@@ -142,13 +141,15 @@ class HistoryImageProvider
       return data;
     }
 
-    try {
-      data = await tryLoad(await _refreshCoverFromSource());
-      if (data != null) {
-        return data;
+    if (_claimSourceRefresh()) {
+      try {
+        data = await tryLoad(await _refreshCoverFromSource());
+        if (data != null) {
+          return data;
+        }
+      } catch (e) {
+        lastError = e;
       }
-    } catch (e) {
-      lastError = e;
     }
 
     data = await tryLoad(url);

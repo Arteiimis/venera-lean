@@ -277,6 +277,12 @@ Future<void> showBackgroundTask(
                     ],
                     TextButton.icon(
                       key: const Key('background-task-copy-errors'),
+                      style: TextButton.styleFrom(
+                        // The dialog column has no horizontal inset; drop the
+                        // button's leading padding so its icon starts on the
+                        // same edge as the error lines below it.
+                        padding: const EdgeInsetsDirectional.only(end: 16),
+                      ),
                       onPressed: () => Clipboard.setData(
                         ClipboardData(text: task.errors.join('\n\n')),
                       ),
@@ -528,8 +534,11 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
     final showResult = _expandsResult(task);
     return Container(
       key: const Key('background-task-expanded'),
+      // ListTile starts its title 40px into the content box (24px leading
+      // slot + 16px gap) and ends it 24px from the tile edge; keep the
+      // expanded body on that same column.
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(40, 4, 8, 8),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(8),

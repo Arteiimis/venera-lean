@@ -234,6 +234,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('expanded task content aligns with the row text column', (
+    tester,
+  ) async {
+    final failed = BackgroundTasks.instance.start('align-failed', 'Broken job');
+    failed.addError('Page 1: HTTP 500');
+    failed.addError('Page 2: timeout');
+    failed.finish();
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+
+    final title = tester.getRect(find.text('Broken job'));
+    await tester.tap(find.text('Broken job'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Errors: 2')).left, title.left);
+    expect(tester.getRect(find.text('Page 1: HTTP 500')).left, title.left);
+    expect(
+      tester
+          .getRect(find.byKey(const Key('background-task-copy-errors')))
+          .right,
+      title.right,
+    );
+
+    await tester.tap(find.text('Broken job'));
+    await tester.pumpAndSettle();
+    final running = BackgroundTasks.instance.start(
+      'align-cancel',
+      'Cancelable job',
+      cancellable: true,
+    )..update(completed: 1, total: 4);
+    await tester.pumpAndSettle();
+    final runningTitle = tester.getRect(find.text('Cancelable job'));
+    await tester.tap(find.text('Cancelable job'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byKey(const Key('background-task-cancel'))).right,
+      runningTitle.right,
+    );
+    expect(tester.getRect(find.text('1/4')).right, runningTitle.right);
+
+    running.finish();
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a failed task expands errors and copies them inline', (
     tester,
   ) async {
@@ -359,6 +404,12 @@ void main() {
       expect(find.byType(SelectableText), findsWidgets);
       await tester.ensureVisible(
         find.byKey(const Key('background-task-copy-errors')),
+      );
+      expect(
+        tester
+            .getRect(find.byKey(const Key('background-task-copy-errors')))
+            .left,
+        tester.getRect(find.byType(SelectableText)).left,
       );
       await tester.tap(find.byKey(const Key('background-task-copy-errors')));
       await tester.pump();

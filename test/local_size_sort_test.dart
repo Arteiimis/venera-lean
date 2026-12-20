@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/components.dart';
@@ -9,6 +7,7 @@ import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/pages/local_comics_page.dart';
+import 'package:venera/utils/io.dart';
 
 import 'support/reader_fixture.dart' as fixture;
 
@@ -98,7 +97,11 @@ void main() {
     final local = LocalManager();
     final fixtureComic = local.getComics(LocalSortType.name).single;
     final cover = File('${fixtureComic.baseDir}/1.png').readAsBytesSync();
-    local.setSize(fixtureComic.id, ComicType.local, 500);
+    local.setStats(
+      fixtureComic.id,
+      ComicType.local,
+      const DirectoryStats(bytes: 500, pages: 1, jxlPages: 0),
+    );
     await tester.runAsync(() async {
       for (var i = 1; i <= 8; i++) {
         final id = 't$i';
@@ -118,7 +121,11 @@ void main() {
             createdAt: DateTime(2026),
           ),
         );
-        local.setSize(id, ComicType.local, (9 - i) * 100 << 10);
+        local.setStats(
+          id,
+          ComicType.local,
+          DirectoryStats(bytes: (9 - i) * 100 << 10, pages: 1, jxlPages: 0),
+        );
       }
       final huge = Directory('${local.path}/huge')..createSync();
       File('${huge.path}/1.png').writeAsBytesSync(cover);

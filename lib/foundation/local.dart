@@ -579,9 +579,14 @@ class LocalManager with ChangeNotifier {
   /// through [add] resets the size immediately.
   static const sizeCacheTtl = Duration(days: 1);
 
+  /// Rows written by a build without page stats can carry a size and its check
+  /// time with null page counts; treating them as fresh would skip the
+  /// measurement that fills the counts, so JXL badges would never appear.
   static bool hasFreshSize(LocalComic comic, {DateTime? now}) {
     final checkedAt = comic.sizeCheckedAt;
     return comic.sizeBytes != null &&
+        comic.pageCount != null &&
+        comic.jxlPageCount != null &&
         checkedAt != null &&
         (now ?? DateTime.now()).difference(checkedAt) < sizeCacheTtl;
   }

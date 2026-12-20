@@ -121,6 +121,26 @@ void main() {
     expect(rewritten.jxlPageCount, isNull);
   });
 
+  test('cached size without page stats is treated as stale', () async {
+    final comic = Directory('${library.path}/a')..createSync();
+    _write(comic, '1.jxl', 100);
+    _write(comic, '2.jxl', 200);
+    await manager.add(_comic('1', 'a'));
+    manager.setSize('1', ComicType.local, 300);
+    final sized = manager.find('1', ComicType.local)!;
+    expect(sized.sizeBytes, 300);
+    expect(sized.sizeCheckedAt, isNotNull);
+    expect(sized.pageCount, isNull);
+    expect(sized.jxlPageCount, isNull);
+    expect(LocalManager.hasFreshSize(sized), isFalse);
+
+    final stats = await manager.measureStats(sized);
+    expect((stats.pages, stats.jxlPages), (2, 2));
+    final measured = manager.find('1', ComicType.local)!;
+    expect((measured.pageCount, measured.jxlPageCount), (2, 2));
+    expect(LocalManager.hasFreshSize(measured), isTrue);
+  });
+
   test(
     'measured sizes persist, expire after the TTL and reset on write',
     () async {

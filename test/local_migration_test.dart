@@ -126,7 +126,7 @@ void main() {
     manager.setSize('2', ComicType.local, 1234);
     final sized = manager.find('2', ComicType.local)!;
     expect(sized.sizeBytes, 1234);
-    expect(LocalManager.hasFreshSize(sized), isTrue);
+    expect(LocalManager.hasFreshSize(sized), isFalse);
     final migratedDb = sqlite3.open('${directory.path}/local.db');
     final columns = migratedDb
         .select('PRAGMA table_info(comics);')

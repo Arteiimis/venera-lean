@@ -28,6 +28,7 @@ void main() {
     await tester.runAsync(() async {
       for (final (id, title, pages) in [
         ('full', 'Full JXL comic', ['001.jxl', '002.jxl']),
+        ('cached', 'Cached JXL comic', ['001.jxl', '002.jxl']),
         ('partial', 'Partial JXL comic', ['001.jxl', '002.png']),
         ('plain', 'Plain comic', ['001.png']),
       ]) {
@@ -51,6 +52,7 @@ void main() {
           ),
         );
       }
+      local.setSize('cached', ComicType.local, 123);
     });
 
     await tester.pumpWidget(
@@ -70,6 +72,11 @@ void main() {
       reason: 'measured page counts should badge full JPEG XL comics',
     );
     expect(
+      find.descendant(of: tile('Cached JXL comic'), matching: find.text('JXL')),
+      findsOneWidget,
+      reason: 'cached sizes without page stats must be measured again',
+    );
+    expect(
       find.descendant(
         of: tile('Partial JXL comic'),
         matching: find.text('Partial JXL'.tl),
@@ -81,6 +88,7 @@ void main() {
       findsNothing,
     );
     expect(local.find('full', ComicType.local)!.jxlPageCount, 2);
+    expect(local.find('cached', ComicType.local)!.jxlPageCount, 2);
     expect(local.find('partial', ComicType.local)!.jxlPageCount, 1);
     expect(local.find('plain', ComicType.local)!.jxlPageCount, 0);
     expect(tester.takeException(), isNull);

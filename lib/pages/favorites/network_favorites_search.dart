@@ -38,13 +38,13 @@ class NetworkFavoritesSearchPage extends StatefulWidget {
 
 class _NetworkFavoritesSearchPageState
     extends State<NetworkFavoritesSearchPage> {
-  final textController = TextEditingController();
+  final textController = SearchBarController();
 
   final focusNode = FocusNode();
 
   var comicListKey = GlobalKey<ComicListState>();
 
-  final suggestions = <Pair<String, TranslationType>>[];
+  final suggestions = TagSuggestionController();
 
   String keyword = "";
 
@@ -79,6 +79,7 @@ class _NetworkFavoritesSearchPageState
   void dispose() {
     textController.dispose();
     focusNode.dispose();
+    suggestions.dispose();
     super.dispose();
   }
 
@@ -143,20 +144,16 @@ class _NetworkFavoritesSearchPageState
       return;
     }
     FocusScope.of(context).unfocus();
+    suggestions.clear();
     setState(() {
       keyword = text;
-      suggestions.clear();
       restart();
     });
   }
 
   void updateSuggestions(String value) {
-    setState(() {
-      suggestions.clear();
-      if (supportsSuggestions) {
-        suggestions.addAll(findTagSuggestions(value));
-      }
-    });
+    suggestions.find(value, enabled: supportsSuggestions);
+    setState(() {});
   }
 
   void insertSuggestion(String tag, TranslationType? type) {
@@ -168,10 +165,34 @@ class _NetworkFavoritesSearchPageState
     );
     setState(() {
       textController.text = text;
-      textController.selection = TextSelection.collapsed(offset: text.length);
       suggestions.clear();
     });
     focusNode.requestFocus();
+  }
+
+  void _acceptActiveSuggestion() {
+    final value = suggestions.active;
+    if (value == null) return;
+    insertSuggestion(value.left, value.right);
+  }
+
+  void _submitSuggestionOrSearch(String value) {
+    if (suggestions.active != null) {
+      _acceptActiveSuggestion();
+      return;
+    }
+    submit(value);
+  }
+
+  KeyEventResult _handleSuggestionKey(KeyEvent event) {
+    return suggestions.handleKeyEvent(
+      event,
+      onAccept: _acceptActiveSuggestion,
+      onDismiss: () {
+        if (mounted) setState(() {});
+      },
+      editingValue: textController.value,
+    );
   }
 
   Future<Res<List<Comic>>> _record(
@@ -194,19 +215,16 @@ class _NetworkFavoritesSearchPageState
           ? AppbarStyle.shadow
           : AppbarStyle.blur,
       leading: widget.controller?.buildPageLeading(context),
-      title: TextField(
+      title: SearchField(
         controller: textController,
         focusNode: focusNode,
         autofocus: true,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: widget.title.isEmpty
-              ? "Search".tl
-              : "Search in @s".tlParams({'s': widget.title}),
-          border: InputBorder.none,
-        ),
+        hintText: widget.title.isEmpty
+            ? "Search".tl
+            : "Search in @s".tlParams({'s': widget.title}),
         onChanged: updateSuggestions,
-        onSubmitted: submit,
+        onSubmitted: _submitSuggestionOrSearch,
+        onKeyEvent: _handleSuggestionKey,
       ),
       actions: [
         Tooltip(
@@ -255,15 +273,9 @@ class _NetworkFavoritesSearchPageState
           },
         ),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: suggestions.length,
-            itemBuilder: (context, index) {
-              return TagSuggestionTile(
-                suggestion: suggestions[index],
-                onSelected: insertSuggestion,
-              );
-            },
+          child: TagSuggestionList(
+            controller: suggestions,
+            onSelected: insertSuggestion,
           ),
         ),
       ],

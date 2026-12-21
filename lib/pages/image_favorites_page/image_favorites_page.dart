@@ -41,8 +41,8 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
 
   List<ImageFavoritesComic> comics = [];
 
-  late var controller = TextEditingController(
-    text: widget.initialKeyword ?? "",
+  late final controller = SearchBarController(
+    currentText: widget.initialKeyword ?? "",
   );
 
   String get keyword => controller.text;
@@ -123,6 +123,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   @override
   void dispose() {
     ImageFavoriteManager().removeListener(updateImageFavorites);
+    controller.dispose();
     scrollController.dispose();
     super.dispose();
   }
@@ -269,13 +270,9 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
                 },
               ),
             ),
-            title: TextField(
+            title: SearchField(
               autofocus: true,
               controller: controller,
-              decoration: InputDecoration(
-                hintText: "Search".tl,
-                border: InputBorder.none,
-              ),
               onChanged: (v) {
                 updateImageFavorites();
               },

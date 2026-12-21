@@ -63,6 +63,7 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
 
   @override
   void dispose() {
+    controller.dispose();
     unawaited(appdata.flushSearchProgress());
     super.dispose();
   }

@@ -114,7 +114,7 @@ class _SearchPageState extends State<SearchPage> {
     if (mounted) update();
   }
 
-  var suggestions = <Pair<String, TranslationType>>[];
+  final suggestions = TagSuggestionController();
 
   bool canHandleUrl(String text) {
     if (!text.isURL) return false;
@@ -130,26 +130,73 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void findSuggestions() {
-    var suggestions = this.suggestions;
-
-    suggestions.clear();
+    final entries = <Pair<String, TranslationType>>[];
 
     if (canHandleUrl(controller.text)) {
-      suggestions.add(Pair("**URL**", TranslationType.other));
+      entries.add(Pair("**URL**", TranslationType.other));
     } else {
       for (var comicSource in ComicSource.all()) {
         if (comicSource.idMatcher?.hasMatch(controller.text) ?? false) {
-          suggestions.add(
-            Pair("**${comicSource.key}**", TranslationType.other),
-          );
+          entries.add(Pair("**${comicSource.key}**", TranslationType.other));
         }
       }
     }
 
-    if (ComicSource.find(searchTarget)!.enableTagsSuggestions) {
-      suggestions.addAll(findTagSuggestions(controller.text));
+    if (ComicSource.find(searchTarget)?.enableTagsSuggestions == true) {
+      entries.addAll(findTagSuggestions(controller.text));
     }
+    suggestions.setAll(entries);
     update();
+  }
+
+  void _selectTag(String tag, TranslationType? type) {
+    suggestions.selectTag(
+      controller,
+      tag: tag,
+      type: type,
+      source: ComicSource.find(searchTarget),
+    );
+    suggestions.clear();
+    update();
+    focusNode.requestFocus();
+  }
+
+  void _activateSuggestion(Pair<String, TranslationType> value) {
+    if (value.left == "**URL**") {
+      final text = controller.text;
+      suggestions.clear();
+      update();
+      handleAppLink(Uri.parse(text));
+      return;
+    }
+    if (RegExp(r"^\*\*.*\*\*$").hasMatch(value.left)) {
+      final key = value.left.substring(2, value.left.length - 2);
+      if (ComicSource.find(key) == null) return;
+      context.to(() => ComicPage(sourceKey: key, id: controller.text));
+      return;
+    }
+    _selectTag(value.left, value.right);
+  }
+
+  KeyEventResult _handleSuggestionKey(KeyEvent event) {
+    return suggestions.handleKeyEvent(
+      event,
+      onAccept: () {
+        final value = suggestions.active;
+        if (value != null) _activateSuggestion(value);
+      },
+      onDismiss: update,
+      editingValue: controller.value,
+    );
+  }
+
+  void _submitSearch(String text) {
+    final value = suggestions.active;
+    if (value != null) {
+      _activateSuggestion(value);
+      return;
+    }
+    search(text);
   }
 
   @override
@@ -170,6 +217,8 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void dispose() {
     focusNode.dispose();
+    controller.dispose();
+    suggestions.dispose();
     appdata.settings.removeListener(updateSearchSourcesIfNeeded);
     super.dispose();
   }
@@ -238,6 +287,8 @@ class _SearchPageState extends State<SearchPage> {
       onChanged: (s) {
         findSuggestions();
       },
+      onSubmitted: _submitSearch,
+      onKeyEvent: _handleSuggestionKey,
       focusNode: focusNode,
     );
     if (suggestions.isNotEmpty) {
@@ -352,36 +403,30 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Widget buildSuggestions(BuildContext context) {
-    void onSelected(String text, TranslationType? type) {
-      controller.text = insertTagSuggestion(
-        text: controller.text,
-        tag: text,
-        type: type,
-        source: ComicSource.find(searchTarget),
-      );
-      suggestions.clear();
-      update();
-      focusNode.requestFocus();
-    }
-
-    Widget buildItem(Pair<String, TranslationType> value) {
+    Widget buildItem(
+      BuildContext context,
+      Pair<String, TranslationType> value,
+      bool selected,
+      VoidCallback onHover,
+    ) {
       if (value.left == "**URL**") {
-        return ListTile(
-          leading: const Icon(Icons.link),
-          title: Text("Open link".tl),
-          subtitle: Text(
-            controller.text,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
+        return MouseRegion(
+          onEnter: (_) => onHover(),
+          child: ListTile(
+            selected: selected,
+            selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+            selectedColor: Theme.of(context).colorScheme.onSecondaryContainer,
+            leading: const Icon(Icons.link),
+            title: Text("Open link".tl),
+            subtitle: Text(
+              controller.text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+            ),
+            trailing: const Icon(Icons.arrow_right),
+            onTap: () => _activateSuggestion(value),
           ),
-          trailing: const Icon(Icons.arrow_right),
-          onTap: () {
-            setState(() {
-              suggestions.clear();
-            });
-            handleAppLink(Uri.parse(controller.text));
-          },
         );
       }
 
@@ -391,23 +436,32 @@ class _SearchPageState extends State<SearchPage> {
         if (comicSource == null) {
           return const SizedBox();
         }
-        return ListTile(
-          leading: const Icon(Icons.link),
-          title: Text("${"Open comic".tl}: ${comicSource.name}"),
-          subtitle: Text(
-            controller.text,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.fade,
+        return MouseRegion(
+          onEnter: (_) => onHover(),
+          child: ListTile(
+            selected: selected,
+            selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+            selectedColor: Theme.of(context).colorScheme.onSecondaryContainer,
+            leading: const Icon(Icons.link),
+            title: Text("${"Open comic".tl}: ${comicSource.name}"),
+            subtitle: Text(
+              controller.text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+            ),
+            trailing: const Icon(Icons.arrow_right),
+            onTap: () => _activateSuggestion(value),
           ),
-          trailing: const Icon(Icons.arrow_right),
-          onTap: () {
-            context.to(() => ComicPage(sourceKey: key, id: controller.text));
-          },
         );
       }
 
-      return TagSuggestionTile(suggestion: value, onSelected: onSelected);
+      return TagSuggestionTile(
+        suggestion: value,
+        selected: selected,
+        onHover: onHover,
+        onSelected: _selectTag,
+      );
     }
 
     return SliverMainAxisGroup(
@@ -420,10 +474,10 @@ class _SearchPageState extends State<SearchPage> {
             },
           ),
         ),
-        SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            return buildItem(suggestions[index]);
-          }, childCount: suggestions.length),
+        SliverTagSuggestionList(
+          controller: suggestions,
+          onSelected: _selectTag,
+          itemBuilder: buildItem,
         ),
       ],
     );

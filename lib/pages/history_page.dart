@@ -32,6 +32,7 @@ class _HistoryPageState extends State<HistoryPage> {
   void dispose() {
     HistoryManager().removeListener(onUpdate);
     scrollController.dispose();
+    searchController.dispose();
     super.dispose();
   }
 

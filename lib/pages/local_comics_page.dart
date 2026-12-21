@@ -198,6 +198,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   String keyword = "";
 
+  final searchController = SearchBarController();
+
   bool searchMode = false;
 
   bool multiSelectMode = false;
@@ -621,6 +623,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   void dispose() {
     _routeAnimation?.removeStatusListener(_onRouteAnimationStatus);
     _tilePacer?.dispose();
+    searchController.dispose();
     LocalManager().removeListener(update);
     super.dispose();
   }
@@ -830,6 +833,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           icon: const Icon(Icons.search),
           onPressed: () {
             setState(() {
+              keyword = "";
+              searchController.clear();
               searchMode = true;
             });
           },
@@ -862,6 +867,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                       searchMode = false;
                       keyword = "";
                     });
+                    searchController.clear();
                     _applyFilter();
                   } else {
                     context.pop();
@@ -875,12 +881,9 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             title: multiSelectMode
                 ? Text(selectedComics.length.toString())
                 : searchMode
-                ? TextField(
+                ? SearchField(
                     autofocus: true,
-                    decoration: InputDecoration(
-                      hintText: "Search".tl,
-                      border: InputBorder.none,
-                    ),
+                    controller: searchController,
                     onChanged: (v) {
                       keyword = v;
                       _applyFilter();
@@ -1085,6 +1088,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             searchMode = false;
             keyword = "";
           });
+          searchController.clear();
           _applyFilter();
         }
       },

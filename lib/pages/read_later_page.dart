@@ -205,7 +205,7 @@ class _SearchDialog extends StatefulWidget {
 }
 
 class _SearchDialogState extends State<_SearchDialog> {
-  late final controller = TextEditingController(text: widget.initial);
+  late final controller = SearchBarController(currentText: widget.initial);
   @override
   void dispose() {
     controller.dispose();
@@ -215,7 +215,12 @@ class _SearchDialogState extends State<_SearchDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text('Search'.tl),
-    content: TextField(controller: controller, autofocus: true),
+    content: SearchField(
+      controller: controller,
+      autofocus: true,
+      decoration: const InputDecoration(),
+      onSubmitted: (text) => Navigator.pop(context, text),
+    ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),

@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
@@ -116,6 +118,114 @@ void main() {
     expect(calls, ['dragon|1|folder-1']);
     expect(find.text('Result dragon'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keyboard selects a tag suggestion and replaces the query', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final source = _FakeSource(
+      'search-test',
+      FavoriteData(
+        key: 'search-test',
+        title: 'Search source',
+        multiFolder: false,
+        loadComic: null,
+        loadNext: null,
+        search: (keyword, page, [folder]) async {
+          calls.add(keyword);
+          return Res([_comic('Result')], subData: 1);
+        },
+      ),
+      enableTagsSuggestions: true,
+    );
+    final data = source.favoriteData;
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 1100,
+      sources: [source],
+    );
+    addTearDown(() => harness.dispose(tester));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(data: data, title: 'Source'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'big b');
+    await tester.pump();
+    final first = findTagSuggestions('big b').first;
+    expect(find.byType(TagSuggestionTile), findsWidgets);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(
+      tester
+          .widget<TagSuggestionTile>(find.byType(TagSuggestionTile).first)
+          .selected,
+      isTrue,
+    );
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      insertTagSuggestion(
+        text: 'big b',
+        tag: first.left,
+        type: first.right,
+        source: source,
+      ),
+    );
+
+    expect(calls, isEmpty);
+    expect(find.text('Enter a keyword to search this folder'), findsOneWidget);
+  });
+
+  testWidgets('submit searches when no suggestion is active', (tester) async {
+    final calls = <String>[];
+    final source = _FakeSource(
+      'search-test',
+      FavoriteData(
+        key: 'search-test',
+        title: 'Search source',
+        multiFolder: false,
+        loadComic: null,
+        loadNext: null,
+        search: (keyword, page, [folder]) async {
+          calls.add(keyword);
+          return Res(const <Comic>[], subData: 1);
+        },
+      ),
+      enableTagsSuggestions: true,
+    );
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 1100,
+      sources: [source],
+    );
+    addTearDown(() => harness.dispose(tester));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        home: NetworkFavoritesSearchPage(
+          data: source.favoriteData,
+          title: 'Source',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'big b');
+    await tester.pump();
+    expect(find.byType(TagSuggestionTile), findsWidgets);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(calls, ['big b']);
   });
 
   testWidgets('an empty result page reports that nothing matched', (

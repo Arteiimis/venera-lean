@@ -1,11 +1,18 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
+import 'package:venera/foundation/global_state.dart';
 import 'package:venera/utils/tags_translation.dart';
+import 'package:venera/utils/translations.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(TagsTranslation.readData);
+  setUpAll(() async {
+    await AppTranslation.init();
+    await TagsTranslation.readData();
+  });
 
   test('multi-word tags are grouped with double quotes', () {
     expect(
@@ -159,6 +166,354 @@ void main() {
         source: null,
       ),
       'parody:"fate grand order" ',
+    );
+  });
+
+  test('a candidate matched by translation replaces the typed name', () {
+    final matches = findTagSuggestions('关谷麻美');
+    expect(matches.any((match) => match.left == 'sekiya asami'), isTrue);
+    expect(
+      insertTagSuggestion(
+        text: '关谷麻美',
+        tag: 'sekiya asami',
+        type: TranslationType.artist,
+        source: null,
+      ),
+      'artist:"sekiya asami" ',
+    );
+  });
+
+  test('a translated candidate keeps a typed namespace', () {
+    expect(
+      insertTagSuggestion(
+        text: 'artist:关谷麻美',
+        tag: 'sekiya asami',
+        type: TranslationType.artist,
+        source: null,
+      ),
+      'artist:"sekiya asami" ',
+    );
+  });
+
+  test('every translation type reads its own table', () {
+    final tables = {
+      TranslationType.female: TagsTranslation.femaleTags,
+      TranslationType.male: TagsTranslation.maleTags,
+      TranslationType.mixed: TagsTranslation.mixedTags,
+      TranslationType.location: TagsTranslation.locationTags,
+      TranslationType.language: TagsTranslation.languageTranslations,
+      TranslationType.other: TagsTranslation.otherTags,
+      TranslationType.group: TagsTranslation.groupTags,
+      TranslationType.artist: TagsTranslation.artistTags,
+      TranslationType.cosplayer: TagsTranslation.cosplayerTags,
+      TranslationType.parody: TagsTranslation.parodyTags,
+      TranslationType.character: TagsTranslation.characterTranslations,
+      TranslationType.reclass: TagsTranslation.reclassTags,
+    };
+    for (final entry in tables.entries) {
+      final sample = entry.value.entries.first;
+      expect(
+        TagsTranslation.translationFor(sample.key, entry.key),
+        sample.value,
+      );
+    }
+  });
+
+  test('hover highlight does not request scrolling', () {
+    final controller = TagSuggestionController();
+    addTearDown(controller.dispose);
+    controller.setAll([
+      Pair('first', TranslationType.other),
+      Pair('second', TranslationType.other),
+    ]);
+    final initial = controller.scrollRequest;
+    controller.setActive(1);
+    expect(controller.scrollRequest, initial);
+    controller.move(1);
+    expect(controller.scrollRequest, initial + 1);
+  });
+
+  test('keyboard navigation is ignored while composing', () {
+    final controller = TagSuggestionController();
+    addTearDown(controller.dispose);
+    controller.setAll([Pair('first', TranslationType.other)]);
+    final result = controller.handleKeyEvent(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.arrowDown,
+        logicalKey: LogicalKeyboardKey.arrowDown,
+        timeStamp: Duration.zero,
+      ),
+      onAccept: () {},
+      editingValue: const TextEditingValue(
+        text: 'first',
+        composing: TextRange(start: 0, end: 5),
+      ),
+    );
+    expect(result, KeyEventResult.ignored);
+    expect(controller.activeIndex, -1);
+  });
+
+  testWidgets('arrow keys move through suggestions and enter accepts', (
+    tester,
+  ) async {
+    final textController = SearchBarController();
+    final suggestions = TagSuggestionController();
+    addTearDown(() {
+      textController.dispose();
+      suggestions.dispose();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              SearchField(
+                controller: textController,
+                onChanged: (value) => suggestions.find(value, enabled: true),
+                onSubmitted: (_) {
+                  if (suggestions.active == null) return;
+                  suggestions.acceptTag(textController);
+                  suggestions.clear();
+                },
+                onKeyEvent: (event) => suggestions.handleKeyEvent(
+                  event,
+                  onAccept: () {
+                    suggestions.acceptTag(textController);
+                    suggestions.clear();
+                  },
+                ),
+              ),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: suggestions,
+                  builder: (context, _) => ListView.builder(
+                    itemCount: suggestions.suggestions.length + 1,
+                    itemBuilder: (context, index) =>
+                        index == suggestions.activeIndex
+                        ? Text('active:${suggestions.suggestions[index].left}')
+                        : Text('item:$index'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'big b');
+    await tester.pump();
+    expect(suggestions.suggestions.length, greaterThan(1));
+    expect(suggestions.activeIndex, -1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(suggestions.activeIndex, 0);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(suggestions.activeIndex, 1);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(suggestions.activeIndex, 0);
+
+    final selected = suggestions.suggestions[0];
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(
+      textController.text,
+      insertTagSuggestion(
+        text: 'big b',
+        tag: selected.left,
+        type: selected.right,
+        source: null,
+      ),
+    );
+    expect(textController.selection.baseOffset, textController.text.length);
+    expect(suggestions.isEmpty, isTrue);
+  });
+
+  testWidgets('submit uses active suggestion only when one is selected', (
+    tester,
+  ) async {
+    final textController = SearchBarController();
+    final suggestions = TagSuggestionController();
+    final submitted = <String>[];
+    addTearDown(() {
+      textController.dispose();
+      suggestions.dispose();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SearchField(
+            controller: textController,
+            onChanged: (value) => suggestions.find(value, enabled: true),
+            onSubmitted: (value) {
+              if (suggestions.active != null) {
+                suggestions.acceptTag(textController);
+                suggestions.clear();
+                return;
+              }
+              submitted.add(value);
+            },
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'big b');
+    await tester.pump();
+    expect(suggestions.isNotEmpty, isTrue);
+    expect(suggestions.activeIndex, -1);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(submitted, ['big b']);
+    expect(textController.text, 'big b');
+  });
+
+  testWidgets('escape dismisses suggestions without clearing the field', (
+    tester,
+  ) async {
+    final textController = SearchBarController();
+    final suggestions = TagSuggestionController();
+    var dismissed = false;
+    addTearDown(() {
+      textController.dispose();
+      suggestions.dispose();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SearchField(
+            controller: textController,
+            onChanged: (value) => suggestions.find(value, enabled: true),
+            onKeyEvent: (event) => suggestions.handleKeyEvent(
+              event,
+              onAccept: () {},
+              onDismiss: () => dismissed = true,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'big bre');
+    await tester.pump();
+    expect(suggestions.isNotEmpty, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(suggestions.isEmpty, isTrue);
+    expect(dismissed, isTrue);
+    expect(textController.text, 'big bre');
+  });
+
+  testWidgets('sliver search bar forwards suggestion keys', (tester) async {
+    final textController = SearchBarController();
+    final suggestions = TagSuggestionController();
+    addTearDown(() {
+      textController.dispose();
+      suggestions.dispose();
+    });
+    KeyEventResult onKey(KeyEvent event) => suggestions.handleKeyEvent(
+      event,
+      onAccept: () {
+        suggestions.acceptTag(textController);
+        suggestions.clear();
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverSearchBar(
+                controller: textController,
+                onChanged: (value) => suggestions.find(value, enabled: true),
+                onSubmitted: (_) {
+                  if (suggestions.active == null) return;
+                  suggestions.acceptTag(textController);
+                  suggestions.clear();
+                },
+                onKeyEvent: onKey,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'big b');
+    await tester.pump();
+    final first = suggestions.suggestions.first;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(suggestions.activeIndex, 0);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(
+      textController.text,
+      insertTagSuggestion(
+        text: 'big b',
+        tag: first.left,
+        type: first.right,
+        source: null,
+      ),
+    );
+  });
+
+  testWidgets('app search bar forwards suggestion keys', (tester) async {
+    final textController = SearchBarController();
+    final suggestions = TagSuggestionController();
+    addTearDown(() {
+      textController.dispose();
+      suggestions.dispose();
+    });
+    KeyEventResult onKey(KeyEvent event) => suggestions.handleKeyEvent(
+      event,
+      onAccept: () {
+        suggestions.acceptTag(textController);
+        suggestions.clear();
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              AppSearchBar(
+                controller: textController,
+                onChanged: (value) => suggestions.find(value, enabled: true),
+                onSubmitted: (_) {
+                  if (suggestions.active == null) return;
+                  suggestions.acceptTag(textController);
+                  suggestions.clear();
+                },
+                onKeyEvent: onKey,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'big b');
+    await tester.pump();
+    final first = suggestions.suggestions.first;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(suggestions.activeIndex, 0);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(
+      textController.text,
+      insertTagSuggestion(
+        text: 'big b',
+        tag: first.left,
+        type: first.right,
+        source: null,
+      ),
     );
   });
 }

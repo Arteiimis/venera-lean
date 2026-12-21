@@ -635,45 +635,201 @@ class _TabViewBodyState extends State<TabViewBody> {
   }
 }
 
-class SearchBarController {
-  _SearchBarMixin? _state;
-
+class SearchBarController extends TextEditingController {
   final void Function(String text)? onSearch;
 
-  String currentText;
+  SearchBarController({this.onSearch, String currentText = ''})
+    : super(text: currentText);
+
+  @override
+  set text(String newText) {
+    value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: newText.length),
+    );
+  }
 
   void setText(String text) {
-    _state?.setText(text);
+    this.text = text;
   }
-
-  String get text => _state?.getText() ?? '';
-
-  set text(String text) {
-    setText(text);
-  }
-
-  SearchBarController({this.onSearch, this.currentText = ''});
 }
 
-abstract mixin class _SearchBarMixin {
-  void setText(String text);
+class SearchField extends StatefulWidget {
+  const SearchField({
+    super.key,
+    required this.controller,
+    this.focusNode,
+    this.hintText,
+    this.onChanged,
+    this.onSubmitted,
+    this.onKeyEvent,
+    this.autofocus = false,
+    this.textInputAction,
+    this.decoration,
+    this.inputPadding = EdgeInsets.zero,
+    this.leading,
+    this.actions = const [],
+    this.showClear = true,
+  });
 
-  String getText();
+  final SearchBarController controller;
+
+  final FocusNode? focusNode;
+
+  final String? hintText;
+
+  final ValueChanged<String>? onChanged;
+
+  final ValueChanged<String>? onSubmitted;
+
+  final KeyEventResult Function(KeyEvent event)? onKeyEvent;
+
+  final bool autofocus;
+
+  final TextInputAction? textInputAction;
+
+  final InputDecoration? decoration;
+
+  final EdgeInsetsGeometry inputPadding;
+
+  final Widget? leading;
+
+  final List<Widget> actions;
+
+  final bool showClear;
+
+  @override
+  State<SearchField> createState() => _SearchFieldState();
 }
 
-class SliverSearchBar extends StatefulWidget {
+class _SearchFieldState extends State<SearchField> {
+  late FocusNode _focusNode;
+
+  late bool _ownsFocusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _bindFocusNode();
+  }
+
+  void _bindFocusNode() {
+    final focusNode = widget.focusNode;
+    if (focusNode != null) {
+      _focusNode = focusNode;
+      _ownsFocusNode = false;
+    } else {
+      _focusNode = FocusNode();
+      _ownsFocusNode = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      if (_ownsFocusNode) {
+        _focusNode.dispose();
+      }
+      _bindFocusNode();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsFocusNode) {
+      _focusNode.dispose();
+    }
+    super.dispose();
+  }
+
+  void _submit(String value) {
+    final onSubmitted = widget.onSubmitted;
+    if (onSubmitted != null) {
+      onSubmitted(value);
+    } else {
+      widget.controller.onSearch?.call(value);
+    }
+  }
+
+  void _clear() {
+    widget.controller.clear();
+    widget.onChanged?.call('');
+    _focusNode.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final decoration =
+        widget.decoration ??
+        InputDecoration(
+          hintText: widget.hintText ?? "Search".tl,
+          border: InputBorder.none,
+        );
+    Widget field = TextField(
+      controller: widget.controller,
+      focusNode: _focusNode,
+      autofocus: widget.autofocus,
+      textInputAction: widget.textInputAction ?? TextInputAction.search,
+      decoration: widget.hintText == null || widget.decoration == null
+          ? decoration
+          : decoration.copyWith(hintText: widget.hintText),
+      onChanged: widget.onChanged,
+      onSubmitted: _submit,
+    );
+    final onKeyEvent = widget.onKeyEvent;
+    if (onKeyEvent != null) {
+      field = Focus(
+        canRequestFocus: false,
+        onKeyEvent: (node, event) => onKeyEvent(event),
+        child: field,
+      );
+    }
+    return Row(
+      children: [
+        ?widget.leading,
+        Expanded(
+          child: Padding(padding: widget.inputPadding, child: field),
+        ),
+        if (widget.showClear)
+          ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, child) {
+              return widget.controller.text.isEmpty
+                  ? const SizedBox()
+                  : IconButton(
+                      iconSize: 20,
+                      icon: const Icon(Icons.clear),
+                      onPressed: _clear,
+                    );
+            },
+          ),
+        ...widget.actions,
+      ],
+    );
+  }
+}
+
+class SliverSearchBar extends StatelessWidget {
   const SliverSearchBar({
     super.key,
     required this.controller,
     this.onChanged,
+    this.onSubmitted,
+    this.onKeyEvent,
     this.action,
     this.focusNode,
     this.embedded = false,
+    this.autofocus = false,
   });
 
   final SearchBarController controller;
 
   final void Function(String)? onChanged;
+
+  final void Function(String)? onSubmitted;
+
+  final KeyEventResult Function(KeyEvent event)? onKeyEvent;
 
   final Widget? action;
 
@@ -681,59 +837,37 @@ class SliverSearchBar extends StatefulWidget {
 
   final bool embedded;
 
-  @override
-  State<SliverSearchBar> createState() => _SliverSearchBarState();
-}
-
-class _SliverSearchBarState extends State<SliverSearchBar>
-    with _SearchBarMixin {
-  late TextEditingController _editingController;
-
-  late SearchBarController _controller;
-
-  @override
-  void initState() {
-    _controller = widget.controller;
-    _controller._state = this;
-    _editingController = TextEditingController(text: _controller.currentText);
-    super.initState();
-  }
-
-  @override
-  void setText(String text) {
-    _editingController.text = text;
-  }
-
-  @override
-  String getText() {
-    return _editingController.text;
-  }
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
     return SliverPersistentHeader(
       pinned: true,
       delegate: _SliverSearchBarDelegate(
-        editingController: _editingController,
-        controller: _controller,
-        topPadding: widget.embedded ? 0 : MediaQuery.of(context).padding.top,
-        embedded: widget.embedded,
-        onChanged: widget.onChanged,
-        action: widget.action,
-        focusNode: widget.focusNode,
+        controller: controller,
+        topPadding: embedded ? 0 : MediaQuery.of(context).padding.top,
+        embedded: embedded,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        onKeyEvent: onKeyEvent,
+        action: action,
+        focusNode: focusNode,
+        autofocus: autofocus,
       ),
     );
   }
 }
 
 class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
-  final TextEditingController editingController;
-
   final SearchBarController controller;
 
   final double topPadding;
 
   final void Function(String)? onChanged;
+
+  final void Function(String)? onSubmitted;
+
+  final KeyEventResult Function(KeyEvent event)? onKeyEvent;
 
   final Widget? action;
 
@@ -741,17 +875,19 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
 
   final bool embedded;
 
+  final bool autofocus;
+
   const _SliverSearchBarDelegate({
-    required this.editingController,
     required this.controller,
     required this.topPadding,
+    required this.embedded,
     this.onChanged,
+    this.onSubmitted,
+    this.onKeyEvent,
     this.action,
     this.focusNode,
-    this.embedded = false,
+    this.autofocus = false,
   });
-
-  static const _kAppBarHeight = 52.0;
 
   @override
   Widget build(
@@ -771,45 +907,19 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
           ),
         ),
       ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          if (!embedded) const BackButton(),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: TextField(
-                focusNode: focusNode,
-                controller: editingController,
-                decoration: InputDecoration(
-                  hintText: "Search".tl,
-                  border: InputBorder.none,
-                ),
-                onSubmitted: (text) {
-                  controller.onSearch?.call(text);
-                },
-                onChanged: onChanged,
-              ),
-            ),
-          ),
-          ListenableBuilder(
-            listenable: editingController,
-            builder: (context, child) {
-              return editingController.text.isEmpty
-                  ? const SizedBox()
-                  : IconButton(
-                      iconSize: 20,
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        editingController.clear();
-                        onChanged?.call("");
-                      },
-                    );
-            },
-          ),
-          ?action,
-          const SizedBox(width: 8),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: SearchField(
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          inputPadding: const EdgeInsets.symmetric(horizontal: 8),
+          leading: embedded ? null : const BackButton(),
+          actions: [?action],
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          onKeyEvent: onKeyEvent,
+        ),
       ),
     );
   }
@@ -823,22 +933,28 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) {
     return oldDelegate is! _SliverSearchBarDelegate ||
-        editingController != oldDelegate.editingController ||
         controller != oldDelegate.controller ||
         topPadding != oldDelegate.topPadding ||
         embedded != oldDelegate.embedded ||
         onChanged != oldDelegate.onChanged ||
+        onSubmitted != oldDelegate.onSubmitted ||
+        onKeyEvent != oldDelegate.onKeyEvent ||
         action != oldDelegate.action ||
-        focusNode != oldDelegate.focusNode;
+        focusNode != oldDelegate.focusNode ||
+        autofocus != oldDelegate.autofocus;
   }
 }
 
-class AppSearchBar extends StatefulWidget {
+class AppSearchBar extends StatelessWidget {
   const AppSearchBar({
     super.key,
     required this.controller,
     this.action,
     this.onChanged,
+    this.onSubmitted,
+    this.onKeyEvent,
+    this.focusNode,
+    this.autofocus = false,
   });
 
   final SearchBarController controller;
@@ -847,38 +963,13 @@ class AppSearchBar extends StatefulWidget {
 
   final ValueChanged<String>? onChanged;
 
-  @override
-  State<AppSearchBar> createState() => _SearchBarState();
-}
+  final ValueChanged<String>? onSubmitted;
 
-class _SearchBarState extends State<AppSearchBar> with _SearchBarMixin {
-  late TextEditingController _editingController;
+  final KeyEventResult Function(KeyEvent event)? onKeyEvent;
 
-  late SearchBarController _controller;
+  final FocusNode? focusNode;
 
-  @override
-  void setText(String text) {
-    _editingController.text = text;
-  }
-
-  @override
-  String getText() {
-    return _editingController.text;
-  }
-
-  @override
-  void initState() {
-    _controller = widget.controller;
-    _controller._state = this;
-    _editingController = TextEditingController(text: _controller.currentText);
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    _editingController.dispose();
-    super.dispose();
-  }
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -894,44 +985,19 @@ class _SearchBarState extends State<AppSearchBar> with _SearchBarMixin {
           ),
         ),
       ),
-      child: Row(
-        children: [
-          const SizedBox(width: 8),
-          const BackButton(),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: TextField(
-                controller: _editingController,
-                decoration: InputDecoration(
-                  hintText: "Search".tl,
-                  border: InputBorder.none,
-                ),
-                onChanged: widget.onChanged,
-                onSubmitted: (text) {
-                  _controller.onSearch?.call(text);
-                },
-              ),
-            ),
-          ),
-          ListenableBuilder(
-            listenable: _editingController,
-            builder: (context, child) {
-              return _editingController.text.isEmpty
-                  ? const SizedBox()
-                  : IconButton(
-                      iconSize: 20,
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _editingController.clear();
-                        widget.onChanged?.call("");
-                      },
-                    );
-            },
-          ),
-          if (widget.action != null) widget.action!,
-          const SizedBox(width: 8),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: SearchField(
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: autofocus,
+          inputPadding: const EdgeInsets.symmetric(horizontal: 8),
+          leading: const BackButton(),
+          actions: [?action],
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          onKeyEvent: onKeyEvent,
+        ),
       ),
     );
   }

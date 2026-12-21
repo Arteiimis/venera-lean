@@ -110,6 +110,24 @@ extension TagsTranslation on String {
         _ => tagsCategoryTranslationsCN,
       };
 
+  static String translationFor(String tag, TranslationType type) {
+    final map = switch (type) {
+      TranslationType.female => femaleTags,
+      TranslationType.male => maleTags,
+      TranslationType.mixed => mixedTags,
+      TranslationType.location => locationTags,
+      TranslationType.language => languageTranslations,
+      TranslationType.other => otherTags,
+      TranslationType.group => groupTags,
+      TranslationType.artist => artistTags,
+      TranslationType.cosplayer => cosplayerTags,
+      TranslationType.parody => parodyTags,
+      TranslationType.character => characterTranslations,
+      TranslationType.reclass => reclassTags,
+    };
+    return map[tag] ?? tag;
+  }
+
   static const tagsCategoryTranslationsCN = {
     "language": "语言",
     "artist": "画师",

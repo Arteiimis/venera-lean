@@ -125,7 +125,10 @@ String insertTagSuggestion({
     if (split.right.removeAllBlank.isEmpty) {
       continue;
     }
-    if (_tagSuggestionMatches(split.right, tag, tag.translateTagsToCN)) {
+    final translation = type == null
+        ? tag.translateTagsToCN
+        : TagsTranslation.translationFor(tag, type);
+    if (_tagSuggestionMatches(split.right, tag, translation)) {
       replacedSpan = span;
       typedNamespace = split.left;
       break;
@@ -148,16 +151,341 @@ String insertTagSuggestion({
   return '$replaced$insert ';
 }
 
+class TagSuggestionController extends ChangeNotifier {
+  final List<Pair<String, TranslationType>> suggestions = [];
+
+  int _activeIndex = -1;
+
+  int _scrollRequest = 0;
+
+  int get activeIndex => _activeIndex;
+
+  int get scrollRequest => _scrollRequest;
+
+  bool get isEmpty => suggestions.isEmpty;
+
+  bool get isNotEmpty => suggestions.isNotEmpty;
+
+  Pair<String, TranslationType>? get active =>
+      _activeIndex >= 0 && _activeIndex < suggestions.length
+      ? suggestions[_activeIndex]
+      : null;
+
+  void find(String text, {required bool enabled, int limit = 100}) {
+    suggestions
+      ..clear()
+      ..addAll(enabled ? findTagSuggestions(text, limit: limit) : const []);
+    _activeIndex = -1;
+    notifyListeners();
+  }
+
+  void setAll(Iterable<Pair<String, TranslationType>> values) {
+    suggestions
+      ..clear()
+      ..addAll(values);
+    _activeIndex = -1;
+    notifyListeners();
+  }
+
+  void clear() {
+    if (suggestions.isEmpty && _activeIndex == -1) return;
+    suggestions.clear();
+    _activeIndex = -1;
+    notifyListeners();
+  }
+
+  void setActive(int index) {
+    if (index < -1 || index >= suggestions.length) return;
+    if (_activeIndex == index) return;
+    _activeIndex = index;
+    notifyListeners();
+  }
+
+  void move(int delta) {
+    if (suggestions.isEmpty) return;
+    final next = delta > 0
+        ? (_activeIndex < 0 ? 0 : (_activeIndex + 1) % suggestions.length)
+        : (_activeIndex < 0
+              ? suggestions.length - 1
+              : (_activeIndex - 1 + suggestions.length) % suggestions.length);
+    _activeIndex = next;
+    _scrollRequest++;
+    notifyListeners();
+  }
+
+  void selectTag(
+    SearchBarController controller, {
+    required String tag,
+    required TranslationType? type,
+    ComicSource? source,
+  }) {
+    controller.text = insertTagSuggestion(
+      text: controller.text,
+      tag: tag,
+      type: type,
+      source: source,
+    );
+  }
+
+  void acceptTag(SearchBarController controller, {ComicSource? source}) {
+    final value = active;
+    if (value == null) return;
+    selectTag(controller, tag: value.left, type: value.right, source: source);
+  }
+
+  KeyEventResult handleKeyEvent(
+    KeyEvent event, {
+    required VoidCallback onAccept,
+    VoidCallback? onDismiss,
+    TextEditingValue? editingValue,
+  }) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (editingValue?.composing.isValid ?? false) {
+      return KeyEventResult.ignored;
+    }
+    if (suggestions.isEmpty) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      move(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      move(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.tab) {
+      if (active == null) move(1);
+      onAccept();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      clear();
+      onDismiss?.call();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+}
+
+typedef TagSuggestionItemBuilder =
+    Widget Function(
+      BuildContext context,
+      Pair<String, TranslationType> suggestion,
+      bool selected,
+      VoidCallback onHover,
+    );
+
+mixin _TagSuggestionScrollMixin<T extends StatefulWidget> on State<T> {
+  TagSuggestionController get suggestions;
+
+  final _itemKeys = <int, GlobalKey>{};
+
+  int _lastScrollRequest = 0;
+
+  void startSuggestionScroll() {
+    _lastScrollRequest = suggestions.scrollRequest;
+    suggestions.addListener(_onSuggestionsChanged);
+  }
+
+  void stopSuggestionScroll() {
+    suggestions.removeListener(_onSuggestionsChanged);
+  }
+
+  GlobalKey keyFor(int index) => _itemKeys.putIfAbsent(index, GlobalKey.new);
+
+  void _onSuggestionsChanged() {
+    if (!mounted) return;
+    final active = suggestions.activeIndex;
+    if (suggestions.isEmpty) {
+      _itemKeys.clear();
+    }
+    if (suggestions.scrollRequest != _lastScrollRequest) {
+      _lastScrollRequest = suggestions.scrollRequest;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final context = _itemKeys[active]?.currentContext;
+        if (context != null) {
+          Scrollable.ensureVisible(context, alignment: 0.5);
+        }
+      });
+    }
+    setState(() {});
+  }
+}
+
+Widget _defaultSuggestionItem(
+  BuildContext context,
+  Pair<String, TranslationType> suggestion,
+  bool selected,
+  VoidCallback onHover,
+  void Function(String tag, TranslationType? type) onSelected,
+) {
+  return TagSuggestionTile(
+    suggestion: suggestion,
+    selected: selected,
+    onHover: onHover,
+    onSelected: onSelected,
+  );
+}
+
+class TagSuggestionList extends StatefulWidget {
+  const TagSuggestionList({
+    super.key,
+    required this.controller,
+    required this.onSelected,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
+    this.itemBuilder,
+  });
+
+  final TagSuggestionController controller;
+
+  final void Function(String tag, TranslationType? type) onSelected;
+
+  final EdgeInsetsGeometry padding;
+
+  final TagSuggestionItemBuilder? itemBuilder;
+
+  @override
+  State<TagSuggestionList> createState() => _TagSuggestionListState();
+}
+
+class _TagSuggestionListState extends State<TagSuggestionList>
+    with _TagSuggestionScrollMixin {
+  @override
+  TagSuggestionController get suggestions => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    startSuggestionScroll();
+  }
+
+  @override
+  void didUpdateWidget(covariant TagSuggestionList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      stopSuggestionScroll();
+      startSuggestionScroll();
+    }
+  }
+
+  @override
+  void dispose() {
+    stopSuggestionScroll();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return ListView.builder(
+      padding: widget.padding,
+      itemCount: controller.suggestions.length,
+      itemBuilder: (context, index) {
+        final suggestion = controller.suggestions[index];
+        final selected = index == controller.activeIndex;
+        void onHover() => controller.setActive(index);
+        final item =
+            widget.itemBuilder?.call(context, suggestion, selected, onHover) ??
+            _defaultSuggestionItem(
+              context,
+              suggestion,
+              selected,
+              onHover,
+              widget.onSelected,
+            );
+        return KeyedSubtree(key: keyFor(index), child: item);
+      },
+    );
+  }
+}
+
+class SliverTagSuggestionList extends StatefulWidget {
+  const SliverTagSuggestionList({
+    super.key,
+    required this.controller,
+    required this.onSelected,
+    this.itemBuilder,
+  });
+
+  final TagSuggestionController controller;
+
+  final void Function(String tag, TranslationType? type) onSelected;
+
+  final TagSuggestionItemBuilder? itemBuilder;
+
+  @override
+  State<SliverTagSuggestionList> createState() =>
+      _SliverTagSuggestionListState();
+}
+
+class _SliverTagSuggestionListState extends State<SliverTagSuggestionList>
+    with _TagSuggestionScrollMixin {
+  @override
+  TagSuggestionController get suggestions => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    startSuggestionScroll();
+  }
+
+  @override
+  void didUpdateWidget(covariant SliverTagSuggestionList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      stopSuggestionScroll();
+      startSuggestionScroll();
+    }
+  }
+
+  @override
+  void dispose() {
+    stopSuggestionScroll();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return SliverList(
+      delegate: SliverChildBuilderDelegate((context, index) {
+        final suggestion = controller.suggestions[index];
+        final selected = index == controller.activeIndex;
+        void onHover() => controller.setActive(index);
+        final item =
+            widget.itemBuilder?.call(context, suggestion, selected, onHover) ??
+            _defaultSuggestionItem(
+              context,
+              suggestion,
+              selected,
+              onHover,
+              widget.onSelected,
+            );
+        return KeyedSubtree(key: keyFor(index), child: item);
+      }, childCount: controller.suggestions.length),
+    );
+  }
+}
+
 class TagSuggestionTile extends StatelessWidget {
   const TagSuggestionTile({
     super.key,
     required this.suggestion,
     required this.onSelected,
+    this.selected = false,
+    this.onHover,
   });
 
   final Pair<String, TranslationType> suggestion;
 
   final void Function(String tag, TranslationType? type) onSelected;
+
+  final bool selected;
+
+  final VoidCallback? onHover;
 
   @override
   Widget build(BuildContext context) {
@@ -167,28 +495,34 @@ class TagSuggestionTile extends StatelessWidget {
       suggestion.left,
       suggestion.right.name,
     );
-    return ListTile(
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Expanded(child: Text(suggestion.left, maxLines: 2)),
-          if (!showMethod) const SizedBox(width: 12),
-          if (!showMethod && showTranslation)
-            Text(
-              translation,
-              style: TextStyle(
-                fontSize: 14,
-                color: Theme.of(context).colorScheme.outline,
+    return MouseRegion(
+      onEnter: (_) => onHover?.call(),
+      child: ListTile(
+        selected: selected,
+        selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+        selectedColor: Theme.of(context).colorScheme.onSecondaryContainer,
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Expanded(child: Text(suggestion.left, maxLines: 2)),
+            if (!showMethod) const SizedBox(width: 12),
+            if (!showMethod && showTranslation)
+              Text(
+                translation,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Theme.of(context).colorScheme.outline,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
+        subtitle: showMethod && showTranslation ? Text(translation) : null,
+        trailing: Text(
+          suggestion.right.name,
+          style: const TextStyle(fontSize: 13).secondary(context),
+        ),
+        onTap: () => onSelected(suggestion.left, suggestion.right),
       ),
-      subtitle: showMethod && showTranslation ? Text(translation) : null,
-      trailing: Text(
-        suggestion.right.name,
-        style: const TextStyle(fontSize: 13).secondary(context),
-      ),
-      onTap: () => onSelected(suggestion.left, suggestion.right),
     );
   }
 }

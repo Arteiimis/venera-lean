@@ -7,7 +7,6 @@ import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
-import 'package:venera/foundation/global_state.dart';
 import 'package:venera/pages/search_page.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/tags_translation.dart';
@@ -37,6 +36,62 @@ class SearchResultPage extends StatefulWidget {
 class _SearchResultPageState extends State<SearchResultPage> {
   late SearchBarController controller;
 
+  late TagSuggestionController suggestions;
+
+  final focusNode = FocusNode();
+
+  OverlayEntry? _suggestionOverlay;
+
+  void _removeSuggestionsOverlay() {
+    _suggestionOverlay?.remove();
+    _suggestionOverlay = null;
+  }
+
+  void _finishSuggestionSelection() {
+    suggestions.clear();
+    _removeSuggestionsOverlay();
+    focusNode.requestFocus();
+  }
+
+  void _acceptActiveSuggestion() {
+    final value = suggestions.active;
+    if (value == null) return;
+    suggestions.selectTag(
+      controller,
+      tag: value.left,
+      type: value.right,
+      source: ComicSource.find(sourceKey),
+    );
+    _finishSuggestionSelection();
+  }
+
+  void _onSuggestionSelected(String tag, TranslationType? type) {
+    suggestions.selectTag(
+      controller,
+      tag: tag,
+      type: type,
+      source: ComicSource.find(sourceKey),
+    );
+    _finishSuggestionSelection();
+  }
+
+  KeyEventResult _handleSuggestionKey(KeyEvent event) {
+    return suggestions.handleKeyEvent(
+      event,
+      onAccept: _acceptActiveSuggestion,
+      onDismiss: _removeSuggestionsOverlay,
+      editingValue: controller.value,
+    );
+  }
+
+  void _submitSearch(String text) {
+    if (suggestions.active != null) {
+      _acceptActiveSuggestion();
+      return;
+    }
+    search(text);
+  }
+
   late String sourceKey;
 
   late List<String> options;
@@ -62,23 +117,20 @@ class _SearchResultPageState extends State<SearchResultPage> {
     appdata.rememberSearch(_entry!);
   }
 
-  OverlayEntry? get suggestionOverlay => suggestionsController.entry;
-
-  late _SuggestionsController suggestionsController;
-
   void search([String? text]) {
     if (text != null && text.trim().isNotEmpty) {
-      if (suggestionsController.entry != null) {
-        suggestionsController.remove();
-      }
+      _removeSuggestionsOverlay();
+      suggestions.clear();
       text = checkAutoLanguage(text);
+      if (controller.text != text) {
+        controller.text = text;
+      }
       setState(() {
         this.text = text!;
       });
       _initialPage = 1;
       _revision++;
       _remember();
-      controller.currentText = text;
     }
   }
 
@@ -86,36 +138,47 @@ class _SearchResultPageState extends State<SearchResultPage> {
     if (ComicSource.find(sourceKey)?.enableTagsSuggestions != true) {
       return;
     }
-    suggestionsController.findSuggestions();
-    if (suggestionOverlay != null) {
-      if (suggestionsController.suggestions.isEmpty) {
-        suggestionsController.remove();
-      } else {
-        suggestionsController.updateWidget();
-      }
-    } else if (suggestionsController.suggestions.isNotEmpty) {
-      suggestionsController.entry = OverlayEntry(
-        builder: (context) {
-          return Positioned(
-            top: context.padding.top + 56,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Material(
-              child: _Suggestions(controller: suggestionsController),
-            ),
-          );
-        },
-      );
-      Overlay.of(context).insert(suggestionOverlay!);
+    suggestions.find(s, enabled: true);
+    if (suggestions.isEmpty) {
+      _removeSuggestionsOverlay();
+      return;
     }
+    if (_suggestionOverlay != null) {
+      return;
+    }
+    _suggestionOverlay = OverlayEntry(
+      builder: (context) {
+        return Positioned(
+          top: context.padding.top + 56,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Material(
+            child: _SuggestionsOverlay(
+              suggestions: suggestions,
+              onSelected: _onSuggestionSelected,
+              onClear: () {
+                suggestions.clear();
+                _removeSuggestionsOverlay();
+              },
+            ),
+          ),
+        );
+      },
+    );
+    Overlay.of(context).insert(_suggestionOverlay!);
   }
 
   @override
   void dispose() {
+    final overlay = _suggestionOverlay;
+    _suggestionOverlay = null;
     Future.microtask(() {
-      suggestionsController.remove();
+      overlay?.remove();
+      suggestions.dispose();
     });
+    controller.dispose();
+    focusNode.dispose();
     unawaited(appdata.flushSearchProgress());
     super.dispose();
   }
@@ -159,7 +222,7 @@ class _SearchResultPageState extends State<SearchResultPage> {
       });
     }
     _remember();
-    suggestionsController = _SuggestionsController(controller, sourceKey);
+    suggestions = TagSuggestionController();
     super.initState();
   }
 
@@ -199,7 +262,10 @@ class _SearchResultPageState extends State<SearchResultPage> {
         onVisiblePage: (page) => appdata.updateSearchPage(identity, page),
         header: AppSearchBar(
           controller: controller,
+          focusNode: focusNode,
           onChanged: onChanged,
+          onSubmitted: _submitSearch,
+          onKeyEvent: _handleSuggestionKey,
           action: buildAction(),
         ),
         loadPage: source!.searchPageData!.loadPage == null
@@ -226,9 +292,8 @@ class _SearchResultPageState extends State<SearchResultPage> {
       child: IconButton(
         icon: const Icon(Icons.tune),
         onPressed: () async {
-          if (suggestionOverlay != null) {
-            suggestionsController.remove();
-          }
+          _removeSuggestionsOverlay();
+          suggestions.clear();
 
           var previousOptions = List<String>.from(options);
           var previousSourceKey = sourceKey;
@@ -243,11 +308,11 @@ class _SearchResultPageState extends State<SearchResultPage> {
               previousSourceKey != sourceKey) {
             if (!mounted) return;
             text = checkAutoLanguage(controller.text);
-            controller.currentText = text;
-            suggestionsController = _SuggestionsController(
-              controller,
-              sourceKey,
-            );
+            if (controller.text != text) {
+              controller.text = text;
+            }
+            _removeSuggestionsOverlay();
+            suggestions.clear();
             options =
                 validatedSearchOptions(
                   ComicSource.find(sourceKey)!.searchPageData!.searchOptions ??
@@ -269,104 +334,32 @@ class _SearchResultPageState extends State<SearchResultPage> {
   }
 }
 
-class _SuggestionsController {
-  _SuggestionsState? _state;
+class _SuggestionsOverlay extends StatelessWidget {
+  const _SuggestionsOverlay({
+    required this.suggestions,
+    required this.onSelected,
+    required this.onClear,
+  });
 
-  final SearchBarController controller;
+  final TagSuggestionController suggestions;
 
-  final String sourceKey;
+  final void Function(String tag, TranslationType? type) onSelected;
 
-  OverlayEntry? entry;
-
-  void updateWidget() {
-    _state?.update();
-  }
-
-  void remove() {
-    entry?.remove();
-    entry = null;
-  }
-
-  var suggestions = <Pair<String, TranslationType>>[];
-
-  void findSuggestions() {
-    suggestions
-      ..clear()
-      ..addAll(findTagSuggestions(controller.text));
-  }
-
-  _SuggestionsController(this.controller, this.sourceKey);
-}
-
-class _Suggestions extends StatefulWidget {
-  const _Suggestions({required this.controller});
-
-  final _SuggestionsController controller;
-
-  @override
-  State<_Suggestions> createState() => _SuggestionsState();
-}
-
-class _SuggestionsState extends State<_Suggestions> {
-  void update() {
-    setState(() {});
-  }
-
-  @override
-  void initState() {
-    widget.controller._state = this;
-    super.initState();
-  }
-
-  @override
-  void didUpdateWidget(covariant _Suggestions oldWidget) {
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller._state = null;
-      widget.controller._state = this;
-    }
-    super.didUpdateWidget(oldWidget);
-  }
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    return buildSuggestions(context);
-  }
-
-  Widget buildSuggestions(BuildContext context) {
-    Widget buildItem(Pair<String, TranslationType> value) {
-      return TagSuggestionTile(suggestion: value, onSelected: onSelected);
-    }
-
     return Column(
       children: [
-        TagSuggestionsHeader(
-          onClear: () {
-            widget.controller.suggestions.clear();
-            widget.controller.remove();
-          },
-        ),
+        TagSuggestionsHeader(onClear: onClear),
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: widget.controller.suggestions.length,
-            itemBuilder: (context, index) =>
-                buildItem(widget.controller.suggestions[index]),
+          child: TagSuggestionList(
+            controller: suggestions,
+            onSelected: onSelected,
           ),
         ),
       ],
     );
-  }
-
-  void onSelected(String text, TranslationType? type) {
-    final controller = widget.controller.controller;
-    controller.text = insertTagSuggestion(
-      text: controller.text,
-      tag: text,
-      type: type,
-      source: ComicSource.find(widget.controller.sourceKey),
-    );
-    widget.controller.suggestions.clear();
-    widget.controller.remove();
   }
 }
 

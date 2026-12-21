@@ -38,6 +38,8 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
 
   String keyword = "";
 
+  final searchController = SearchBarController();
+
   bool searchMode = false;
 
   bool multiSelectMode = false;
@@ -212,11 +214,13 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
     if (oldWidget.initialSearch != widget.initialSearch) {
       if (widget.initialSearch && !searchMode) {
         keyword = "";
+        searchController.clear();
         searchMode = true;
         searchResults = comics;
       } else if (!widget.initialSearch && searchMode) {
         searchMode = false;
         keyword = "";
+        searchController.clear();
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) {
@@ -231,6 +235,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
   @override
   void dispose() {
     controller.unbindBackHandler(_consumeBack);
+    searchController.dispose();
     LocalFavoritesManager().removeListener(updateComics);
     HistoryManager().removeListener(_onHistoryChanged);
     super.dispose();
@@ -259,6 +264,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
       searchMode = false;
       keyword = "";
     });
+    searchController.clear();
     controller.replaceCurrent(LocalFolderLocation(widget.folder));
     updateComics();
     _refreshTransientBack();
@@ -414,6 +420,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                   onPressed: () {
                     setState(() {
                       keyword = "";
+                      searchController.clear();
                       searchMode = true;
                       searchResults = comics;
                     });
@@ -663,11 +670,12 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                 onPressed: _exitSearch,
               ),
             ),
-            title: TextField(
+            title: SearchField(
+              controller: searchController,
               autofocus: true,
               decoration: InputDecoration(
                 hintText: "Search".tl,
-                border: UnderlineInputBorder(),
+                border: const UnderlineInputBorder(),
               ),
               onChanged: (v) {
                 keyword = v;

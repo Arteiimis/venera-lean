@@ -112,8 +112,8 @@ class _WindowFrameState extends State<WindowFrame> {
                       child: Row(
                         children: [
                           if (App.isMacOS)
-                            const DragToMoveArea(
-                              child: SizedBox(
+                            DragToMoveArea(
+                              child: const SizedBox(
                                 height: double.infinity,
                                 width: 16,
                               ),

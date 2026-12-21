@@ -12,10 +12,13 @@ class NetworkFavoritesSearchPage extends StatefulWidget {
     this.initialFolder,
     this.initialFolderLabel,
     this.folders,
+    this.controller,
     super.key,
   });
 
   final FavoriteData data;
+
+  final FavoritesController? controller;
 
   final String title;
 
@@ -187,6 +190,10 @@ class _NetworkFavoritesSearchPageState
 
   Widget buildSearchBar() {
     return Appbar(
+      style: context.width < changePoint
+          ? AppbarStyle.shadow
+          : AppbarStyle.blur,
+      leading: widget.controller?.buildPageLeading(context),
       title: TextField(
         controller: textController,
         focusNode: focusNode,

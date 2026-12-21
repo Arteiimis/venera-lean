@@ -1,57 +1,39 @@
 part of 'favorites_page.dart';
 
-class _LeftBar extends StatefulWidget {
-  const _LeftBar({this.favPage, this.onSelected, this.withAppbar = false});
+class _FavoritesSideBar extends StatefulWidget {
+  const _FavoritesSideBar({required this.controller});
 
-  final _FavoritesPageState? favPage;
-
-  final VoidCallback? onSelected;
-
-  final bool withAppbar;
+  final FavoritesController controller;
 
   @override
-  State<_LeftBar> createState() => _LeftBarState();
+  State<_FavoritesSideBar> createState() => _FavoritesSideBarState();
 }
 
-class _LeftBarState extends State<_LeftBar> implements FolderList {
-  late _FavoritesPageState favPage;
-
+class _FavoritesSideBarState extends State<_FavoritesSideBar> {
   var folders = <String>[];
 
   var networkFolders = <String>[];
 
-  void findNetworkFolders() {
-    networkFolders.clear();
-    var all = ComicSource.all()
-        .where((e) => e.favoriteData != null)
-        .map((e) => e.favoriteData!.key)
-        .toList();
-    var settings = appdata.settings['favorites'] as List;
-    for (var p in settings) {
-      if (all.contains(p) && !networkFolders.contains(p)) {
-        networkFolders.add(p);
-      }
-    }
-  }
+  FavoritesController get controller => widget.controller;
 
   @override
   void initState() {
-    favPage =
-        widget.favPage ??
-        context.findAncestorStateOfType<_FavoritesPageState>()!;
-    favPage.folderList = this;
+    super.initState();
     folders = LocalFavoritesManager().folderNames;
-    findNetworkFolders();
+    networkFolders = _orderedNetworkFavoriteKeys();
+    controller.addListener(update);
     appdata.settings.addListener(updateFolders);
     LocalFavoritesManager().addListener(updateFolders);
-    super.initState();
+    ComicSourceManager().addListener(updateFolders);
   }
 
   @override
   void dispose() {
-    super.dispose();
+    controller.removeListener(update);
     appdata.settings.removeListener(updateFolders);
     LocalFavoritesManager().removeListener(updateFolders);
+    ComicSourceManager().removeListener(updateFolders);
+    super.dispose();
   }
 
   @override
@@ -60,6 +42,7 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
       width: double.infinity,
       height: double.infinity,
       decoration: BoxDecoration(
+        color: context.colorScheme.surface,
         border: Border(
           right: BorderSide(
             color: context.colorScheme.outlineVariant,
@@ -67,92 +50,15 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
           ),
         ),
       ),
-      child: Column(
+      child: ListView(
+        padding: EdgeInsets.only(top: context.padding.top),
         children: [
-          if (widget.withAppbar)
-            SizedBox(
-              height: 56,
-              child: Row(
-                children: [
-                  const SizedBox(width: 8),
-                  const CloseButton(),
-                  const SizedBox(width: 8),
-                  Text("Folders".tl, style: ts.s18),
-                ],
-              ),
-            ).paddingTop(context.padding.top),
-          Expanded(
-            child: ListView.builder(
-              padding: widget.withAppbar
-                  ? EdgeInsets.zero
-                  : EdgeInsets.only(top: context.padding.top),
-              itemCount: folders.length + networkFolders.length + 4,
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return buildOverview();
-                }
-                index--;
-                if (index == 0) {
-                  return buildLocalTitle();
-                }
-                index--;
-                if (index == 0) {
-                  return buildLocalFolder(_localAllFolderLabel);
-                }
-                index--;
-                if (index < folders.length) {
-                  return buildLocalFolder(folders[index]);
-                }
-                index -= folders.length;
-                if (index == 0) {
-                  return buildNetworkTitle();
-                }
-                index--;
-                return buildNetworkFolder(networkFolders[index]);
-              },
-            ),
-          ),
+          buildLocalTitle(),
+          buildLocalFolder(_localAllFolderLabel),
+          for (final name in folders) buildLocalFolder(name),
+          buildNetworkTitle(),
+          for (final key in networkFolders) buildNetworkFolder(key),
         ],
-      ),
-    );
-  }
-
-  Widget buildOverview() {
-    final isSelected = favPage.folder == null;
-    return InkWell(
-      onTap: () {
-        if (!isSelected) {
-          favPage.setFolder(false, null);
-        }
-        widget.onSelected?.call();
-      },
-      child: Container(
-        height: 48,
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? context.colorScheme.primaryContainer.toOpacity(0.36)
-              : null,
-          border: Border(
-            left: BorderSide(
-              color: isSelected
-                  ? context.colorScheme.primary
-                  : Colors.transparent,
-              width: 2,
-            ),
-          ),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            Icon(
-              Icons.dashboard_outlined,
-              color: context.colorScheme.secondary,
-            ),
-            const SizedBox(width: 12),
-            Text("Overview".tl),
-          ],
-        ),
       ),
     );
   }
@@ -166,31 +72,14 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
           const SizedBox(width: 12),
           Text("Local".tl),
           const Spacer(),
+          IconButton(
+            tooltip: "Create Folder".tl,
+            icon: const Icon(Icons.add),
+            onPressed: () => newFolder(),
+          ),
           MenuButton(
-            entries: [
-              MenuEntry(
-                icon: Icons.add,
-                text: 'Create Folder'.tl,
-                onClick: () {
-                  newFolder().then((value) {
-                    setState(() {
-                      folders = LocalFavoritesManager().folderNames;
-                    });
-                  });
-                },
-              ),
-              MenuEntry(
-                icon: Icons.reorder,
-                text: 'Sort'.tl,
-                onClick: () {
-                  sortFolders().then((value) {
-                    setState(() {
-                      folders = LocalFavoritesManager().folderNames;
-                    });
-                  });
-                },
-              ),
-            ],
+            key: const Key('favorites-sidebar-local-menu'),
+            entries: localFavoritesMenuEntries(controller),
           ),
         ],
       ).paddingHorizontal(16),
@@ -215,11 +104,9 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
           const SizedBox(width: 12),
           Text("Network".tl),
           const Spacer(),
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () {
-              showPopUpWidget(App.rootContext, setFavoritesPagesWidget());
-            },
+          MenuButton(
+            key: const Key('favorites-sidebar-network-menu'),
+            entries: networkFavoritesMenuEntries(),
           ),
         ],
       ).paddingHorizontal(16),
@@ -227,80 +114,89 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
   }
 
   Widget buildLocalFolder(String name) {
-    bool isSelected = name == favPage.folder && !favPage.isNetwork;
-    int count = 0;
-    if (name == _localAllFolderLabel) {
-      count = LocalFavoritesManager().totalComics;
-    } else {
-      count = LocalFavoritesManager().folderComics(name);
-    }
-    var folderName = name == _localAllFolderLabel
+    final base = controller.base;
+    final isSelected = base is LocalFolderLocation && base.folder == name;
+    final int count = name == _localAllFolderLabel
+        ? LocalFavoritesManager().totalComics
+        : LocalFavoritesManager().folderComics(name);
+    final folderName = name == _localAllFolderLabel
         ? "All".tl
         : getFavoriteDataOrNull(name)?.title ?? name;
-    return InkWell(
-      onTap: () {
-        if (isSelected) {
-          return;
-        }
-        favPage.setFolder(false, name);
-        widget.onSelected?.call();
-      },
-      child: Container(
-        height: 42,
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? context.colorScheme.primaryContainer.toOpacity(0.36)
-              : null,
-          border: Border(
-            left: BorderSide(
-              color: isSelected
-                  ? context.colorScheme.primary
-                  : Colors.transparent,
-              width: 2,
+    return _SideBarItem(
+      isSelected: isSelected,
+      onTap: () => controller.select(LocalFolderLocation(name)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              folderName,
+              key: ValueKey('favorites-sidebar-folder-$name'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-        ),
-        padding: const EdgeInsets.only(left: 16),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                folderName,
-                key: ValueKey('favorites-sidebar-folder-$name'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: context.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.circular(8),
             ),
-            Container(
-              margin: EdgeInsets.only(right: 8),
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: context.colorScheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(count.toString()),
-            ),
-          ],
-        ),
+            child: Text(count.toString()),
+          ),
+        ],
       ),
     );
   }
 
   Widget buildNetworkFolder(String key) {
-    var data = getFavoriteDataOrNull(key);
+    final data = getFavoriteDataOrNull(key);
     if (data == null) {
       return const SizedBox();
     }
-    bool isSelected = key == favPage.folder && favPage.isNetwork;
+    final base = controller.base;
+    final isSelected =
+        base is NetworkFolderLocation &&
+        base.subFolderId == null &&
+        base.sourceKey == key;
+    return _SideBarItem(
+      isSelected: isSelected,
+      onTap: () => controller.select(NetworkFolderLocation(key)),
+      child: Text(data.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
+
+  void update() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void updateFolders() {
+    if (!mounted) return;
+    setState(() {
+      folders = LocalFavoritesManager().folderNames;
+      networkFolders = _orderedNetworkFavoriteKeys();
+    });
+  }
+}
+
+class _SideBarItem extends StatelessWidget {
+  const _SideBarItem({
+    required this.isSelected,
+    required this.onTap,
+    required this.child,
+  });
+
+  final bool isSelected;
+
+  final VoidCallback onTap;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     return InkWell(
-      onTap: () {
-        if (isSelected) {
-          return;
-        }
-        favPage.setFolder(true, key);
-        widget.onSelected?.call();
-      },
+      onTap: onTap,
       child: Container(
         height: 42,
         alignment: Alignment.centerLeft,
@@ -318,23 +214,8 @@ class _LeftBarState extends State<_LeftBar> implements FolderList {
           ),
         ),
         padding: const EdgeInsets.only(left: 16),
-        child: Text(data.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        child: child,
       ),
     );
-  }
-
-  @override
-  void update() {
-    if (!mounted) return;
-    setState(() {});
-  }
-
-  @override
-  void updateFolders() {
-    if (!mounted) return;
-    setState(() {
-      folders = LocalFavoritesManager().folderNames;
-      findNetworkFolders();
-    });
   }
 }

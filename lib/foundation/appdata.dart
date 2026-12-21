@@ -579,7 +579,6 @@ class Settings with ChangeNotifier {
     'readerScrollSpeed': 1.0,
     'localFavoritesFirst': true,
     'autoCloseFavoritePanel': false,
-    'favoriteFolderTitleAction': 'openSidebar',
     'showChapterComments': true,
     'showChapterCommentsAtEnd': false,
     'readerBackground': 'theme',

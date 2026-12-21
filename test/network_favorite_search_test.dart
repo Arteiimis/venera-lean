@@ -1,16 +1,15 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
-import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/res.dart';
 import 'package:venera/pages/favorites/favorites_page.dart';
 import 'package:venera/utils/tags_translation.dart';
 
+import 'support/favorites_test_harness.dart';
 import 'support/test_translations.dart';
 
 Comic _comic(String title) => Comic(
@@ -49,40 +48,19 @@ class _FakeSource implements ComicSource {
 }
 
 Future<void> _pumpNetworkFolder(WidgetTester tester, ComicSource source) async {
-  final root = (await tester.runAsync(
-    () => Directory.systemTemp.createTemp('network-search-'),
-  ))!;
-  App.dataPath = root.path;
-  App.cachePath = root.path;
-  final messenger = tester.binding.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/path_provider'),
-    (_) async => root.path,
+  final harness = await setUpFavoritesHarness(
+    tester,
+    width: 1100,
+    implicitData: {
+      'favoritesWideSelection': {'type': 'network', 'source': source.key},
+    },
+    settings: {
+      'showFavoriteStatusOnTile': false,
+      'showHistoryStatusOnTile': false,
+    },
+    sources: [source],
   );
-  final manager = LocalFavoritesManager();
-  manager.close();
-  await tester.runAsync(manager.init);
-  ComicSourceManager().add(source);
-  appdata.implicitData['favoriteFolder'] = {
-    'name': source.key,
-    'isNetwork': true,
-  };
-  tester.view.physicalSize = const Size(1100, 900);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(() async {
-    ComicSourceManager().remove(source.key);
-    appdata.implicitData.remove('favoriteFolder');
-    tester.view.resetPhysicalSize();
-    tester.view.resetDevicePixelRatio();
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/path_provider'),
-      null,
-    );
-    manager.close();
-    try {
-      await root.delete(recursive: true);
-    } catch (_) {}
-  });
+  addTearDown(() => harness.dispose(tester));
   await tester.pumpWidget(
     MaterialApp(
       navigatorKey: App.rootNavigatorKey,
@@ -288,7 +266,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.search));
     await tester.pumpAndSettle();
 
-    expect(find.text('All'), findsOneWidget);
+    expect(find.text('All'), findsNWidgets(2));
     expect(
       find.text('Enter a keyword to search all favorites'),
       findsOneWidget,
@@ -517,5 +495,78 @@ void main() {
 
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text, 'female:"big breasts" ');
+  });
+
+  testWidgets('compact network stack pops search, folder and source cleanly', (
+    tester,
+  ) async {
+    final source = _FakeSource(
+      'stack-source',
+      FavoriteData(
+        key: 'stack-source',
+        title: 'Stack source',
+        multiFolder: true,
+        loadComic: (page, [folder]) async =>
+            Res([_comic('Sub comic $folder')], subData: 1),
+        loadNext: null,
+        loadFolders: ([comicId]) async => Res({'folder-1': 'Folder One'}),
+        search: (keyword, page, [folder]) async {
+          return Res([_comic('Found $keyword')], subData: 1);
+        },
+      ),
+    );
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 360,
+      settings: {
+        'favorites': [source.key],
+        'showFavoriteStatusOnTile': false,
+        'showHistoryStatusOnTile': false,
+      },
+      sources: [source],
+    );
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          home: const Scaffold(body: FavoritesPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsNothing);
+
+      await tester.tap(find.text('Stack source').last);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsOneWidget);
+      await tester.tap(find.text('Folder One').last);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsNWidgets(2));
+
+      await tester.tap(find.byTooltip('Search').last);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNWidgets(3));
+      await tester.enterText(find.byType(TextField), 'dragon');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(find.text('Found dragon'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byTooltip('Back'), findsNWidgets(2));
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsNothing);
+      expect(find.text('Local'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
   });
 }

@@ -1,5 +1,60 @@
 part of 'favorites_page.dart';
 
+List<MenuEntry> localFavoritesMenuEntries(FavoritesController controller) {
+  final hasFolders = LocalFavoritesManager().folderNames.isNotEmpty;
+  return [
+    MenuEntry(
+      icon: Icons.create_new_folder_outlined,
+      text: 'Create Folder'.tl,
+      onClick: () => newFolder(),
+    ),
+    MenuEntry(
+      icon: Icons.search,
+      text: 'Search'.tl,
+      onClick: () => controller.select(
+        const LocalFolderLocation(_localAllFolderLabel, initialSearch: true),
+      ),
+    ),
+    MenuEntry(
+      icon: Icons.reorder,
+      text: 'Sort'.tl,
+      onClick: () => sortFolders(),
+    ),
+    MenuEntry(
+      icon: Icons.file_open_outlined,
+      text: 'Import from file'.tl,
+      onClick: () => importFavoriteFolder(),
+    ),
+    if (hasFolders) ...[
+      MenuEntry(
+        icon: Icons.upload_file,
+        text: 'Export'.tl,
+        onClick: () => exportFavoriteFolder(),
+      ),
+      MenuEntry(
+        icon: Icons.update,
+        text: 'Update Comics Info'.tl,
+        onClick: () => updateAllComicsInfo(),
+      ),
+    ],
+  ];
+}
+
+List<MenuEntry> networkFavoritesMenuEntries() => [
+  MenuEntry(
+    icon: Icons.sync,
+    text: 'Sync online favorites'.tl,
+    onClick: () => syncAllOnlineFavorites(),
+  ),
+  MenuEntry(
+    icon: Icons.settings,
+    text: 'Network Favorite Pages'.tl,
+    onClick: () {
+      showPopUpWidget(App.rootContext, setFavoritesPagesWidget());
+    },
+  ),
+];
+
 Future<Res<List<Comic>>> _markOnlineFavorites(
   String sourceKey,
   Future<Res<List<Comic>>> future,

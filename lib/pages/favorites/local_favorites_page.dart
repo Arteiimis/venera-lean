@@ -6,10 +6,13 @@ const _asyncDataFetchLimit = 500;
 
 class _LocalFavoritesPage extends StatefulWidget {
   const _LocalFavoritesPage({
+    required this.controller,
     required this.folder,
     this.initialSearch = false,
     super.key,
   });
+
+  final FavoritesController controller;
 
   final String folder;
 
@@ -20,7 +23,7 @@ class _LocalFavoritesPage extends StatefulWidget {
 }
 
 class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
-  late _FavoritesPageState favPage;
+  FavoritesController get controller => widget.controller;
 
   late List<FavoriteItem> comics;
 
@@ -132,6 +135,9 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
 
   void updateComics() {
     if (isLoading) return;
+    if (!isAllFolder && !manager.existsFolder(widget.folder)) {
+      return;
+    }
     if (isAllFolder) {
       var totalComics = manager.totalComics;
       if (totalComics < _asyncDataFetchLimit) {
@@ -184,7 +190,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
     readFilterSelect =
         appdata.implicitData["local_favorites_read_filter"] ??
         readFilterList[0];
-    favPage = context.findAncestorStateOfType<_FavoritesPageState>()!;
     if (!isAllFolder) {
       var (a, b) = LocalFavoritesManager().findLinked(widget.folder);
       networkSource = a;
@@ -197,14 +202,66 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
     updateComics();
     LocalFavoritesManager().addListener(updateComics);
     HistoryManager().addListener(_onHistoryChanged);
+    controller.bindBackHandler(_consumeBack, active: _transientActive);
     super.initState();
   }
 
   @override
+  void didUpdateWidget(covariant _LocalFavoritesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialSearch != widget.initialSearch) {
+      if (widget.initialSearch && !searchMode) {
+        keyword = "";
+        searchMode = true;
+        searchResults = comics;
+      } else if (!widget.initialSearch && searchMode) {
+        searchMode = false;
+        keyword = "";
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        updateComics();
+        controller.updateBackHandlerActive(_transientActive);
+      });
+    }
+  }
+
+  @override
   void dispose() {
-    super.dispose();
+    controller.unbindBackHandler(_consumeBack);
     LocalFavoritesManager().removeListener(updateComics);
     HistoryManager().removeListener(_onHistoryChanged);
+    super.dispose();
+  }
+
+  bool get _transientActive => multiSelectMode || searchMode;
+
+  bool _consumeBack() {
+    if (multiSelectMode) {
+      _cancel();
+      return true;
+    }
+    if (searchMode) {
+      _exitSearch();
+      return true;
+    }
+    return false;
+  }
+
+  void _refreshTransientBack() {
+    controller.updateBackHandlerActive(_transientActive);
+  }
+
+  void _exitSearch() {
+    setState(() {
+      searchMode = false;
+      keyword = "";
+    });
+    controller.replaceCurrent(LocalFolderLocation(widget.folder));
+    updateComics();
+    _refreshTransientBack();
   }
 
   void selectAll() {
@@ -260,7 +317,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
 
   @override
   Widget build(BuildContext context) {
-    var title = favPage.folder ?? "Unselected".tl;
+    var title = widget.folder;
     if (title == _localAllFolderLabel) {
       title = "All".tl;
     }
@@ -273,12 +330,8 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
             style: context.width < changePoint
                 ? AppbarStyle.shadow
                 : AppbarStyle.blur,
-            leading: favPage.buildLeading(context),
-            title: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: favPage.folderTitleTapAction(context),
-              child: Text(title),
-            ),
+            leading: controller.buildPageLeading(context),
+            title: Text(title),
             actions: [
               if (networkSource != null && !isAllFolder)
                 Tooltip(
@@ -364,6 +417,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                       searchMode = true;
                       searchResults = comics;
                     });
+                    _refreshTransientBack();
                   },
                 ),
               ),
@@ -409,12 +463,14 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                             if (err != null) {
                               return err;
                             }
-                            LocalFavoritesManager().rename(
-                              widget.folder,
-                              value.toString(),
-                            );
-                            favPage.folderList?.updateFolders();
-                            favPage.setFolder(false, value.toString());
+                            try {
+                              controller.renameLocalFolder(
+                                widget.folder,
+                                value.toString(),
+                              );
+                            } catch (error) {
+                              return error.toString();
+                            }
                             return null;
                           },
                         );
@@ -470,9 +526,8 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                           }),
                           btnColor: context.colorScheme.error,
                           onConfirm: () {
-                            favPage.setFolder(false, null);
+                            controller.removeLocalFolder(widget.folder);
                             LocalFavoritesManager().deleteFolder(widget.folder);
-                            favPage.folderList?.updateFolders();
                           },
                         );
                       },
@@ -495,6 +550,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                     multiSelectMode = false;
                     selectedComics.clear();
                   });
+                  _refreshTransientBack();
                 },
               ),
             ),
@@ -601,16 +657,10 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                 ? AppbarStyle.shadow
                 : AppbarStyle.blur,
             leading: Tooltip(
-              message: "Cancel".tl,
+              message: "Back".tl,
               child: IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  setState(() {
-                    setState(() {
-                      searchMode = false;
-                    });
-                  });
-                },
+                icon: const Icon(Icons.arrow_back),
+                onPressed: _exitSearch,
               ),
             ),
             title: TextField(
@@ -666,6 +716,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                       }
                       lastSelectedIndex = comics.indexOf(c);
                     });
+                    _refreshTransientBack();
                   },
                 ),
                 MenuEntry(
@@ -700,6 +751,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                   }
                   lastSelectedIndex = comics.indexOf(c);
                 });
+                _refreshTransientBack();
               } else if (appdata.settings["onClickFavorite"] == "viewDetail") {
                 App.mainNavigatorKey?.currentContext?.to(
                   () => ComicPage(
@@ -749,6 +801,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                 }
                 _checkExitSelectMode();
               });
+              _refreshTransientBack();
             },
           ),
       ],
@@ -761,34 +814,12 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
         child: body,
       ),
     );
-    return PopScope(
-      canPop: favPage.isFolderShortcut && !multiSelectMode && !searchMode,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) {
-          return;
-        }
-        if (multiSelectMode) {
-          setState(() {
-            multiSelectMode = false;
-            selectedComics.clear();
-          });
-        } else if (searchMode) {
-          setState(() {
-            searchMode = false;
-            keyword = "";
-            updateComics();
-          });
-        } else {
-          favPage.setFolder(false, null);
-        }
-      },
-      child: body,
-    );
+    return body;
   }
 
   void favoriteOption(String option) {
     var targetFolders = LocalFavoritesManager().folderNames
-        .where((folder) => folder != favPage.folder)
+        .where((folder) => folder != widget.folder)
         .toList();
 
     showPopUpWidget(
@@ -796,7 +827,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
       StatefulBuilder(
         builder: (context, setState) {
           return PopUpWidgetScaffold(
-            title: favPage.folder ?? "Unselected".tl,
+            title: widget.folder,
             body: Padding(
               padding: EdgeInsets.only(bottom: context.padding.bottom + 16),
               child: Container(
@@ -822,7 +853,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                                             .folderNames
                                             .where(
                                               (folder) =>
-                                                  folder != favPage.folder,
+                                                  folder != widget.folder,
                                             )
                                             .toList();
                                       });
@@ -891,7 +922,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                                 .map((e) => e as FavoriteItem)
                                 .toList();
                             LocalFavoritesManager().batchMoveFavoritesToFolders(
-                              favPage.folder as String,
+                              widget.folder,
                               selectedLocalFolders,
                               comics,
                             );
@@ -901,7 +932,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                                 .toList();
                             for (var f in selectedLocalFolders) {
                               LocalFavoritesManager().batchCopyFavorites(
-                                favPage.folder as String,
+                                widget.folder,
                                 f,
                                 comics,
                               );
@@ -937,6 +968,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
       selectedComics.clear();
       multiSelectMode = false;
     });
+    _refreshTransientBack();
   }
 
   void _deleteComicWithId() {

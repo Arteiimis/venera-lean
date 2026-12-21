@@ -86,22 +86,22 @@ void main() {
     final previousHistory = HistoryManager.cache;
     final previousFavorites = LocalFavoritesManager.cache;
     final previousBlocked = appdata.settings['blockedWords'];
-    final previousFolder = appdata.implicitData['favoriteFolder'];
+    final previousFolder = appdata.implicitData['favoritesWideSelection'];
     final previousFilter = appdata.implicitData['local_favorites_read_filter'];
     history = _HistoryManager();
     HistoryManager.cache = history;
     LocalFavoritesManager.cache = _FavoritesManager();
     appdata.settings['blockedWords'] = ['blocked-fixture'];
-    appdata.implicitData['favoriteFolder'] = {
-      'name': 'Test',
-      'isNetwork': false,
+    appdata.implicitData['favoritesWideSelection'] = {
+      'type': 'local',
+      'folder': 'Test',
     };
     appdata.implicitData['local_favorites_read_filter'] = 'All';
     addTearDown(() {
       HistoryManager.cache = previousHistory;
       LocalFavoritesManager.cache = previousFavorites;
       appdata.settings['blockedWords'] = previousBlocked;
-      appdata.implicitData['favoriteFolder'] = previousFolder;
+      appdata.implicitData['favoritesWideSelection'] = previousFolder;
       appdata.implicitData['local_favorites_read_filter'] = previousFilter;
     });
   });

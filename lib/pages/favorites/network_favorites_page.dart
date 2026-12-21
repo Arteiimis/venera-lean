@@ -1,18 +1,17 @@
 part of 'favorites_page.dart';
 
 void _openNetworkFavoritesSearch(
-  BuildContext context,
+  FavoritesController controller,
   FavoriteData data, {
   String? folder,
   String? folderLabel,
   Map<String, String>? folders,
 }) {
-  context.to(
-    () => NetworkFavoritesSearchPage(
-      data: data,
-      title: data.title,
-      initialFolder: folder,
-      initialFolderLabel: folderLabel,
+  controller.push(
+    NetworkSearchLocation(
+      data.key,
+      folderId: folder,
+      folderLabel: folderLabel,
       folders: folders,
     ),
   );
@@ -86,22 +85,26 @@ Future<bool> _deleteComic(
 }
 
 class NetworkFavoritePage extends StatelessWidget {
-  const NetworkFavoritePage(this.data, {super.key});
+  const NetworkFavoritePage(this.data, {required this.controller, super.key});
 
   final FavoriteData data;
+
+  final FavoritesController controller;
 
   @override
   Widget build(BuildContext context) {
     return data.multiFolder
-        ? _MultiFolderFavoritesPage(data)
-        : _NormalFavoritePage(data);
+        ? _MultiFolderFavoritesPage(data, controller)
+        : _NormalFavoritePage(data, controller);
   }
 }
 
 class _NormalFavoritePage extends StatefulWidget {
-  const _NormalFavoritePage(this.data);
+  const _NormalFavoritePage(this.data, this.controller);
 
   final FavoriteData data;
+
+  final FavoritesController controller;
 
   @override
   State<_NormalFavoritePage> createState() => _NormalFavoritePageState();
@@ -110,28 +113,16 @@ class _NormalFavoritePage extends StatefulWidget {
 class _NormalFavoritePageState extends State<_NormalFavoritePage> {
   final comicListKey = GlobalKey<ComicListState>();
 
-  void showFolders() {
-    context
-        .findAncestorStateOfType<_FavoritesPageState>()!
-        .showFolderSelector();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final favoritesPage = context
-        .findAncestorStateOfType<_FavoritesPageState>()!;
     return ComicList(
       key: comicListKey,
       leadingSliver: SliverAppbar(
         style: context.width < changePoint
             ? AppbarStyle.shadow
             : AppbarStyle.blur,
-        leading: favoritesPage.buildLeading(context),
-        title: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: favoritesPage.folderTitleTapAction(context),
-          child: Text(widget.data.title),
-        ),
+        leading: widget.controller.buildPageLeading(context),
+        title: Text(widget.data.title),
         actions: [
           Tooltip(
             message: "Refresh".tl,
@@ -149,7 +140,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
               child: IconButton(
                 icon: const Icon(Icons.search),
                 onPressed: () =>
-                    _openNetworkFavoritesSearch(context, widget.data),
+                    _openNetworkFavoritesSearch(widget.controller, widget.data),
               ),
             ),
           MenuButton(
@@ -166,12 +157,11 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
         ],
       ),
       errorLeading: Appbar(
-        leading: favoritesPage.buildLeading(context),
-        title: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: favoritesPage.folderTitleTapAction(context),
-          child: Text(widget.data.title),
-        ),
+        style: context.width < changePoint
+            ? AppbarStyle.shadow
+            : AppbarStyle.blur,
+        leading: widget.controller.buildPageLeading(context),
+        title: Text(widget.data.title),
         actions: [
           if (widget.data.search != null || widget.data.searchNext != null)
             Tooltip(
@@ -179,7 +169,7 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
               child: IconButton(
                 icon: const Icon(Icons.search),
                 onPressed: () =>
-                    _openNetworkFavoritesSearch(context, widget.data),
+                    _openNetworkFavoritesSearch(widget.controller, widget.data),
               ),
             ),
         ],
@@ -221,9 +211,11 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
 }
 
 class _MultiFolderFavoritesPage extends StatefulWidget {
-  const _MultiFolderFavoritesPage(this.data);
+  const _MultiFolderFavoritesPage(this.data, this.controller);
 
   final FavoriteData data;
+
+  final FavoritesController controller;
 
   @override
   State<_MultiFolderFavoritesPage> createState() =>
@@ -238,12 +230,6 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
   String? _errorMessage;
 
   Map<String, String>? folders;
-
-  void showFolders() {
-    context
-        .findAncestorStateOfType<_FavoritesPageState>()!
-        .showFolderSelector();
-  }
 
   void loadPage() async {
     if (_requesting) return;
@@ -273,23 +259,23 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
   }
 
   void openFolder(String key, String title) {
-    context.to(() => _FavoriteFolder(widget.data, key, title));
+    widget.controller.push(
+      NetworkFolderLocation(
+        widget.data.key,
+        subFolderId: key,
+        subFolderTitle: title,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final favoritesPage = context
-        .findAncestorStateOfType<_FavoritesPageState>()!;
     var sliverAppBar = SliverAppbar(
       style: context.width < changePoint
           ? AppbarStyle.shadow
           : AppbarStyle.blur,
-      leading: favoritesPage.buildLeading(context),
-      title: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: favoritesPage.folderTitleTapAction(context),
-        child: Text(widget.data.title),
-      ),
+      leading: widget.controller.buildPageLeading(context),
+      title: Text(widget.data.title),
       actions: [
         if (widget.data.search != null || widget.data.searchNext != null)
           Tooltip(
@@ -297,7 +283,7 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
             child: IconButton(
               icon: const Icon(Icons.search),
               onPressed: () => _openNetworkFavoritesSearch(
-                context,
+                widget.controller,
                 widget.data,
                 folders: folders,
               ),
@@ -307,12 +293,11 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
     );
 
     var appBar = Appbar(
-      leading: favoritesPage.buildLeading(context),
-      title: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: favoritesPage.folderTitleTapAction(context),
-        child: Text(widget.data.title),
-      ),
+      style: context.width < changePoint
+          ? AppbarStyle.shadow
+          : AppbarStyle.blur,
+      leading: widget.controller.buildPageLeading(context),
+      title: Text(widget.data.title),
       actions: [
         if (widget.data.search != null || widget.data.searchNext != null)
           Tooltip(
@@ -320,7 +305,7 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
             child: IconButton(
               icon: const Icon(Icons.search),
               onPressed: () => _openNetworkFavoritesSearch(
-                context,
+                widget.controller,
                 widget.data,
                 folders: folders,
               ),
@@ -603,13 +588,21 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
 }
 
 class _FavoriteFolder extends StatelessWidget {
-  _FavoriteFolder(this.data, this.folderID, this.title);
+  _FavoriteFolder(
+    this.data,
+    this.folderID,
+    this.title,
+    this.controller, {
+    super.key,
+  });
 
   final FavoriteData data;
 
   final String folderID;
 
   final String title;
+
+  final FavoritesController controller;
 
   final comicListKey = GlobalKey<ComicListState>();
 
@@ -619,6 +612,7 @@ class _FavoriteFolder extends StatelessWidget {
       key: comicListKey,
       enablePageStorage: true,
       leadingSliver: SliverAppbar(
+        leading: controller.buildPageLeading(context),
         title: Text(title),
         actions: [
           if (data.search != null || data.searchNext != null)
@@ -627,7 +621,7 @@ class _FavoriteFolder extends StatelessWidget {
               child: IconButton(
                 icon: const Icon(Icons.search),
                 onPressed: () => _openNetworkFavoritesSearch(
-                  context,
+                  controller,
                   data,
                   folder: folderID,
                   folderLabel: title,
@@ -648,6 +642,10 @@ class _FavoriteFolder extends StatelessWidget {
         ],
       ),
       errorLeading: Appbar(
+        style: context.width < changePoint
+            ? AppbarStyle.shadow
+            : AppbarStyle.blur,
+        leading: controller.buildPageLeading(context),
         title: Text(title),
         actions: [
           if (data.search != null || data.searchNext != null)
@@ -656,7 +654,7 @@ class _FavoriteFolder extends StatelessWidget {
               child: IconButton(
                 icon: const Icon(Icons.search),
                 onPressed: () => _openNetworkFavoritesSearch(
-                  context,
+                  controller,
                   data,
                   folder: folderID,
                   folderLabel: title,

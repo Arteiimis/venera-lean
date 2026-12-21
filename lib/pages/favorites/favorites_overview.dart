@@ -2,12 +2,14 @@ part of 'favorites_page.dart';
 
 class _FavoritesOverview extends StatefulWidget {
   const _FavoritesOverview({
-    required this.onShowFolders,
-    required this.onOpenLocalSearch,
+    required this.controller,
+    required this.showOwnAppBar,
+    super.key,
   });
 
-  final VoidCallback onShowFolders;
-  final VoidCallback onOpenLocalSearch;
+  final FavoritesController controller;
+
+  final bool showOwnAppBar;
 
   @override
   State<_FavoritesOverview> createState() => _FavoritesOverviewState();
@@ -26,6 +28,7 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
             .clamp(1, 4);
     appdata.settings.addListener(_update);
     LocalFavoritesManager().addListener(_update);
+    ComicSourceManager().addListener(_update);
     super.initState();
   }
 
@@ -33,6 +36,7 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
   void dispose() {
     appdata.settings.removeListener(_update);
     LocalFavoritesManager().removeListener(_update);
+    ComicSourceManager().removeListener(_update);
     super.dispose();
   }
 
@@ -40,18 +44,6 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
     if (mounted) {
       setState(() {});
     }
-  }
-
-  List<FavoriteData> get _networkFavorites {
-    final available = ComicSource.all()
-        .where((source) => source.favoriteData != null)
-        .map((source) => source.favoriteData!)
-        .toList();
-    final order = (appdata.settings['favorites'] as List).cast<String>();
-    return order
-        .map((key) => available.where((data) => data.key == key).firstOrNull)
-        .whereType<FavoriteData>()
-        .toList();
   }
 
   void _setColumns(int columns) {
@@ -73,97 +65,37 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
 
   @override
   Widget build(BuildContext context) {
-    final favoritesPage = context
-        .findAncestorStateOfType<_FavoritesPageState>()!;
-    final networkFavorites = _networkFavorites;
+    final controller = widget.controller;
+    final networkFavorites = _orderedNetworkFavorites();
     final localFolders = LocalFavoritesManager().folderNames;
     final columns = _columns;
 
+    final localMenuEntries = localFavoritesMenuEntries(controller);
+
     return SmoothCustomScrollView(
       slivers: [
-        SliverAppbar(
-          style: context.width < changePoint
-              ? AppbarStyle.shadow
-              : AppbarStyle.blur,
-          leading: favoritesPage.buildLeading(context),
-          title: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: context.width <= _kTwoPanelChangeWidth
-                ? widget.onShowFolders
-                : null,
-            child: Text("Overview".tl),
+        if (widget.showOwnAppBar)
+          SliverAppbar(
+            style: context.width < changePoint
+                ? AppbarStyle.shadow
+                : AppbarStyle.blur,
+            leading: controller.standalone
+                ? controller.buildPageLeading(context)
+                : const SizedBox(),
+            title: Text("Favorites".tl),
           ),
-          actions: [
-            PopupMenuButton<int>(
-              icon: Icon(_columnIcon(columns)),
-              tooltip: "Layout".tl,
-              initialValue: columns,
-              onSelected: _setColumns,
-              itemBuilder: (context) => List.generate(4, (index) {
-                final value = index + 1;
-                return PopupMenuItem(
-                  value: value,
-                  child: Row(
-                    children: [
-                      Icon(_columnIcon(value), size: 20),
-                      const SizedBox(width: 12),
-                      Text("@c columns".tlParams({'c': value})),
-                      const Spacer(),
-                      if (value == columns)
-                        Icon(
-                          Icons.check,
-                          size: 18,
-                          color: context.colorScheme.primary,
-                        ),
-                    ],
-                  ),
-                );
-              }),
-            ),
-            MenuButton(
-              key: const Key('favorites-overview-menu'),
-              entries: [
-                MenuEntry(
-                  icon: Icons.create_new_folder_outlined,
-                  text: 'Create Folder'.tl,
-                  onClick: () => newFolder(),
-                ),
-                MenuEntry(
-                  icon: Icons.file_open_outlined,
-                  text: 'Import from file'.tl,
-                  onClick: () => importFavoriteFolder(),
-                ),
-                if (localFolders.isNotEmpty) ...[
-                  MenuEntry(
-                    icon: Icons.upload_file,
-                    text: 'Export'.tl,
-                    onClick: () => exportFavoriteFolder(),
-                  ),
-                  MenuEntry(
-                    icon: Icons.reorder,
-                    text: 'Sort'.tl,
-                    onClick: () => sortFolders(),
-                  ),
-                  MenuEntry(
-                    icon: Icons.update,
-                    text: 'Update Comics Info'.tl,
-                    onClick: () => updateAllComicsInfo(),
-                  ),
-                ],
-                if (syncableNetworkFavoriteSources().isNotEmpty)
-                  MenuEntry(
-                    icon: Icons.sync,
-                    text: 'Sync online favorites'.tl,
-                    onClick: () => syncAllOnlineFavorites(),
-                  ),
-              ],
-            ),
-          ],
-        ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
           sliver: SliverToBoxAdapter(
-            child: Text("Local".tl, style: ts.s18.bold),
+            child: Row(
+              children: [
+                Expanded(child: Text("Local".tl, style: ts.s18.bold)),
+                MenuButton(
+                  key: const Key('favorites-overview-menu'),
+                  entries: localMenuEntries,
+                ),
+              ],
+            ),
           ),
         ),
         SliverPadding(
@@ -182,7 +114,12 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
                 _OverviewAction(
                   icon: Icons.search,
                   label: "Search".tl,
-                  onTap: widget.onOpenLocalSearch,
+                  onTap: () => controller.select(
+                    const LocalFolderLocation(
+                      _localAllFolderLabel,
+                      initialSearch: true,
+                    ),
+                  ),
                 ),
                 _OverviewAction(
                   icon: Icons.reorder,
@@ -191,6 +128,11 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
                     await sortFolders();
                     _update();
                   },
+                ),
+                _OverviewLayoutAction(
+                  columns: columns,
+                  columnIcon: _columnIcon,
+                  onSelected: _setColumns,
                 ),
               ],
             ),
@@ -213,8 +155,9 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
                   title: "Favorite Folders".tl,
                   count: LocalFavoritesManager().totalComics,
                   columns: columns,
-                  onTap: () =>
-                      favoritesPage.setFolder(false, _localAllFolderLabel),
+                  onTap: () => controller.push(
+                    const LocalFolderLocation(_localAllFolderLabel),
+                  ),
                 );
               }
               final folder = localFolders[index - 1];
@@ -223,7 +166,7 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
                 title: getFavoriteDataOrNull(folder)?.title ?? folder,
                 count: LocalFavoritesManager().folderComics(folder),
                 columns: columns,
-                onTap: () => favoritesPage.setFolder(false, folder),
+                onTap: () => controller.push(LocalFolderLocation(folder)),
               );
             },
           ),
@@ -237,7 +180,15 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           sliver: SliverToBoxAdapter(
-            child: Text("Network".tl, style: ts.s18.bold),
+            child: Row(
+              children: [
+                Expanded(child: Text("Network".tl, style: ts.s18.bold)),
+                MenuButton(
+                  key: const Key('favorites-network-menu'),
+                  entries: networkFavoritesMenuEntries(),
+                ),
+              ],
+            ),
           ),
         ),
         if (networkFavorites.isEmpty)
@@ -267,12 +218,34 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
                   icon: Icons.folder_special,
                   title: data.title,
                   columns: columns,
-                  onTap: () => favoritesPage.setFolder(true, data.key),
+                  onTap: () => controller.push(NetworkFolderLocation(data.key)),
                 );
               },
             ),
           ),
       ],
+    );
+  }
+}
+
+class _OverviewActionContent extends StatelessWidget {
+  const _OverviewActionContent({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 24, color: context.colorScheme.primary),
+          const SizedBox(height: 2),
+          Text(label, style: ts.s12),
+        ],
+      ),
     );
   }
 }
@@ -294,16 +267,55 @@ class _OverviewAction extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 24, color: context.colorScheme.primary),
-              const SizedBox(height: 2),
-              Text(label, style: ts.s12),
-            ],
-          ),
+        child: _OverviewActionContent(icon: icon, label: label),
+      ),
+    );
+  }
+}
+
+class _OverviewLayoutAction extends StatelessWidget {
+  const _OverviewLayoutAction({
+    required this.columns,
+    required this.columnIcon,
+    required this.onSelected,
+  });
+
+  final int columns;
+
+  final IconData Function(int columns) columnIcon;
+
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: PopupMenuButton<int>(
+        tooltip: "Layout".tl,
+        initialValue: columns,
+        onSelected: onSelected,
+        itemBuilder: (context) => List.generate(4, (index) {
+          final value = index + 1;
+          return PopupMenuItem(
+            value: value,
+            child: Row(
+              children: [
+                Icon(columnIcon(value), size: 20),
+                const SizedBox(width: 12),
+                Text("@c columns".tlParams({'c': value})),
+                const Spacer(),
+                if (value == columns)
+                  Icon(
+                    Icons.check,
+                    size: 18,
+                    color: context.colorScheme.primary,
+                  ),
+              ],
+            ),
+          );
+        }),
+        child: _OverviewActionContent(
+          icon: columnIcon(columns),
+          label: "Layout".tl,
         ),
       ),
     );

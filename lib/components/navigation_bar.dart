@@ -679,12 +679,45 @@ class _NaviMainViewState extends State<_NaviMainView> {
     state.mainViewUpdateHandler = () {
       setState(() {});
     };
+    _showAppBar = state.controller.value < 2;
+    state.controller.addListener(_onAnimation);
     super.initState();
   }
 
   @override
+  void didUpdateWidget(covariant _NaviMainView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.state, widget.state)) {
+      oldWidget.state.controller.removeListener(_onAnimation);
+      state.mainViewUpdateHandler = () {
+        setState(() {});
+      };
+      _showAppBar = state.controller.value < 2;
+      state.controller.addListener(_onAnimation);
+    }
+  }
+
+  @override
+  void dispose() {
+    state.controller.removeListener(_onAnimation);
+    super.dispose();
+  }
+
+  bool _showAppBar = true;
+
+  void _onAnimation() {
+    final value = state.controller.value < 2;
+    if (value == _showAppBar) {
+      return;
+    }
+    setState(() {
+      _showAppBar = value;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    var shouldShowAppBar = state.controller.value < 2;
+    var shouldShowAppBar = _showAppBar;
     return Column(
       children: [
         if (shouldShowAppBar) state.buildTop().paddingTop(context.padding.top),

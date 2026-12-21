@@ -4,6 +4,35 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.8] - 2026-12-22
+
+### Added
+
+- Search: tag suggestions can be navigated with the arrow keys, accepted with Tab or Enter, and dismissed with Esc without clearing the field, and the highlighted suggestion scrolls into view.
+
+### Changed
+
+- Download queue: pause, resume, retry, cancel and Move to First controls now live on each download's row in Background tasks, which shows the download speed and a Queued state for waiting downloads.
+- Background tasks: the panel uses one card layout with a status icon, an inline primary action and an expandable section for errors and secondary actions, and the list is capped in width on large screens.
+- Favorites: on wide windows the sidebar is the folder root and the selected folder is restored on the next launch, while on narrow windows folders open over the Favorites overview with a slide transition.
+- Local favorites: back exits multi-select and search before leaving the folder, and tapping the Favorites tab returns to the bottom of the folder stack.
+- Favorites: local and network folder actions moved from the top app bar into menus on the Local and Network sections of the sidebar and overview.
+- Local comics and local favorites: opening search starts with an empty field, and closing search clears it.
+
+### Removed
+
+- Settings → Local Favorites: the "Tap favorite folder name" option is removed, and tapping a folder title no longer opens the folder sidebar or returns to the overview.
+- Download queue: the separate downloading page and the "Tasks" button on the local page are removed.
+
+### Fixed
+
+- Local comics: cached sizes saved without page counts are measured again so the JXL and Partial JXL badges appear for comics already in the size cache.
+- Search: accepting a tag suggestion whose translated name was typed replaces the typed text instead of appending the tag after it.
+- Downloads: a cancelled download keeps a Cancelled record in Background tasks after cleanup, and a failed download stays pinned with Retry until it is retried or cancelled.
+- Downloads: removing the running download starts the next queued one, and downloading the same comic again replaces the finished record.
+- Archive downloads: the approval prompt says when a single file inside the archive exceeds the limit instead of reporting the archive's expanded size.
+- Read later: pressing Enter in the search dialog applies the search.
+
 ## [2026.12.7] - 2026-12-21
 
 ### Added
@@ -175,6 +204,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.8]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.7...v2026.12.8
 [2026.12.7]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.6...v2026.12.7
 [2026.12.6]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.5...v2026.12.6
 [2026.12.5]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.4...v2026.12.5

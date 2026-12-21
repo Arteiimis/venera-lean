@@ -58,6 +58,64 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('clear action enables only when finished rows can be removed', (
+    tester,
+  ) async {
+    BackgroundTasks.instance
+        .start('clear-running', 'Running job')
+        .update(completed: 1, total: 2);
+    await tester.pumpWidget(_opener());
+    await tester.tap(find.text('Open tasks'));
+    await tester.pumpAndSettle();
+    final clear = find.byKey(const Key('background-task-clear'));
+    expect(tester.widget<IconButton>(clear).onPressed, isNull);
+
+    BackgroundTasks.instance.start('clear-done', 'Done job').finish();
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(clear).onPressed, isNotNull);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(find.text('Done job'), findsNothing);
+    expect(find.text('Running job'), findsOneWidget);
+    expect(tester.widget<IconButton>(clear).onPressed, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'cards stay within a readable width and expose expand affordance',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      BackgroundTasks.instance
+          .start('plain-row', 'Plain job')
+          .update(completed: 1, total: 2);
+      BackgroundTasks.instance
+          .start('expanded-row', 'Expandable job', cancellable: true)
+          .update(completed: 1, total: 2);
+      await tester.pumpWidget(_opener());
+      await tester.tap(find.text('Open tasks'));
+      await tester.pumpAndSettle();
+      final card = find.ancestor(
+        of: find.text('Expandable job'),
+        matching: find.byType(AnimatedContainer),
+      );
+      expect(card, findsOneWidget);
+      expect(tester.getRect(card).width, lessThanOrEqualTo(698));
+      expect(find.byIcon(Icons.expand_more_rounded), findsOneWidget);
+
+      await tester.tap(find.text('Plain job'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+      await tester.tap(find.text('Expandable job'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('background-task-expanded')), findsOneWidget);
+      expect(find.byKey(const Key('background-task-cancel')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('repeated requests share one task panel', (tester) async {
     final task = BackgroundTasks.instance.start('panel-reentry', 'Panel task')
       ..finish();
@@ -250,11 +308,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('Errors: 2')).left, title.left);
     expect(tester.getRect(find.text('Page 1: HTTP 500')).left, title.left);
+    expect(find.text('Page 1: HTTP 500 (+1)'), findsNothing);
     expect(
       tester
           .getRect(find.byKey(const Key('background-task-copy-errors')))
           .right,
-      title.right,
+      tester.getRect(find.byKey(const Key('background-task-expanded'))).right -
+          12,
     );
 
     await tester.tap(find.text('Broken job'));
@@ -270,7 +330,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getRect(find.byKey(const Key('background-task-cancel'))).right,
-      runningTitle.right,
+      greaterThan(
+        tester
+            .getRect(find.byKey(const Key('background-task-expanded')))
+            .center
+            .dx,
+      ),
     );
     expect(tester.getRect(find.text('1/4')).right, runningTitle.right);
 
@@ -381,9 +446,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('an unpinned result expands inline and opens from the menu', (
-    tester,
-  ) async {
+  testWidgets('a finished result opens from its row action', (tester) async {
     var opened = 0;
     BackgroundTasks.instance.start('inline-result', 'Result job')
       ..resultLabel = 'Open result'
@@ -396,13 +459,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byKey(const Key('background-task-result-action')),
-      findsNothing,
+      findsOneWidget,
     );
     await tester.tap(find.text('Result job'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(find.byKey(const Key('background-task-expanded')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('background-task-open-result')));
+    expect(find.byKey(const Key('background-task-expanded')), findsNothing);
+    await tester.tap(find.byKey(const Key('background-task-result-action')));
     await tester.pumpAndSettle();
     expect(opened, 1);
     expect(find.byType(BottomSheet), findsNothing);
@@ -561,13 +623,8 @@ void main() {
     expect(find.text('Page 3: HTTP 500'), findsOneWidget);
     expect(find.textContaining('Finished with errors'), findsNothing);
     expect(find.text('Downloading'), findsNothing);
-    expect(
-      find.descendant(
-        of: find.byType(ListTile),
-        matching: find.byIcon(Icons.cancel_outlined),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byIcon(Icons.cancel_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline_rounded), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

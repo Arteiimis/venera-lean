@@ -158,19 +158,29 @@ String _errorSummary(BackgroundTask task) {
 
 Widget _taskProgress(BuildContext context, BackgroundTask task) {
   final label = _progressText(task);
+  final colors = Theme.of(context).colorScheme;
   return Row(
     children: [
-      Expanded(child: LinearProgressIndicator(value: task.progress)),
+      Expanded(
+        child: LinearProgressIndicator(
+          value: task.progress,
+          minHeight: 5,
+          borderRadius: BorderRadius.circular(4),
+          backgroundColor: colors.onSurface.withValues(alpha: 0.08),
+        ),
+      ),
       if (label != null) ...[
-        const SizedBox(width: 8),
-        Text(label, style: ts.secondary(context)),
+        const SizedBox(width: 10),
+        Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: colors.textSecondary),
+        ),
       ],
     ],
   );
 }
-
-TextStyle _errorStyle(BuildContext context) =>
-    ts.secondary(context).copyWith(color: Theme.of(context).colorScheme.error);
 
 String _status(BackgroundTask task) => switch (task.status) {
   BackgroundTaskStatus.running =>
@@ -370,17 +380,18 @@ Future<void> _showBackgroundTasks(BuildContext context) =>
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) => const _BackgroundTasksPanel(),
     );
 
 bool _showsActionButton(BackgroundTask task) =>
     task.actionLabel != null && task.onAction != null;
 
-bool _showsTrailingResult(BackgroundTask task) =>
-    !_showsActionButton(task) &&
-    task.pinned &&
-    task.status == BackgroundTaskStatus.completed &&
-    task.onOpenResult != null;
+bool _showsResultAction(BackgroundTask task) =>
+    !_showsActionButton(task) && !task.isRunning && task.onOpenResult != null;
 
 bool _expandsCancel(BackgroundTask task) =>
     task.isRunning &&
@@ -390,14 +401,8 @@ bool _expandsCancel(BackgroundTask task) =>
       (action) => action.kind == BackgroundTaskActionKind.cancel,
     );
 
-bool _expandsResult(BackgroundTask task) =>
-    !task.isRunning && task.onOpenResult != null && !_showsTrailingResult(task);
-
 bool _hasExpandedContent(BackgroundTask task) =>
-    task.errors.isNotEmpty ||
-    task.actions.isNotEmpty ||
-    _expandsCancel(task) ||
-    _expandsResult(task);
+    task.errors.isNotEmpty || task.actions.isNotEmpty || _expandsCancel(task);
 
 Key _taskActionKey(BackgroundTaskActionKind kind) => switch (kind) {
   BackgroundTaskActionKind.cancel => const Key('background-task-cancel'),
@@ -418,6 +423,7 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * .8,
       child: ListenableBuilder(
@@ -425,224 +431,564 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
         builder: (context, _) {
           final manager = BackgroundTasks.instance;
           final tasks = manager.tasks;
-          return Column(
-            children: [
-              ListTile(
-                title: Text('Background tasks'.tl),
-                subtitle: Text('Tasks continue when you leave their pages.'.tl),
-                trailing: IconButton(
-                  tooltip: 'Clear finished tasks'.tl,
-                  icon: const Icon(Icons.clear_all),
-                  onPressed: manager.clearFinished,
-                ),
+          final canClear = tasks.any((task) => !task.isRunning && !task.pinned);
+          return Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                children: [
+                  const _SheetHandle(),
+                  _buildHeader(context, canClear),
+                  Expanded(
+                    child: tasks.isEmpty
+                        ? const _EmptyTasks()
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+                            itemCount: tasks.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, i) => _buildTask(
+                              context,
+                              tasks[i],
+                              reduceMotion: reduceMotion,
+                            ),
+                          ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: tasks.isEmpty
-                    ? Center(child: Text('No background tasks'.tl))
-                    : ListView.builder(
-                        itemCount: tasks.length,
-                        itemBuilder: (context, i) =>
-                            _buildTask(context, tasks[i]),
-                      ),
-              ),
-            ],
+            ),
           );
         },
       ),
     );
   }
 
-  Widget _buildTask(BuildContext context, BackgroundTask task) {
-    final canExpand = _hasExpandedContent(task);
-    final expanded = canExpand && _expandedTaskId == task.id;
-    final state = _stateLabel(task);
-    final detail = _detailText(task);
-    final subtitle = <Widget>[];
-    if (state != null) {
-      subtitle.add(Text(state, style: ts.secondary(context)));
-    }
-    if (detail != null) {
-      if (subtitle.isNotEmpty) {
-        subtitle.add(const SizedBox(height: 2));
-      }
-      subtitle.add(Text(detail, maxLines: 3, overflow: TextOverflow.ellipsis));
-    }
-    if (task.isRunning) {
-      if (subtitle.isNotEmpty) {
-        subtitle.add(const SizedBox(height: 6));
-      }
-      subtitle.add(_taskProgress(context, task));
-    }
-    if (task.errors.isNotEmpty) {
-      if (subtitle.isNotEmpty) {
-        subtitle.add(const SizedBox(height: 4));
-      }
-      subtitle.add(
-        Text(
-          _errorSummary(task),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: _errorStyle(context),
-        ),
-      );
-    }
-    return Column(
-      children: [
-        ListTile(
-          leading: Icon(
-            task.isWaiting
-                ? Icons.hourglass_empty
-                : task.isPaused
-                ? Icons.pause_circle_outline
-                : task.isQueued
-                ? Icons.schedule
-                : task.isRunning
-                ? Icons.sync
-                : task.status == BackgroundTaskStatus.failed ||
-                      task.errors.isNotEmpty
-                ? Icons.error_outline
-                : task.status == BackgroundTaskStatus.cancelled
-                ? Icons.cancel_outlined
-                : Icons.check_circle_outline,
-          ),
-          title: Text(
-            _title(task),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: subtitle.isEmpty
-              ? null
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: subtitle,
-                ),
-          trailing: _showsActionButton(task)
-              ? TextButton(
-                  key: const Key('background-task-action'),
-                  onPressed: task.onAction,
-                  child: Text(task.actionLabel!.tl),
-                )
-              : _showsTrailingResult(task)
-              ? TextButton(
-                  key: const Key('background-task-result-action'),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    task.onOpenResult?.call();
-                  },
-                  child: Text((task.resultLabel ?? 'View result').tl),
-                )
-              : null,
-          onTap: canExpand
-              ? () {
-                  setState(() {
-                    _expandedTaskId = expanded ? null : task.id;
-                  });
-                }
-              : null,
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: expanded
-              ? _buildExpanded(context, task)
-              : const SizedBox(width: double.infinity),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildExpanded(BuildContext context, BackgroundTask task) {
-    final colors = Theme.of(context).colorScheme;
-    final showCancel = _expandsCancel(task);
-    final showResult = _expandsResult(task);
-    return Container(
-      key: const Key('background-task-expanded'),
-      // ListTile starts its title 40px into the content box (24px leading
-      // slot + 16px gap) and ends it 24px from the tile edge; keep the
-      // expanded body on that same column.
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      padding: const EdgeInsets.fromLTRB(40, 4, 8, 8),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildHeader(BuildContext context, bool canClear) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
+      child: Row(
         children: [
-          if (task.errors.isNotEmpty) ...[
-            Row(
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (task.errors.length > 1)
-                  Expanded(
-                    child: Text(
-                      'Errors: @count'.tlParams({'count': task.errors.length}),
-                    ),
-                  )
-                else
-                  const Spacer(),
-                TextButton.icon(
-                  key: const Key('background-task-copy-errors'),
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: task.errors.join('\n\n')),
+                Text(
+                  'Background tasks'.tl,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
                   ),
-                  icon: const Icon(Icons.copy, size: 18),
-                  label: Text(
-                    task.errors.length == 1 ? 'Copy'.tl : 'Copy all errors'.tl,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Tasks continue when you leave their pages.'.tl,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                    height: 1.35,
                   ),
                 ),
               ],
             ),
-            for (final error in task.errors)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: SelectableText(error),
-              ),
-          ],
-          if (showCancel || showResult || task.actions.isNotEmpty)
-            Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final action in task.actions)
-                    OutlinedButton(
-                      key: _taskActionKey(action.kind),
-                      onPressed: () {
-                        setState(() {
-                          _expandedTaskId = null;
-                        });
-                        action.onPressed();
-                      },
-                      child: Text(action.label.tl),
-                    ),
-                  if (showCancel)
-                    OutlinedButton(
-                      key: const Key('background-task-cancel'),
-                      onPressed: () {
-                        task.requestCancel();
-                        setState(() {
-                          _expandedTaskId = null;
-                        });
-                      },
-                      child: Text('Cancel'.tl),
-                    ),
-                  if (showResult)
-                    FilledButton(
-                      key: const Key('background-task-open-result'),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        task.onOpenResult?.call();
-                      },
-                      child: Text((task.resultLabel ?? 'View result').tl),
-                    ),
-                ],
-              ),
-            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            key: const Key('background-task-clear'),
+            tooltip: 'Clear finished tasks'.tl,
+            onPressed: canClear ? BackgroundTasks.instance.clearFinished : null,
+            icon: const Icon(Icons.clear_all_rounded),
+          ),
         ],
       ),
     );
+  }
+
+  Widget _buildTask(
+    BuildContext context,
+    BackgroundTask task, {
+    required bool reduceMotion,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final canExpand = _hasExpandedContent(task);
+    final expanded = canExpand && _expandedTaskId == task.id;
+    final stateLabel = _stateLabel(task);
+    final detail = _detailText(task);
+    final showErrorSummary = task.errors.isNotEmpty && !expanded;
+
+    Widget? primary;
+    if (_showsActionButton(task)) {
+      primary = FilledButton.tonal(
+        key: const Key('background-task-action'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        onPressed: task.onAction,
+        child: Text(
+          task.actionLabel!.tl,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    } else if (_showsResultAction(task)) {
+      primary = FilledButton.tonal(
+        key: const Key('background-task-result-action'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        onPressed: () {
+          Navigator.of(context).pop();
+          task.onOpenResult?.call();
+        },
+        child: Text(
+          (task.resultLabel ?? 'View result').tl,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+
+    return AnimatedContainer(
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: expanded
+              ? colors.primary.withValues(alpha: 0.45)
+              : colors.outlineVariant.withValues(alpha: 0.55),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: canExpand,
+              expanded: canExpand ? expanded : null,
+              child: InkWell(
+                onTap: canExpand
+                    ? () {
+                        setState(() {
+                          _expandedTaskId = expanded ? null : task.id;
+                        });
+                      }
+                    : null,
+                mouseCursor: canExpand
+                    ? SystemMouseCursors.click
+                    : MouseCursor.defer,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+                  child: Row(
+                    children: [
+                      _TaskStatusBadge(task: task),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              _title(task),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                height: 1.25,
+                              ),
+                            ),
+                            if (stateLabel != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  stateLabel,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.textSecondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            if (detail != null)
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  top: stateLabel != null ? 1 : 2,
+                                ),
+                                child: Text(
+                                  detail,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colors.textSecondary,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                            if (task.isRunning)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: _taskProgress(context, task),
+                              ),
+                            if (showErrorSummary)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  _errorSummary(task),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.error,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (primary != null || canExpand) ...[
+                        const SizedBox(width: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ?primary,
+                            if (canExpand)
+                              AnimatedRotation(
+                                turns: expanded ? 0.5 : 0,
+                                duration: reduceMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 180),
+                                curve: Curves.easeOutCubic,
+                                child: Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 22,
+                                  color: colors.textTertiary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: expanded
+                  ? _buildExpanded(context, task)
+                  : const SizedBox(width: double.infinity, height: 0),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExpanded(BuildContext context, BackgroundTask task) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final errors = task.errors;
+    final actions = task.actions;
+    final showCancel = _expandsCancel(task);
+    final hasFooter = actions.isNotEmpty || showCancel;
+    return Column(
+      key: const Key('background-task-expanded'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: colors.outlineVariant.withValues(alpha: 0.55),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(64, 10, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (errors.isNotEmpty) ...[
+                Row(
+                  children: [
+                    if (errors.length > 1)
+                      Expanded(
+                        child: Text(
+                          'Errors: @count'.tlParams({'count': errors.length}),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    TextButton.icon(
+                      key: const Key('background-task-copy-errors'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.error,
+                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: () => Clipboard.setData(
+                        ClipboardData(text: errors.join('\n\n')),
+                      ),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: Text(
+                        errors.length == 1 ? 'Copy'.tl : 'Copy all errors'.tl,
+                        style: theme.textTheme.labelMedium,
+                      ),
+                    ),
+                  ],
+                ),
+                for (var i = 0; i < errors.length; i++)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: i == errors.length - 1 ? 0 : 6,
+                    ),
+                    child: SelectableText(
+                      errors[i],
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+                    ),
+                  ),
+              ],
+              if (errors.isNotEmpty && hasFooter) const SizedBox(height: 10),
+              if (hasFooter)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (final action in actions)
+                        _SecondaryActionButton(
+                          key: _taskActionKey(action.kind),
+                          label: action.label,
+                          icon:
+                              action.kind ==
+                                  BackgroundTaskActionKind.moveToFirst
+                              ? Icons.vertical_align_top_rounded
+                              : null,
+                          destructive:
+                              action.kind == BackgroundTaskActionKind.cancel,
+                          onPressed: () {
+                            setState(() {
+                              _expandedTaskId = null;
+                            });
+                            action.onPressed();
+                          },
+                        ),
+                      if (showCancel)
+                        _SecondaryActionButton(
+                          key: const Key('background-task-cancel'),
+                          label: 'Cancel',
+                          destructive: true,
+                          onPressed: () {
+                            task.requestCancel();
+                            setState(() {
+                              _expandedTaskId = null;
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: colors.onSurface.withValues(alpha: 0.22),
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyTasks extends StatelessWidget {
+  const _EmptyTasks();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHigh,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.task_alt_rounded,
+              size: 28,
+              color: colors.textTertiary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'No background tasks'.tl,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: colors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TaskStatusBadge extends StatelessWidget {
+  const _TaskStatusBadge({required this.task});
+
+  final BackgroundTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final (background, foreground, icon) = _stateVisual(context, task);
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Icon(icon, size: 21, color: foreground),
+    );
+  }
+}
+
+(Color, Color, IconData) _stateVisual(
+  BuildContext context,
+  BackgroundTask task,
+) {
+  final colors = Theme.of(context).colorScheme;
+  final neutral = colors.surfaceContainerHighest;
+  if (task.status == BackgroundTaskStatus.cancelled) {
+    return (
+      neutral,
+      colors.onSurface.withValues(alpha: 0.6),
+      Icons.cancel_outlined,
+    );
+  }
+  if (task.isWaiting) {
+    return (
+      colors.tertiaryContainer,
+      colors.onTertiaryContainer,
+      Icons.hourglass_empty_rounded,
+    );
+  }
+  if (task.status == BackgroundTaskStatus.failed || task.errors.isNotEmpty) {
+    return (
+      colors.errorContainer,
+      colors.onErrorContainer,
+      Icons.error_outline_rounded,
+    );
+  }
+  if (task.needsAttention) {
+    return (
+      colors.tertiaryContainer,
+      colors.onTertiaryContainer,
+      Icons.check_circle_outline_rounded,
+    );
+  }
+  if (task.isRunning) {
+    if (task.isPaused) {
+      return (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+        Icons.pause_circle_outline_rounded,
+      );
+    }
+    if (task.isQueued) {
+      return (
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+        Icons.schedule_rounded,
+      );
+    }
+    return (
+      colors.primaryContainer,
+      colors.onPrimaryContainer,
+      Icons.sync_rounded,
+    );
+  }
+  return (
+    neutral,
+    colors.onSurface.withValues(alpha: 0.65),
+    Icons.check_circle_outline_rounded,
+  );
+}
+
+class _SecondaryActionButton extends StatelessWidget {
+  const _SecondaryActionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.destructive = false,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final IconData? icon;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final style = TextButton.styleFrom(
+      foregroundColor: destructive
+          ? colors.error
+          : colors.onSurface.withValues(alpha: 0.78),
+      visualDensity: VisualDensity.compact,
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      textStyle: theme.textTheme.labelLarge,
+    );
+    final child = Text(label.tl);
+    if (icon != null) {
+      return TextButton.icon(
+        style: style,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        label: child,
+      );
+    }
+    return TextButton(style: style, onPressed: onPressed, child: child);
   }
 }

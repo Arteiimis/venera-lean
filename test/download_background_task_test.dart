@@ -212,7 +212,7 @@ void main() {
   });
 
   test(
-    'cancelling a failed download clears controls and stale retry cannot resume',
+    'cancelling a failed download keeps a cancelled record and clears controls',
     () async {
       final download = ImagesDownloadTask(
         source: source,
@@ -245,12 +245,17 @@ void main() {
 
       for (
         var i = 0;
-        i < 50 && BackgroundTasks.instance.tasks.contains(failed);
+        i < 50 && failed.status != BackgroundTaskStatus.cancelled;
         i++
       ) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(manager.downloadingTasks, isEmpty);
+      expect(BackgroundTasks.instance.tasks.contains(failed), isTrue);
+      expect(failed.status, BackgroundTaskStatus.cancelled);
+      expect(failed.pinned, isFalse);
+      expect(failed.actions, isEmpty);
+      BackgroundTasks.instance.clearFinished();
       expect(BackgroundTasks.instance.tasks.contains(failed), isFalse);
       expect(download.isPaused, isTrue);
     },

@@ -91,19 +91,12 @@ class _FakeDownloadTask extends DownloadTask {
   @override
   void cancel() {
     final bg = BackgroundTasks.instance.latest(backgroundTaskKey);
-    final failed = bg?.status == BackgroundTaskStatus.failed;
     bg?.beginCancellation();
     _running = false;
     _speed = 0;
     LocalManager().removeTask(this);
-    if (bg != null) {
-      if (failed) {
-        BackgroundTasks.instance.discard(bg);
-      } else {
-        bg.setPresentation(pinned: false, needsAttention: false);
-        bg.finish();
-      }
-    }
+    bg?.setPresentation(pinned: false, needsAttention: false);
+    bg?.finish();
   }
 
   @override

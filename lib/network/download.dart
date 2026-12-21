@@ -252,11 +252,6 @@ abstract class DownloadTask with ChangeNotifier {
     _cancellingBackgroundTask = null;
     if (task == null) return;
     task.onCancel = null;
-    if (task.status == BackgroundTaskStatus.failed) {
-      BackgroundTasks.instance.discard(task);
-      if (identical(_backgroundTask, task)) _backgroundTask = null;
-      return;
-    }
     task.setPresentation(pinned: false);
     task.finish();
   }

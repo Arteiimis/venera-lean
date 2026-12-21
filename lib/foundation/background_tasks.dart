@@ -217,7 +217,11 @@ class BackgroundTask extends ChangeNotifier {
   }
 
   void finish({String? message}) {
-    if (!isRunning && !isWaiting) return;
+    if (!isRunning &&
+        !isWaiting &&
+        !(cancelRequested && status == BackgroundTaskStatus.failed)) {
+      return;
+    }
     if (message != null) this.message = message;
     status = cancelRequested
         ? BackgroundTaskStatus.cancelled

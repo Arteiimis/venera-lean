@@ -1,8 +1,7 @@
 import 'dart:async' show Future;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_qjs/flutter_qjs.dart';
-import 'package:venera/foundation/js_engine.dart';
+import 'package:venera/foundation/custom_image_processing_worker.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:venera/network/images.dart';
 import 'package:venera/utils/io.dart';
@@ -58,11 +57,13 @@ class ReaderImageProvider
         throw "Error: File not found.";
       }
     } else {
+      // Current pages jump ahead of prefetched downloads in the script queue.
       await for (var event in ImageDownloader.loadComicImage(
         imageKey,
         sourceKey,
         cid,
         eid,
+        priority: 0,
       )) {
         checkStop();
         chunkEvents.add(
@@ -83,75 +84,30 @@ class ReaderImageProvider
     if (appdata.settings['enableCustomImageProcessing']) {
       final script =
           appdata.settings['customImageProcessing']?.toString() ?? '';
+      final cancelToken = CustomProcessingCancelToken();
+      final previousOnCancel = chunkEvents.onCancel;
+      void handleCancel() {
+        previousOnCancel?.call();
+        cancelToken.cancel();
+      }
+
+      chunkEvents.onCancel = handleCancel;
       try {
-        final func = JsEngine().runCode('''
-          (() => {
-            $script
-            return typeof processImage === 'function' ? processImage : null;
-          })()
-        ''');
-        if (func is! JSInvokable) {
-          return imageBytes;
-        }
-        var autoFreeFunc = JSAutoFreeFunction(func);
-        var result = autoFreeFunc([imageBytes, cid, eid, page, sourceKey]);
-        if (result is Uint8List) {
-          imageBytes = result;
-        } else if (result is Future) {
-          var futureResult = await result;
-          if (futureResult is Uint8List) {
-            imageBytes = futureResult;
-          }
-        } else if (result is Map) {
-          var image = result['image'];
-          if (image is Uint8List) {
-            imageBytes = image;
-          } else if (image is Future) {
-            JSAutoFreeFunction? onCancel;
-            if (result['onCancel'] is JSInvokable) {
-              onCancel = JSAutoFreeFunction(result['onCancel']);
-            }
-            if (onCancel == null) {
-              var futureImage = await image;
-              if (futureImage is Uint8List) {
-                imageBytes = futureImage;
-              }
-            } else {
-              dynamic futureImage;
-              Object? processingError;
-              StackTrace? processingStack;
-              var finished = false;
-              image.then<void>(
-                (value) {
-                  futureImage = value;
-                  finished = true;
-                },
-                onError: (Object error, StackTrace stack) {
-                  processingError = error;
-                  processingStack = stack;
-                  finished = true;
-                },
-              );
-              while (!finished) {
-                try {
-                  checkStop();
-                } catch (e) {
-                  onCancel([]);
-                  rethrow;
-                }
-                await Future.delayed(Duration(milliseconds: 50));
-              }
-              if (processingError != null) {
-                Error.throwWithStackTrace(processingError!, processingStack!);
-              }
-              if (futureImage is Uint8List && futureImage.isNotEmpty) {
-                imageBytes = futureImage;
-              }
-            }
-          }
-        }
+        imageBytes = await CustomImageProcessingWorker.instance.process(
+          imageBytes: imageBytes,
+          script: script,
+          cid: cid,
+          eid: eid,
+          page: page,
+          sourceKey: sourceKey,
+          cancelToken: cancelToken,
+        );
       } catch (e, s) {
         Log.error('Custom Image Processing', 'Failed to process image: $e', s);
+      } finally {
+        if (chunkEvents.onCancel == handleCancel) {
+          chunkEvents.onCancel = previousOnCancel;
+        }
       }
     }
     checkStop();

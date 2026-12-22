@@ -6,6 +6,73 @@ import 'package:path/path.dart' as path_utils;
 import 'package:flutter_7zip/flutter_7zip.dart' as seven_zip;
 import 'package:zip_flutter/zip_flutter.dart' deferred as zip_flutter;
 import 'package:venera/foundation/appdata.dart';
+import 'package:venera/utils/archive_worker.dart';
+
+export 'archive_worker.dart'
+    show
+        ArchiveCancelToken,
+        ArchiveCancelledException,
+        ArchiveProgress,
+        ArchiveProgressCallback;
+
+const _archiveKindAuto = 0;
+const _archiveKindZip = 1;
+const _archiveKind7z = 2;
+
+class _ArchiveInspectRequest {
+  const _ArchiveInspectRequest(this.path);
+
+  final String path;
+}
+
+class _ArchiveExtractRequest {
+  const _ArchiveExtractRequest({
+    required this.kind,
+    required this.inputPath,
+    required this.outputPath,
+    required this.limits,
+  });
+
+  final int kind;
+  final String inputPath;
+  final String outputPath;
+  final ArchiveLimits limits;
+}
+
+Future<void> _archiveInspectIsolateMain(ArchiveWorkerStart start) async {
+  final request = start.args as _ArchiveInspectRequest;
+  try {
+    final inspection = await ArchiveSecurity._inspectFile(File(request.path));
+    sendArchiveResult(start.port, inspection);
+  } catch (error, stack) {
+    sendArchiveError(start.port, error, stack);
+  }
+}
+
+Future<void> _archiveExtractIsolateMain(ArchiveWorkerStart start) async {
+  final request = start.args as _ArchiveExtractRequest;
+  try {
+    await ArchiveSecurity._extractWithKind(
+      File(request.inputPath),
+      Directory(request.outputPath),
+      kind: request.kind,
+      limits: request.limits,
+      checkCancelled: start.throwIfCancelled,
+      onProgress: (completed, total, entry) {
+        sendArchiveProgress(
+          start.port,
+          completed: completed,
+          total: total,
+          entry: entry,
+          phase: 'extract',
+        );
+      },
+    );
+    sendArchiveResult(start.port, null);
+  } catch (error, stack) {
+    sendArchiveError(start.port, error, stack);
+  }
+}
 
 /// The bound an archive exceeded.
 ///
@@ -238,7 +305,13 @@ abstract final class ArchiveSecurity {
 
   /// Reads entry metadata only, so callers can size-check an archive before
   /// extracting anything.
-  static Future<ArchiveInspection> inspect(File input) async {
+  static Future<ArchiveInspection> inspect(File input) =>
+      runArchiveWorker<ArchiveInspection>(
+        entryPoint: _archiveInspectIsolateMain,
+        args: _ArchiveInspectRequest(input.path),
+      );
+
+  static Future<ArchiveInspection> _inspectFile(File input) async {
     final archiveBytes = await input.length();
     final header = await _readHeader(input);
     if (_isZipHeader(header)) {
@@ -310,8 +383,152 @@ abstract final class ArchiveSecurity {
     File input,
     Directory output, {
     ArchiveLimits limits = ArchiveLimits.defaults,
+    ArchiveCancelToken? cancelToken,
+    ArchiveProgressCallback? onProgress,
+  }) => runArchiveWorker<void>(
+    entryPoint: _archiveExtractIsolateMain,
+    args: _ArchiveExtractRequest(
+      kind: _archiveKindZip,
+      inputPath: input.path,
+      outputPath: output.path,
+      limits: limits,
+    ),
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
+
+  static Future<void> extract7z(
+    File input,
+    Directory output, {
+    ArchiveLimits limits = ArchiveLimits.defaults,
+    ArchiveCancelToken? cancelToken,
+    ArchiveProgressCallback? onProgress,
+  }) => runArchiveWorker<void>(
+    entryPoint: _archiveExtractIsolateMain,
+    args: _ArchiveExtractRequest(
+      kind: _archiveKind7z,
+      inputPath: input.path,
+      outputPath: output.path,
+      limits: limits,
+    ),
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
+
+  static Future<void> extract(
+    File input,
+    Directory output, {
+    ArchiveLimits limits = ArchiveLimits.defaults,
+    ArchiveCancelToken? cancelToken,
+    ArchiveProgressCallback? onProgress,
+  }) => runArchiveWorker<void>(
+    entryPoint: _archiveExtractIsolateMain,
+    args: _ArchiveExtractRequest(
+      kind: _archiveKindAuto,
+      inputPath: input.path,
+      outputPath: output.path,
+      limits: limits,
+    ),
+    cancelToken: cancelToken,
+    onProgress: onProgress,
+  );
+
+  /// Extraction core for callers that already own an isolate worker.
+  static Future<void> extractInCurrentIsolate(
+    File input,
+    Directory output, {
+    ArchiveLimits limits = ArchiveLimits.defaults,
+    ArchiveCancelToken? cancelToken,
+    void Function()? checkCancelled,
+    ArchiveProgressCallback? onProgress,
   }) async {
+    void check() {
+      cancelToken?.throwIfCancelled();
+      checkCancelled?.call();
+    }
+
+    check();
+    await _extractWithKind(
+      input,
+      output,
+      kind: _archiveKindAuto,
+      limits: limits,
+      checkCancelled: check,
+      onProgress: (completed, total, entry) {
+        check();
+        onProgress?.call(
+          ArchiveProgress(
+            completed: completed,
+            total: total,
+            entry: entry,
+            phase: 'extract',
+          ),
+        );
+      },
+    );
+    check();
+  }
+
+  static Future<void> _extractWithKind(
+    File input,
+    Directory output, {
+    required int kind,
+    required ArchiveLimits limits,
+    required void Function(int completed, int total, String? entry) onProgress,
+    void Function()? checkCancelled,
+  }) async {
+    checkCancelled?.call();
+    if (kind == _archiveKindZip) {
+      return _extractZipInCurrentIsolate(
+        input,
+        output,
+        limits: limits,
+        checkCancelled: checkCancelled,
+        onProgress: onProgress,
+      );
+    }
+    if (kind == _archiveKind7z) {
+      return _extract7zInCurrentIsolate(
+        input,
+        output,
+        limits: limits,
+        checkCancelled: checkCancelled,
+        onProgress: onProgress,
+      );
+    }
+    final header = await _readHeader(input);
+    checkCancelled?.call();
+    if (_isZipHeader(header)) {
+      return _extractZipInCurrentIsolate(
+        input,
+        output,
+        limits: limits,
+        checkCancelled: checkCancelled,
+        onProgress: onProgress,
+      );
+    }
+    if (_is7zHeader(input.path, header)) {
+      return _extract7zInCurrentIsolate(
+        input,
+        output,
+        limits: limits,
+        checkCancelled: checkCancelled,
+        onProgress: onProgress,
+      );
+    }
+    throw const FormatException('Unsupported archive type');
+  }
+
+  static Future<void> _extractZipInCurrentIsolate(
+    File input,
+    Directory output, {
+    required ArchiveLimits limits,
+    required void Function(int completed, int total, String? entry) onProgress,
+    void Function()? checkCancelled,
+  }) async {
+    checkCancelled?.call();
     final archiveBytes = await input.length();
+    checkCancelled?.call();
     if (archiveBytes > limits.maxArchiveBytes) {
       throw ArchiveLimitException(
         ArchiveLimitKind.archiveFile,
@@ -333,6 +550,7 @@ abstract final class ArchiveSecurity {
       var total = 0;
       var largest = 0;
       for (final entry in directory.fileHeaders) {
+        checkCancelled?.call();
         final target = safeTarget(root, entry.filename);
         if (!seen.add(target)) {
           throw const FormatException('Archive contains duplicate entry names');
@@ -367,9 +585,14 @@ abstract final class ArchiveSecurity {
       );
       stream.position = 0;
       final archive = archive_pkg.ZipDecoder().decodeStream(stream);
+      checkCancelled?.call();
       await output.create(recursive: true);
+      checkCancelled?.call();
+      final entryCount = directory.fileHeaders.length;
+      onProgress(0, entryCount, null);
       try {
         for (var index = 0; index < archive.length; index++) {
+          checkCancelled?.call();
           final entry = archive[index];
           if (!verifiedSizes.containsKey(entry.name)) {
             throw const FormatException(
@@ -383,6 +606,8 @@ abstract final class ArchiveSecurity {
           }
           if (entry.isDirectory) {
             await Directory(target).create(recursive: true);
+            checkCancelled?.call();
+            onProgress(index + 1, entryCount, entry.name);
             continue;
           }
           final expectedSize = verifiedSizes[entry.name] ?? entry.size;
@@ -408,13 +633,16 @@ abstract final class ArchiveSecurity {
               );
             }
           }
-          if (extractedByNative) continue;
-          if (content == null || content.length != expectedSize) {
-            throw const FormatException('Archive entry could not be read');
+          if (!extractedByNative) {
+            if (content == null || content.length != expectedSize) {
+              throw const FormatException('Archive entry could not be read');
+            }
+            final targetFile = File(target);
+            await targetFile.parent.create(recursive: true);
+            await targetFile.writeAsBytes(content, flush: true);
           }
-          final targetFile = File(target);
-          await targetFile.parent.create(recursive: true);
-          await targetFile.writeAsBytes(content, flush: true);
+          checkCancelled?.call();
+          onProgress(index + 1, entryCount, entry.name);
         }
       } finally {
         nativeArchive?.close();
@@ -424,18 +652,23 @@ abstract final class ArchiveSecurity {
     }
   }
 
-  static Future<void> extract7z(
+  static Future<void> _extract7zInCurrentIsolate(
     File input,
     Directory output, {
-    ArchiveLimits limits = ArchiveLimits.defaults,
+    required ArchiveLimits limits,
+    required void Function(int completed, int total, String? entry) onProgress,
+    void Function()? checkCancelled,
   }) async {
+    checkCancelled?.call();
     final archive = seven_zip.SZArchive.open(input.path);
     try {
+      checkCancelled?.call();
       final root = path_utils.canonicalize(output.path);
       final seen = <String>{};
       var total = 0;
       var largest = 0;
       for (var i = 0; i < archive.numFiles; i++) {
+        checkCancelled?.call();
         final entry = archive.getFile(i);
         final target = safeTarget(root, entry.name);
         if (!seen.add(target)) {
@@ -455,6 +688,7 @@ abstract final class ArchiveSecurity {
         }
       }
       final archiveBytes = await input.length();
+      checkCancelled?.call();
       _checkLimits(
         ArchiveInspection(
           entries: archive.numFiles,
@@ -465,15 +699,22 @@ abstract final class ArchiveSecurity {
         limits,
       );
       await output.create(recursive: true);
+      checkCancelled?.call();
+      final entryCount = archive.numFiles;
+      onProgress(0, entryCount, null);
       for (var i = 0; i < archive.numFiles; i++) {
+        checkCancelled?.call();
         final entry = archive.getFile(i);
         final target = safeTarget(root, entry.name);
         _checkExistingPath(root, target);
         if (entry.isDirectory) {
           await Directory(target).create(recursive: true);
+          checkCancelled?.call();
+          onProgress(i + 1, entryCount, entry.name);
           continue;
         }
         await Directory(path_utils.dirname(target)).create(recursive: true);
+        checkCancelled?.call();
         archive.extractToFile(i, target);
         if (FileSystemEntity.typeSync(target, followLinks: false) ==
             FileSystemEntityType.link) {
@@ -483,24 +724,11 @@ abstract final class ArchiveSecurity {
         if (actualLength != entry.size) {
           throw const FormatException('Archive entry size mismatch');
         }
+        checkCancelled?.call();
+        onProgress(i + 1, entryCount, entry.name);
       }
     } finally {
       archive.dispose();
-    }
-  }
-
-  static Future<void> extract(
-    File input,
-    Directory output, {
-    ArchiveLimits limits = ArchiveLimits.defaults,
-  }) async {
-    final header = await _readHeader(input);
-    if (_isZipHeader(header)) {
-      await extractZip(input, output, limits: limits);
-    } else if (_is7zHeader(input.path, header)) {
-      await extract7z(input, output, limits: limits);
-    } else {
-      throw const FormatException('Unsupported archive type');
     }
   }
 }

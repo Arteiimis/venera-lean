@@ -148,9 +148,13 @@ class _ReaderImagesState extends State<_ReaderImages> {
               'showChapterCommentsAtEnd',
             ) ==
             true;
-        return _GalleryMode(
-          key: Key(
-            '${reader.mode.key}_${reader.imagesPerPage}_${reader.twoPageSpread}_${reader.showSingleImageOnFirstPage()}_${reader.imageGroupingOffset}_${reader.imageGroupingAnchor}_${showComments}_$showCommentsAtEnd',
+        // PhotoView repaints on every zoom gesture event; keep the gallery in
+        // its own layer so reader chrome is not repainted with it.
+        return RepaintBoundary(
+          child: _GalleryMode(
+            key: Key(
+              '${reader.mode.key}_${reader.imagesPerPage}_${reader.twoPageSpread}_${reader.showSingleImageOnFirstPage()}_${reader.imageGroupingOffset}_${reader.imageGroupingAnchor}_${showComments}_$showCommentsAtEnd',
+            ),
           ),
         );
       } else {

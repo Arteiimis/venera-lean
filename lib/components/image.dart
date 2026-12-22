@@ -400,6 +400,7 @@ class _AnimatedImageState extends State<AnimatedImage>
 
   @override
   Widget build(BuildContext context) {
+    final ready = imageInfo != null || imageError != null;
     Widget result;
 
     if (imageInfo != null) {
@@ -448,11 +449,10 @@ class _AnimatedImageState extends State<AnimatedImage>
       result = const Center();
     }
 
-    return AnimatedSwitcher(
+    return AnimatedOpacity(
+      opacity: ready ? 1 : 0,
       duration: AppMotion.micro(context),
-      reverseDuration: AppMotion.micro(context),
-      switchInCurve: AppMotion.microCurve,
-      switchOutCurve: AppMotion.reverseCurve,
+      curve: AppMotion.microCurve,
       child: result,
     );
   }

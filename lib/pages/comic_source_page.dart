@@ -12,6 +12,7 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_source/availability.dart';
+import 'package:venera/foundation/home_layout.dart';
 import 'package:venera/foundation/image_provider/reader_image.dart';
 import 'package:venera/foundation/comic_source/source_library.dart';
 import 'package:venera/foundation/log.dart';
@@ -19,6 +20,7 @@ import 'package:venera/foundation/network_favorite_status.dart';
 import 'package:venera/network/app_dio.dart';
 import 'package:venera/network/cookie_jar.dart';
 import 'package:venera/pages/webview.dart';
+import 'package:venera/pages/comic_source_page/source_editor_page.dart';
 import 'package:venera/pages/source_binding_page.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/io.dart';
@@ -534,21 +536,113 @@ class _Body extends StatefulWidget {
 class _BodyState extends State<_Body> {
   var url = "";
 
-  void updateUI() {
-    setState(() {});
+  final _rows = <String, _SourceRowEntry>{};
+  var _order = <String>[];
+  final _orderIndex = <String, int>{};
+
+  void _onSourcesChanged() {
+    if (!mounted) return;
+    if (_syncSources()) setState(() {});
+  }
+
+  bool _syncSources() {
+    final manager = ComicSourceManager();
+    final sources = manager.all();
+    final updates = manager.availableUpdates;
+    final updateStates = manager.updateStates;
+    final libraries = {
+      for (final library in ComicSourceLibraryManager.all())
+        library.id: library,
+    };
+    final nextOrder = <String>[];
+    final nextRows = <String, _SourceRowEntry>{};
+    var changed = false;
+    for (final source in sources) {
+      nextOrder.add(source.key);
+      final snapshot = _snapshotFor(source, updates, updateStates, libraries);
+      final previous = _rows[source.key];
+      if (previous != null && previous.snapshot.sameContent(snapshot)) {
+        nextRows[source.key] = previous;
+        continue;
+      }
+      changed = true;
+      nextRows[source.key] = _SourceRowEntry(
+        snapshot: snapshot,
+        revision: (previous?.revision ?? 0) + 1,
+        widget: _ComicSourceItem(
+          key: ValueKey(source.key),
+          snapshot: snapshot,
+          edit: edit,
+          update: update,
+          delete: delete,
+        ),
+      );
+    }
+    if (!_sameOrder(_order, nextOrder) || _rows.length != nextRows.length) {
+      changed = true;
+    }
+    _rows
+      ..clear()
+      ..addAll(nextRows);
+    _order = nextOrder;
+    _orderIndex
+      ..clear()
+      ..addEntries([
+        for (var i = 0; i < nextOrder.length; i++) MapEntry(nextOrder[i], i),
+      ]);
+    return changed;
+  }
+
+  _SourceRowSnapshot _snapshotFor(
+    ComicSource source,
+    Map<String, String> updates,
+    Map<String, ComicSourceUpdateState> updateStates,
+    Map<String, ComicSourceLibrary> libraries,
+  ) {
+    final newVersion = updates[source.key];
+    return _SourceRowSnapshot(
+      source: source,
+      newVersion: newVersion,
+      hasUpdate:
+          newVersion != null && compareSemVer(newVersion, source.version),
+      updateState: updateStates[source.key],
+      provenanceText: _provenanceText(source, libraries),
+    );
+  }
+
+  String? _provenanceText(
+    ComicSource source,
+    Map<String, ComicSourceLibrary> libraries,
+  ) {
+    final provenance = ComicSourceManager().provenanceFor(source.key);
+    if (provenance?.originId case final originId?) {
+      final origin = libraries[originId];
+      if (origin == null) return "Source library removed".tl;
+      final others = provenance!.libraryIds
+          .where((id) => id != originId)
+          .length;
+      return others == 0
+          ? "From @lib".tlParams({"lib": origin.name})
+          : "From @lib and @n more".tlParams({"lib": origin.name, "n": others});
+    }
+    return null;
   }
 
   @override
   void initState() {
     super.initState();
-    ComicSourceManager().addListener(updateUI);
+    _syncSources();
+    ComicSourceManager().addListener(_onSourcesChanged);
   }
 
   @override
   void dispose() {
+    ComicSourceManager().removeListener(_onSourcesChanged);
     super.dispose();
-    ComicSourceManager().removeListener(updateUI);
   }
+
+  int? _findSourceIndex(Key key) =>
+      key is ValueKey<String> ? _orderIndex[key.value] : null;
 
   @override
   Widget build(BuildContext context) {
@@ -569,23 +663,31 @@ class _BodyState extends State<_Body> {
               message: 'Sort by name'.tl,
               child: IconButton(
                 icon: const Icon(Icons.sort_by_alpha),
-                onPressed: () => ComicSourceManager().sortByName(),
+                onPressed: _sortByName,
               ),
             ),
           ],
         ),
         buildCard(context),
-        for (var source in ComicSource.all())
-          _SliverComicSource(
-            key: ValueKey(source.key),
-            source: source,
-            edit: edit,
-            update: update,
-            delete: delete,
-          ),
+        SliverList.builder(
+          itemCount: _order.length,
+          findChildIndexCallback: _findSourceIndex,
+          itemBuilder: (context, index) => _rows[_order[index]]!.widget,
+        ),
         SliverPadding(padding: EdgeInsets.only(bottom: context.padding.bottom)),
       ],
     );
+  }
+
+  void _sortByName() {
+    final sources = ComicSource.all();
+    final keys = [for (final source in sources) source.key];
+    final names = {
+      for (final source in sources) source.key: source.name.toLowerCase(),
+    };
+    keys.sort((a, b) => names[a]!.compareTo(names[b]!));
+    if (_sameOrder(keys, _order)) return;
+    unawaited(ComicSourceManager().sortByName());
   }
 
   void _showReorderDialog(BuildContext context) {
@@ -628,7 +730,15 @@ class _BodyState extends State<_Body> {
             ),
             FilledButton(
               onPressed: () async {
-                await ComicSourceManager().setOrder(keys);
+                if (!_sameOrder(
+                  keys,
+                  ComicSourceManager()
+                      .all()
+                      .map((source) => source.key)
+                      .toList(),
+                )) {
+                  await ComicSourceManager().setOrder(keys);
+                }
                 if (dialogContext.mounted) Navigator.pop(dialogContext);
               },
               child: Text('Confirm'.tl),
@@ -686,7 +796,7 @@ class _BodyState extends State<_Body> {
       }
     }
     context.to(
-      () => _EditFilePage(source.filePath, () async {
+      () => ComicSourceEditorPage(source.filePath, () async {
         await ComicSourceManager().reload();
         setState(() {});
       }),
@@ -724,52 +834,49 @@ class _BodyState extends State<_Body> {
               },
               onSubmitted: handleAddSource,
             ).paddingHorizontal(16).paddingBottom(8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  icon: const Icon(Icons.library_books_outlined),
-                  label: Text("Source libraries".tl),
-                  onPressed: () =>
-                      context.to(() => const SourceLibrariesPage()),
-                ),
-                FilledButton.tonalIcon(
-                  icon: Icon(Icons.file_open_outlined),
-                  label: Text("Use a config file".tl),
-                  onPressed: _selectFile,
-                ),
-                FilledButton.tonalIcon(
-                  icon: Icon(Icons.help_outline),
-                  label: Text("Help".tl),
-                  onPressed: help,
-                ),
-                const _CheckUpdatesButton(),
-                if (ComicSourceManager().availableUpdates.isNotEmpty)
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                appdata.settings,
+                ComicSourceManager(),
+              ]),
+              builder: (context, _) => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
                   FilledButton.tonalIcon(
-                    icon: const Icon(Icons.system_update_alt),
-                    label: Text("Update all".tl),
-                    onPressed: showSourceUpdateDialog,
+                    icon: const Icon(Icons.library_books_outlined),
+                    label: Text("Source libraries".tl),
+                    onPressed: () =>
+                        context.to(() => const SourceLibrariesPage()),
                   ),
-                ListenableBuilder(
-                  listenable: Listenable.merge([
-                    appdata.settings,
-                    ComicSourceManager(),
-                  ]),
-                  builder: (context, _) =>
-                      ComicSource.all().any(
-                        (source) =>
-                            ComicSourceLibraryManager.isUnbound(source.key),
-                      )
-                      ? FilledButton.tonalIcon(
-                          icon: const Icon(Icons.link),
-                          label: Text('Manual binding'.tl),
-                          onPressed: () =>
-                              context.to(() => const SourceBindingPage()),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
+                  FilledButton.tonalIcon(
+                    icon: Icon(Icons.file_open_outlined),
+                    label: Text("Use a config file".tl),
+                    onPressed: _selectFile,
+                  ),
+                  FilledButton.tonalIcon(
+                    icon: Icon(Icons.help_outline),
+                    label: Text("Help".tl),
+                    onPressed: help,
+                  ),
+                  const _CheckUpdatesButton(),
+                  if (ComicSourceManager().availableUpdates.isNotEmpty)
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.system_update_alt),
+                      label: Text("Update all".tl),
+                      onPressed: showSourceUpdateDialog,
+                    ),
+                  if (ComicSource.all().any(
+                    (source) => ComicSourceLibraryManager.isUnbound(source.key),
+                  ))
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.link),
+                      label: Text('Manual binding'.tl),
+                      onPressed: () =>
+                          context.to(() => const SourceBindingPage()),
+                    ),
+                ],
+              ),
             ).paddingHorizontal(12).paddingVertical(8),
             const TaskStatusText(taskKey: 'source-check').paddingHorizontal(16),
             const TaskStatusText(
@@ -972,7 +1079,16 @@ class SourceLibrariesPage extends StatefulWidget {
 }
 
 class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
-  List<ComicSourceLibrary> get libraries => ComicSourceLibraryManager.all();
+  List<ComicSourceLibrary>? _pendingOrder;
+  var _disposed = false;
+
+  late final _orderSaver = HomeLayoutSaveScheduler(
+    save: _saveLibraryOrder,
+    delay: const Duration(milliseconds: 250),
+  );
+
+  List<ComicSourceLibrary> get libraries =>
+      _pendingOrder ?? ComicSourceLibraryManager.all();
 
   @override
   void initState() {
@@ -986,15 +1102,63 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
 
   @override
   void dispose() {
+    _disposed = true;
     appdata.settings.removeListener(_changed);
+    _orderSaver.dispose();
     super.dispose();
   }
 
+  Future<void> _saveLibraryOrder() {
+    final pending = _pendingOrder;
+    _pendingOrder = null;
+    if (pending != null) {
+      final current = ComicSourceLibraryManager.all();
+      final byId = {for (final library in current) library.id: library};
+      final ordered = <ComicSourceLibrary>[];
+      for (final library in pending) {
+        final currentLibrary = byId.remove(library.id);
+        if (currentLibrary != null) ordered.add(currentLibrary);
+      }
+      ordered.addAll(byId.values);
+      if (!_sameOrder(
+        [for (final library in ordered) library.id],
+        [for (final library in current) library.id],
+      )) {
+        ComicSourceLibraryManager.save(ordered);
+      }
+    }
+    if (!_disposed && mounted) setState(() {});
+    return Future<void>.value();
+  }
+
+  void _flushPendingOrder() {
+    if (_pendingOrder != null) unawaited(_orderSaver.saveNow());
+  }
+
+  void _reorderLibrary(int oldIndex, int newIndex) {
+    final current = libraries;
+    if (oldIndex < 0 || oldIndex >= current.length) return;
+    final next = List<ComicSourceLibrary>.of(current);
+    final item = next.removeAt(oldIndex);
+    next.insert(newIndex.clamp(0, next.length), item);
+    if (_sameOrder(
+      [for (final library in next) library.id],
+      [for (final library in current) library.id],
+    )) {
+      return;
+    }
+    _pendingOrder = next;
+    _orderSaver.schedule();
+    setState(() {});
+  }
+
   void _addLibrary() {
+    _flushPendingOrder();
     _editLibrary();
   }
 
   void _editLibrary([ComicSourceLibrary? library]) {
+    _flushPendingOrder();
     var name = library?.name ?? '';
     var url = library?.url ?? '';
     showAppDialog(
@@ -1034,6 +1198,7 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
                 context.showMessage(message: "Invalid URL".tl);
                 return;
               }
+              _flushPendingOrder();
               if (library == null) {
                 ComicSourceLibraryManager.add(name, url);
               } else {
@@ -1054,6 +1219,7 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
   }
 
   void _removeLibrary(ComicSourceLibrary library) {
+    _flushPendingOrder();
     showConfirmDialog(
       context: context,
       title: "Delete library".tl,
@@ -1061,6 +1227,7 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
         "n": library.name,
       }),
       onConfirm: () {
+        _flushPendingOrder();
         ComicSourceLibraryManager.remove(library.id);
         setState(() {});
       },
@@ -1091,10 +1258,7 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
                     physics: physics,
                     padding: const EdgeInsets.all(12),
                     itemCount: items.length,
-                    onReorderItem: (oldIndex, newIndex) {
-                      ComicSourceLibraryManager.reorder(oldIndex, newIndex);
-                      setState(() {});
-                    },
+                    onReorderItem: _reorderLibrary,
                     itemBuilder: (context, index) {
                       final library = items[index];
                       return ListTile(
@@ -1133,6 +1297,7 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
                           ),
                           onSelected: (value) {
                             if (value == 'toggle') {
+                              _flushPendingOrder();
                               ComicSourceLibraryManager.setEnabled(
                                 library.id,
                                 !library.enabled,
@@ -1422,52 +1587,6 @@ void _addAllPagesWithComicSource(ComicSource source) {
   appdata.saveData();
 }
 
-class _EditFilePage extends StatefulWidget {
-  const _EditFilePage(this.path, this.onExit);
-
-  final String path;
-
-  final void Function() onExit;
-
-  @override
-  State<_EditFilePage> createState() => __EditFilePageState();
-}
-
-class __EditFilePageState extends State<_EditFilePage> {
-  var current = '';
-
-  @override
-  void initState() {
-    super.initState();
-    current = File(widget.path).readAsStringSync();
-  }
-
-  @override
-  void dispose() {
-    File(widget.path).writeAsStringSync(current);
-    widget.onExit();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: Appbar(title: Text("Edit".tl)),
-      body: Column(
-        children: [
-          Container(height: 0.6, color: context.colorScheme.outlineVariant),
-          Expanded(
-            child: CodeEditor(
-              initialValue: current,
-              onChanged: (value) => current = value,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 void showSourceUpdateDialog([Map<String, String>? checkedUpdates]) {
   final current = ComicSourceManager().availableUpdates;
   final updates = checkedUpdates ?? current;
@@ -1597,51 +1716,77 @@ class _CallbackSettingState extends State<_CallbackSetting> {
   }
 }
 
-class _SliverComicSource extends StatefulWidget {
-  const _SliverComicSource({
-    super.key,
+bool _sameOrder(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+class _SourceRowSnapshot {
+  const _SourceRowSnapshot({
     required this.source,
+    required this.newVersion,
+    required this.hasUpdate,
+    required this.updateState,
+    required this.provenanceText,
+  });
+
+  final ComicSource source;
+  final String? newVersion;
+  final bool hasUpdate;
+  final ComicSourceUpdateState? updateState;
+  final String? provenanceText;
+
+  bool sameContent(_SourceRowSnapshot other) =>
+      identical(source, other.source) &&
+      newVersion == other.newVersion &&
+      hasUpdate == other.hasUpdate &&
+      updateState == other.updateState &&
+      provenanceText == other.provenanceText;
+}
+
+class _SourceRowEntry {
+  const _SourceRowEntry({
+    required this.snapshot,
+    required this.revision,
+    required this.widget,
+  });
+
+  final _SourceRowSnapshot snapshot;
+  final int revision;
+  final _ComicSourceItem widget;
+}
+
+class _ComicSourceItem extends StatefulWidget {
+  const _ComicSourceItem({
+    super.key,
+    required this.snapshot,
     required this.edit,
     required this.update,
     required this.delete,
   });
 
-  final ComicSource source;
+  final _SourceRowSnapshot snapshot;
 
   final void Function(ComicSource source) edit;
   final void Function(ComicSource source) update;
   final void Function(ComicSource source) delete;
 
   @override
-  State<_SliverComicSource> createState() => _SliverComicSourceState();
+  State<_ComicSourceItem> createState() => _ComicSourceItemState();
 }
 
-class _SliverComicSourceState extends State<_SliverComicSource> {
-  ComicSource get source => widget.source;
+class _ComicSourceItemState extends State<_ComicSourceItem> {
+  bool _expanded = true;
 
-  String? _provenanceText() {
-    final provenance = ComicSourceManager().provenanceFor(source.key);
-    if (provenance == null) return null;
-    if (provenance.originId != null) {
-      final origin = ComicSourceLibraryManager.find(provenance.originId!);
-      if (origin == null) return "Source library removed".tl;
-      final others = provenance.libraryIds
-          .where((id) => id != provenance.originId)
-          .length;
-      return others == 0
-          ? "From @lib".tlParams({"lib": origin.name})
-          : "From @lib and @n more".tlParams({"lib": origin.name, "n": others});
-    }
-    return null;
-  }
+  ComicSource get source => widget.snapshot.source;
 
   @override
   Widget build(BuildContext context) {
-    var newVersion = ComicSourceManager().availableUpdates[source.key];
-    bool hasUpdate =
-        newVersion != null && compareSemVer(newVersion, source.version);
-    final updateState = ComicSourceManager().updateStates[source.key];
-    final provenanceText = _provenanceText();
+    final snapshot = widget.snapshot;
+    final updateState = snapshot.updateState;
     final stateLabel = switch (updateState) {
       ComicSourceUpdateState.downloading => 'Downloading'.tl,
       ComicSourceUpdateState.parsing => 'Parsing'.tl,
@@ -1653,131 +1798,127 @@ class _SliverComicSourceState extends State<_SliverComicSource> {
       null => null,
     };
 
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverPadding(padding: const EdgeInsets.only(top: 16)),
-        SliverToBoxAdapter(
-          child: ListTile(
-            title: LayoutBuilder(
-              builder: (context, constraints) {
-                return Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: constraints.maxWidth,
-                      ),
-                      child: Text(
-                        source.name,
-                        style: ts.s18,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        ListTile(
+          onTap: () => setState(() => _expanded = !_expanded),
+          title: LayoutBuilder(
+            builder: (context, constraints) {
+              return Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                    child: Text(
+                      source.name,
+                      style: ts.s18,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: context.colorScheme.surfaceContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        source.version,
-                        style: const TextStyle(fontSize: 13),
-                      ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
                     ),
-                    if (hasUpdate)
-                      Tooltip(
-                        message: newVersion,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            "New Version".tl,
-                            style: const TextStyle(fontSize: 13),
-                          ),
+                    decoration: BoxDecoration(
+                      color: context.colorScheme.surfaceContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      source.version,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  if (snapshot.hasUpdate)
+                    Tooltip(
+                      message: snapshot.newVersion ?? '',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: context.colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          "New Version".tl,
+                          style: const TextStyle(fontSize: 13),
                         ),
                       ),
-                    if (stateLabel != null)
-                      Text(
-                        stateLabel,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: updateState == ComicSourceUpdateState.failed
-                              ? context.colorScheme.error
-                              : context.colorScheme.primary,
-                        ),
+                    ),
+                  if (stateLabel != null)
+                    Text(
+                      stateLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: updateState == ComicSourceUpdateState.failed
+                            ? context.colorScheme.error
+                            : context.colorScheme.primary,
                       ),
-                  ],
-                );
-              },
-            ),
-            subtitle: provenanceText == null
-                ? null
-                : Text(
-                    provenanceText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(
-                  message: "Edit".tl,
-                  child: IconButton(
-                    onPressed: updateState == null
-                        ? () => widget.edit(source)
-                        : null,
-                    icon: const Icon(Icons.edit_note),
-                  ),
+                    ),
+                ],
+              );
+            },
+          ),
+          subtitle: snapshot.provenanceText == null
+              ? null
+              : Text(
+                  snapshot.provenanceText!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                Tooltip(
-                  message: "Update".tl,
-                  child: IconButton(
-                    onPressed: () => widget.update(source),
-                    icon: const Icon(Icons.update),
-                  ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Tooltip(
+                message: "Edit".tl,
+                child: IconButton(
+                  onPressed: updateState == null
+                      ? () => widget.edit(source)
+                      : null,
+                  icon: const Icon(Icons.edit_note),
                 ),
-                Tooltip(
-                  message: "Delete".tl,
-                  child: IconButton(
-                    onPressed: updateState == null
-                        ? () => widget.delete(source)
-                        : null,
-                    icon: const Icon(Icons.delete),
-                  ),
+              ),
+              Tooltip(
+                message: "Update".tl,
+                child: IconButton(
+                  onPressed: () => widget.update(source),
+                  icon: const Icon(Icons.update),
                 ),
-              ],
-            ),
+              ),
+              Tooltip(
+                message: "Delete".tl,
+                child: IconButton(
+                  onPressed: updateState == null
+                      ? () => widget.delete(source)
+                      : null,
+                  icon: const Icon(Icons.delete),
+                ),
+              ),
+            ],
           ),
         ),
-        SliverToBoxAdapter(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: context.colorScheme.outlineVariant,
-                  width: 0.6,
-                ),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: context.colorScheme.outlineVariant,
+                width: 0.6,
               ),
             ),
           ),
         ),
-        SliverToBoxAdapter(
-          child: Column(children: buildSourceSettings().toList()),
-        ),
-        SliverToBoxAdapter(child: _SourceCheckTile(source: source)),
-        SliverToBoxAdapter(child: Column(children: _buildAccount().toList())),
+        if (_expanded) ...[
+          Column(children: buildSourceSettings().toList()),
+          _SourceCheckTile(source: source),
+          Column(children: _buildAccount().toList()),
+        ],
       ],
     );
   }

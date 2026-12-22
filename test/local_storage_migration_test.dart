@@ -11,6 +11,8 @@ class _LockedFile implements File {
   @override
   bool existsSync() => actual.existsSync();
   @override
+  Future<bool> exists() => actual.exists();
+  @override
   Future<File> delete({bool recursive = false}) async =>
       throw FileSystemException(
         'File locked by another process',
@@ -29,6 +31,8 @@ class _LockedDirectory implements Directory {
   @override
   bool existsSync() => actual.existsSync();
   @override
+  Future<bool> exists() => actual.exists();
+  @override
   List<FileSystemEntity> listSync({
     bool recursive = false,
     bool followLinks = true,
@@ -36,6 +40,19 @@ class _LockedDirectory implements Directory {
       .listSync(recursive: recursive, followLinks: followLinks)
       .map((e) => e is File ? _LockedFile(e) : e)
       .toList();
+  @override
+  Stream<FileSystemEntity> list({
+    bool recursive = false,
+    bool followLinks = true,
+  }) async* {
+    await for (final entity in actual.list(
+      recursive: recursive,
+      followLinks: followLinks,
+    )) {
+      yield entity is File ? _LockedFile(entity) : entity;
+    }
+  }
+
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

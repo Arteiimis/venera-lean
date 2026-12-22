@@ -71,7 +71,12 @@ class ImageFavoritesProvider
     return image;
   }
 
-  static File _cacheFile(String cacheKey) => File(
+  @visibleForTesting
+  static File Function(String path) fileFactory = File.new;
+
+  static File _file(String path) => fileFactory(path);
+
+  static File _cacheFile(String cacheKey) => _file(
     FilePath.join(
       App.cachePath,
       'image_favorites',
@@ -84,15 +89,15 @@ class ImageFavoritesProvider
 
   Future<void> writeToCache(Uint8List image) async {
     var file = _cacheFile(_diskCacheKey);
-    if (!file.existsSync()) {
-      file.createSync(recursive: true);
+    if (!await file.exists()) {
+      await file.create(recursive: true);
     }
     await file.writeAsBytes(image);
   }
 
   Future<Uint8List?> readFromCache() async {
     var file = _cacheFile(_diskCacheKey);
-    if (!file.existsSync()) {
+    if (!await file.exists()) {
       return null;
     }
     return await file.readAsBytes();
@@ -101,7 +106,7 @@ class ImageFavoritesProvider
   @override
   Future<void> clearDiskCache() async {
     var file = _cacheFile(_diskCacheKey);
-    if (file.existsSync()) {
+    if (await file.exists()) {
       await file.delete();
     }
   }
@@ -118,7 +123,7 @@ class ImageFavoritesProvider
     };
     for (final key in keys) {
       final file = _cacheFile(key);
-      if (file.existsSync()) {
+      if (await file.exists()) {
         await file.delete();
       }
     }
@@ -143,7 +148,7 @@ class ImageFavoritesProvider
       if (page < 1 || page > images.length) {
         return null;
       }
-      return await File(
+      return await _file(
         images[page - 1].replaceFirst('file://', ''),
       ).readAsBytes();
     } on FileSystemException {

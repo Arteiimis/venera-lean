@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:venera/foundation/search_history.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/appdata_writer.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:venera/foundation/reader_orientation_behavior.dart';
 import 'package:venera/utils/data_sync.dart';
@@ -13,7 +15,9 @@ import 'package:venera/utils/init.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/atomic_file.dart';
 
-class Appdata with Init {
+export 'package:venera/foundation/appdata_writer.dart';
+
+class Appdata with Init, WidgetsBindingObserver {
   Appdata._create();
 
   /// Extraction budget in MiB. Owned here because device-specific settings
@@ -42,6 +46,7 @@ class Appdata with Init {
     searchHistory.insert(0, entry.keyword);
     if (searchHistory.length > 50) searchHistory.removeLast();
     _searchProgressDirty = true;
+    _markSearchChanged();
     unawaited(saveData(false));
   }
 
@@ -50,6 +55,7 @@ class Appdata with Init {
     if (index < 0 || page < 1 || searchRecords[index].page == page) return;
     searchRecords[index] = searchRecords[index].atPage(page);
     _searchProgressDirty = true;
+    _markSearchChanged();
     _searchSaveTimer?.cancel();
     _searchSaveTimer = Timer(const Duration(seconds: 2), () {
       _searchSaveTimer = null;
@@ -73,6 +79,7 @@ class Appdata with Init {
     if (!searchRecords.any((e) => e.keyword == entry.keyword)) {
       searchHistory.remove(entry.keyword);
     }
+    _markSearchChanged();
     saveData();
   }
 
@@ -81,6 +88,7 @@ class Appdata with Init {
     _searchSaveTimer = null;
     _searchProgressDirty = false;
     searchRecords = SearchHistoryEntry.decode(value);
+    _markSearchChanged();
   }
 
   static final _invalidSetting = Object();
@@ -141,9 +149,23 @@ class Appdata with Init {
   }
 
   /// Rapid saves share one delayed write so a burst of setting changes only
-  /// encodes and replaces each file once. The delay is short enough that
-  /// callers awaiting the returned future still observe the write promptly.
+  /// encodes and replaces each file once. Callers awaiting the returned future
+  /// still wait for the write, and [_maxSaveDelay] bounds a continuous stream
+  /// of changes that would otherwise keep resetting the timer.
   static const _writeDebounce = Duration(milliseconds: 50);
+
+  /// Reader fields accumulate during chapter and spread navigation. A longer
+  /// window coalesces those writes without delaying other settings; lifecycle
+  /// changes and [flushPendingWrites] still drain them.
+  static const _highFrequencyDebounce = Duration(milliseconds: 200);
+  static const _maxSaveDelay = Duration(milliseconds: 500);
+
+  static const _highFrequencySettingKeys = {
+    'comicSpecificSettings',
+    'readerSpreadOverrides',
+    'detectedChapterReadingOrder',
+    'comicSourceProvenance',
+  };
 
   /// Every file write goes through this chain so that the atomic replaces
   /// never interleave and callers can wait for all queued writes. The chain
@@ -152,8 +174,22 @@ class Appdata with Init {
   /// being pumped.
   Future<void>? _writeChain;
   Timer? _saveTimer;
+  Timer? _maxSaveTimer;
   Completer<void>? _pendingBatch;
   bool _pendingSync = false;
+  _QueuedAppDataWrite? _queuedAppDataWrite;
+
+  /// Last digests known to be on disk. Not updated when a write throws, so a
+  /// later save or flush retries the same snapshot instead of skipping it.
+  _PersistedAppData? _persisted;
+  bool _dirty = false;
+  bool _dirtySync = false;
+  int _activeAppDataWrites = 0;
+  int _scheduledSettingsVersion = -1;
+  int _scheduledSearchVersion = -1;
+  int _searchChangeVersion = 0;
+  bool _searchChangedSinceFlush = false;
+  bool _lifecycleObserved = false;
 
   /// Tail of the latest enqueued write, so a flushing caller can wait for
   /// every write that was already queued rather than only the last one.
@@ -164,6 +200,40 @@ class Appdata with Init {
 
   @visibleForTesting
   int debugWriteCount = 0;
+
+  /// Files actually replaced; unchanged snapshots are skipped.
+  @visibleForTesting
+  int debugPersistCount = 0;
+
+  @visibleForTesting
+  AppDataWriteExecutor? debugWriteExecutor;
+
+  @visibleForTesting
+  bool debugUseIsolateWriter = true;
+
+  void _markSearchChanged() {
+    _searchChangedSinceFlush = true;
+    _searchChangeVersion++;
+  }
+
+  void _ensureLifecycleObserver() {
+    if (_lifecycleObserved) return;
+    try {
+      WidgetsBinding.instance.addObserver(this);
+      _lifecycleObserved = true;
+    } catch (_) {
+      // ignore: empty_catches
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(flushPendingWrites());
+    }
+  }
 
   Future<void> _enqueueWrite(Future<void> Function() write) {
     return Zone.root.run(() {
@@ -182,110 +252,190 @@ class Appdata with Init {
   /// stay serialized so a call arriving during a write runs after it.
   Future<void> saveData([bool sync = true]) {
     debugSaveCallCount++;
+    _dirty = true;
     if (sync) _pendingSync = true;
     // Created in the caller's zone so an error completes the future there
     // instead of surfacing as an uncaught root-zone error.
     final batch = _pendingBatch ??= Completer<void>();
     final future = batch.future;
     future.then<void>((_) {}, onError: (Object _) {});
-    _saveTimer?.cancel();
-    _saveTimer = Timer(_writeDebounce, _flushPendingSave);
+    _ensureLifecycleObserver();
+    final settingsVersion = settings._changeVersion;
+    final searchVersion = _searchChangeVersion;
+    final changed =
+        settingsVersion != _scheduledSettingsVersion ||
+        searchVersion != _scheduledSearchVersion;
+    if (_saveTimer == null || changed) {
+      _saveTimer?.cancel();
+      _saveTimer = Timer(_nextSaveDelay(), _flushPendingSave);
+      _scheduledSettingsVersion = settingsVersion;
+      _scheduledSearchVersion = searchVersion;
+    }
+    _maxSaveTimer ??= Timer(_maxSaveDelay, () {
+      _maxSaveTimer = null;
+      _flushPendingSave();
+    });
     return future;
+  }
+
+  Duration _nextSaveDelay() {
+    final keys = settings._changedKeys;
+    if (!_searchChangedSinceFlush &&
+        keys.isNotEmpty &&
+        keys.every(_highFrequencySettingKeys.contains)) {
+      return _highFrequencyDebounce;
+    }
+    return _writeDebounce;
   }
 
   void _flushPendingSave() {
     _saveTimer?.cancel();
     _saveTimer = null;
+    _maxSaveTimer?.cancel();
+    _maxSaveTimer = null;
     final batch = _pendingBatch;
     if (batch == null) return;
     _pendingBatch = null;
     final sync = _pendingSync;
     _pendingSync = false;
+    settings._changedKeys.clear();
+    _searchChangedSinceFlush = false;
+    final queued = _queuedAppDataWrite;
+    if (queued != null) {
+      queued.sync |= sync;
+      queued.batches.add(batch);
+      return;
+    }
+    final job = _QueuedAppDataWrite(sync, [batch]);
+    _enqueueAppDataJob(job);
+  }
+
+  void _enqueueAppDataJob(_QueuedAppDataWrite job) {
+    _queuedAppDataWrite = job;
     _pendingSave = Zone.root.run(() {
-      final write = _enqueueWrite(() => _writeData(sync));
+      final write = _enqueueWrite(() => _runQueuedAppDataWrite(job));
       final handled = write.then<void>((_) {}, onError: (Object _) {});
       write.then(
         (_) {
-          if (!batch.isCompleted) batch.complete();
+          for (final pending in job.batches) {
+            if (!pending.isCompleted) pending.complete();
+          }
         },
         onError: (Object error, StackTrace stack) {
-          if (!batch.isCompleted) batch.completeError(error, stack);
+          for (final pending in job.batches) {
+            if (!pending.isCompleted) pending.completeError(error, stack);
+          }
         },
       );
       return handled;
     });
   }
 
+  Future<void> _runQueuedAppDataWrite(_QueuedAppDataWrite job) async {
+    _activeAppDataWrites++;
+    if (identical(_queuedAppDataWrite, job)) _queuedAppDataWrite = null;
+    try {
+      await _writeData(job.sync);
+    } catch (error, stack) {
+      try {
+        Log.error("Appdata", "Failed to write app data: $error", stack);
+      } catch (_) {
+        // ignore: empty_catches
+      }
+      rethrow;
+    } finally {
+      _activeAppDataWrites--;
+    }
+  }
+
   /// Writes any queued save immediately instead of waiting for the debounce
-  /// window, and completes after the batch has reached disk.
+  /// window, and completes after the batch has reached disk. A failed write
+  /// that is still dirty is retried once per call.
   @visibleForTesting
   Future<void> flushPendingWrites() {
     _flushPendingSave();
+    if (_pendingBatch == null &&
+        _queuedAppDataWrite == null &&
+        _activeAppDataWrites == 0 &&
+        _dirty) {
+      final retrySync = _dirtySync;
+      _dirty = false;
+      _dirtySync = false;
+      _enqueueAppDataJob(_QueuedAppDataWrite(retrySync, []));
+    }
     return _pendingSave;
   }
 
   Future<void> _writeData(bool sync) async {
     debugWriteCount++;
-    var json = toJson();
-    var data = jsonEncode(json);
-    var syncJson = _buildSyncJson(json);
-    var data4sync = jsonEncode(syncJson);
-    var file = File(FilePath.join(App.dataPath, 'appdata.json'));
-    var file4sync = File(FilePath.join(App.dataPath, 'syncdata.json'));
-    await Future.wait([
-      atomicWriteString(file, data),
-      atomicWriteString(file4sync, data4sync),
-    ]);
-    if (sync) {
+    final shouldSync = sync || _pendingSync;
+    if (shouldSync) _pendingSync = false;
+    final dataPath = App.dataPath;
+    final json = toJson();
+    final snapshot = AppDataSnapshot(
+      dataPath: dataPath,
+      json: _snapshotJson(json),
+      baseDisabledSyncFields: _disableSync,
+      readerScopedSettingContainers: _readerScopedSettingContainers,
+      previousAppDigest: _persisted?.dataPath == dataPath
+          ? _persisted!.appDigest
+          : null,
+      previousSyncDigest: _persisted?.dataPath == dataPath
+          ? _persisted!.syncDigest
+          : null,
+    );
+    final executor =
+        debugWriteExecutor ??
+        (debugUseIsolateWriter
+            ? writeAppDataSnapshot
+            : writeAppDataSnapshotInline);
+    final AppDataWriteResult result;
+    try {
+      result = await executor(snapshot);
+    } catch (_) {
+      _dirty = true;
+      if (shouldSync) _dirtySync = true;
+      rethrow;
+    }
+    _persisted = _PersistedAppData(
+      dataPath,
+      result.appDigest,
+      result.syncDigest,
+    );
+    if (result.wroteAppData) debugPersistCount++;
+    if (result.wroteSyncData) debugPersistCount++;
+    if (_pendingBatch == null && _queuedAppDataWrite == null) {
+      _dirty = false;
+      _dirtySync = false;
+    }
+    if (shouldSync && result.changed) {
       DataSync().uploadData();
     }
   }
 
-  Map<String, dynamic> _buildSyncJson(Map<String, dynamic> json) {
-    final settings = json['settings'];
-    final rawSettings = settings is Map ? settings : const <dynamic, dynamic>{};
-    final customDisableSync = splitField(
-      rawSettings['disableSyncFields']?.toString() ?? '',
-    );
-    final disabledFields = {..._disableSync, ...customDisableSync}.toList();
-    return {
-      for (final entry in json.entries)
-        entry.key: entry.key == 'settings'
-            ? _copySyncSettings(rawSettings, disabledFields)
-            : entry.value,
+  Map<String, dynamic> _snapshotJson(Map<String, dynamic> json) {
+    final rawSettings = json['settings'];
+    final history = json['searchHistory'];
+    final records = json['searchRecords'];
+    return <String, dynamic>{
+      ...json,
+      'settings': rawSettings is Map
+          ? Map<String, dynamic>.from(rawSettings)
+          : rawSettings,
+      'searchHistory': history is List ? List<String>.from(history) : history,
+      'searchRecords': records is List
+          ? [
+              for (final record in records)
+                record is Map ? Map<String, dynamic>.from(record) : record,
+            ]
+          : records,
     };
-  }
-
-  Map<String, dynamic> _copySyncSettings(
-    Map rawSettings,
-    List<String> disabledFields,
-  ) {
-    final copy = <String, dynamic>{};
-    for (final entry in rawSettings.entries) {
-      if (entry.key is! String) continue;
-      final key = entry.key as String;
-      final value = entry.value;
-      if (_readerScopedSettingContainers.contains(key) && value is Map) {
-        final container = <String, dynamic>{};
-        for (final scoped in value.entries) {
-          if (scoped.key is! String) continue;
-          final scopedValue = scoped.value;
-          container[scoped.key as String] = scopedValue is Map
-              ? Map<String, dynamic>.from(scopedValue)
-              : scopedValue;
-        }
-        copy[key] = container;
-      } else {
-        copy[key] = value;
-      }
-    }
-    _removeSyncDisabledFields(copy, disabledFields);
-    return copy;
   }
 
   void removeSearchHistory(String keyword) {
     searchHistory.remove(keyword);
     searchRecords.removeWhere((e) => e.keyword == keyword);
+    _markSearchChanged();
     saveData();
   }
 
@@ -308,6 +458,7 @@ class Appdata with Init {
   void restoreMemorySnapshot(Map<String, dynamic> snapshot) {
     settings._restoreSnapshot(Map<String, dynamic>.from(snapshot['settings']));
     searchHistory = List<String>.from(snapshot['searchHistory']);
+    _markSearchChanged();
     _restoreSearchRecords(snapshot['searchRecords']);
   }
 
@@ -463,6 +614,7 @@ class Appdata with Init {
           .where((value) => value.length <= 4096)
           .take(50)
           .toList();
+      _markSearchChanged();
     }
     if (data.containsKey('searchRecords')) {
       _restoreSearchRecords(data['searchRecords']);
@@ -574,10 +726,27 @@ class Appdata with Init {
 
 final appdata = Appdata._create();
 
+class _QueuedAppDataWrite {
+  _QueuedAppDataWrite(this.sync, this.batches);
+
+  bool sync;
+  final List<Completer<void>> batches;
+}
+
+class _PersistedAppData {
+  const _PersistedAppData(this.dataPath, this.appDigest, this.syncDigest);
+
+  final String dataPath;
+  final String appDigest;
+  final String syncDigest;
+}
+
 class Settings with ChangeNotifier {
   Settings._create();
 
   final Map<String, _SettingsKeyNotifier> _keyNotifiers = {};
+  final Set<String> _changedKeys = <String>{};
+  int _changeVersion = 0;
 
   _SettingsKeyNotifier _keyNotifier(String key) =>
       _keyNotifiers.putIfAbsent(key, _SettingsKeyNotifier.new);
@@ -591,6 +760,11 @@ class Settings with ChangeNotifier {
     _keyNotifiers[key]?.notifyListeners();
   }
 
+  void _recordChange(String key) {
+    _changedKeys.add(key);
+    _changeVersion++;
+  }
+
   void _restoreSnapshot(Map<String, dynamic> snapshot) {
     final previous = Map<String, dynamic>.from(_data);
     _data
@@ -598,6 +772,7 @@ class Settings with ChangeNotifier {
       ..addAll(snapshot);
     for (final key in {...previous.keys, ...snapshot.keys}) {
       if (!_settingsValueEquals(previous[key], snapshot[key])) {
+        _recordChange(key);
         _notifyKeyChanged(key);
       }
     }
@@ -703,16 +878,17 @@ class Settings with ChangeNotifier {
   operator []=(String key, dynamic value) {
     final previous = _data[key];
     _data[key] = value;
+    final changed = !_settingsValueEquals(previous, value);
+    if (changed) _recordChange(key);
     if (key != "dataVersion") {
-      if (!_settingsValueEquals(previous, value)) {
-        _notifyKeyChanged(key);
-      }
+      if (changed) _notifyKeyChanged(key);
       notifyListeners();
     }
   }
 
   void remove(String key) {
     if (_data.remove(key) != null) {
+      _recordChange(key);
       _notifyKeyChanged(key);
       notifyListeners();
     }
@@ -751,15 +927,34 @@ class Settings with ChangeNotifier {
     String key,
     dynamic value,
   ) {
-    (_data['comicSpecificSettings'] as Map<String, dynamic>).putIfAbsent(
-      "$comicId@$sourceKey",
-      () => <String, dynamic>{},
-    )[key] = value;
+    final scopedKey = "$comicId@$sourceKey";
+    final existing = _data['comicSpecificSettings'];
+    final rawScoped = existing is Map ? existing[scopedKey] : null;
+    final existingScoped = rawScoped is Map ? rawScoped : null;
+    final hadKey = existingScoped != null && existingScoped.containsKey(key);
+    final changed =
+        !hadKey || !_settingsValueEquals(existingScoped[key], value);
+    if (changed) {
+      final container = existing is Map
+          ? Map<String, dynamic>.from(existing)
+          : <String, dynamic>{};
+      final scoped = existingScoped != null
+          ? Map<String, dynamic>.from(existingScoped)
+          : <String, dynamic>{};
+      scoped[key] = value;
+      container[scopedKey] = scoped;
+      _data['comicSpecificSettings'] = container;
+      _recordChange('comicSpecificSettings');
+      _notifyKeyChanged('comicSpecificSettings');
+    }
     notifyListeners();
   }
 
   void resetComicReaderSettings(String key) {
-    (_data['comicSpecificSettings'] as Map).remove(key);
+    if ((_data['comicSpecificSettings'] as Map).remove(key) != null) {
+      _recordChange('comicSpecificSettings');
+      _notifyKeyChanged('comicSpecificSettings');
+    }
     notifyListeners();
   }
 
@@ -784,11 +979,28 @@ class Settings with ChangeNotifier {
   }
 
   void setDeviceReaderSetting(String key, dynamic value) {
+    final previousDeviceId = _data['deviceId'] as String;
     var deviceId = _getOrCreateDeviceId();
-    (_data['deviceSpecificSettings'] as Map<String, dynamic>).putIfAbsent(
-      deviceId,
-      () => <String, dynamic>{},
-    )[key] = value;
+    final existing = _data['deviceSpecificSettings'];
+    final rawScoped = existing is Map ? existing[deviceId] : null;
+    final existingScoped = rawScoped is Map ? rawScoped : null;
+    final hadKey = existingScoped != null && existingScoped.containsKey(key);
+    final changed =
+        !hadKey || !_settingsValueEquals(existingScoped[key], value);
+    if (changed) {
+      final container = existing is Map
+          ? Map<String, dynamic>.from(existing)
+          : <String, dynamic>{};
+      final scoped = existingScoped != null
+          ? Map<String, dynamic>.from(existingScoped)
+          : <String, dynamic>{};
+      scoped[key] = value;
+      container[deviceId] = scoped;
+      _data['deviceSpecificSettings'] = container;
+      _recordChange('deviceSpecificSettings');
+      _notifyKeyChanged('deviceSpecificSettings');
+    }
+    if (previousDeviceId != deviceId) _notifyKeyChanged('deviceId');
     notifyListeners();
   }
 
@@ -797,7 +1009,10 @@ class Settings with ChangeNotifier {
     if (deviceId.isEmpty) {
       return;
     }
-    (_data['deviceSpecificSettings'] as Map).remove(deviceId);
+    if ((_data['deviceSpecificSettings'] as Map).remove(deviceId) != null) {
+      _recordChange('deviceSpecificSettings');
+      _notifyKeyChanged('deviceSpecificSettings');
+    }
     notifyListeners();
   }
 
@@ -808,6 +1023,7 @@ class Settings with ChangeNotifier {
     }
     var id = const Uuid().v4();
     _data['deviceId'] = id;
+    _recordChange('deviceId');
     return id;
   }
 

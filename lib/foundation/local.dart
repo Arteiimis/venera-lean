@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show ChangeNotifier;
 import 'package:flutter_saf/flutter_saf.dart';
 import 'package:path/path.dart' as path_utils;
@@ -129,7 +130,7 @@ class LocalComic with HistoryMixin implements Comic {
     return [baseDir];
   }
 
-  bool get isMissing => !Directory(baseDir).existsSync();
+  Future<bool> get isMissing async => !await Directory(baseDir).exists();
 
   @override
   String get description => descriptionText;
@@ -255,6 +256,13 @@ class _LocalMetadata {
   const _LocalMetadata({this.title, this.author, this.description, this.tags});
 }
 
+class _CachedImageListing {
+  const _CachedImageListing(this.urls, this.modified);
+
+  final List<String> urls;
+  final DateTime? modified;
+}
+
 class LocalManager with ChangeNotifier {
   static LocalManager? _instance;
 
@@ -274,6 +282,86 @@ class LocalManager with ChangeNotifier {
   bool _changingPath = false;
 
   Directory get directory => Directory(path);
+
+  static const int _maxFindCacheEntries = 1024;
+  static const int _maxImageCacheEntries = 64;
+  final Map<(String, int), LocalComic?> _findCache = {};
+  final Map<(String, int, String), _CachedImageListing> _imageCache = {};
+  final Map<(String, int, String), Future<_CachedImageListing>> _imageLoads =
+      {};
+  int _imageCacheGeneration = 0;
+
+  @visibleForTesting
+  int debugFindQueries = 0;
+
+  @visibleForTesting
+  int debugImageDirectoryLists = 0;
+
+  @visibleForTesting
+  int debugImageDirectoryStats = 0;
+
+  void _invalidateFindCache(String id, ComicType type) {
+    _findCache.remove((id, type.value));
+  }
+
+  void _invalidateImageCache(String id, ComicType type) {
+    _imageCacheGeneration++;
+    _imageCache.removeWhere((key, _) => key.$1 == id && key.$2 == type.value);
+    _imageLoads.removeWhere((key, _) => key.$1 == id && key.$2 == type.value);
+  }
+
+  void _invalidateComicCaches(String id, ComicType type) {
+    _invalidateFindCache(id, type);
+    _invalidateImageCache(id, type);
+  }
+
+  void _clearImageCache() {
+    _imageCacheGeneration++;
+    _imageCache.clear();
+    _imageLoads.clear();
+  }
+
+  void _clearLocalCaches() {
+    _findCache.clear();
+    _clearImageCache();
+  }
+
+  void _putFindCache((String, int) key, LocalComic? comic) {
+    _findCache.remove(key);
+    if (_findCache.length >= _maxFindCacheEntries) {
+      _findCache.remove(_findCache.keys.first);
+    }
+    _findCache[key] = comic;
+  }
+
+  void _putImageCache((String, int, String) key, _CachedImageListing listing) {
+    if (listing.modified == null) return;
+    _imageCache.remove(key);
+    if (_imageCache.length >= _maxImageCacheEntries) {
+      _imageCache.remove(_imageCache.keys.first);
+    }
+    _imageCache[key] = listing;
+  }
+
+  Future<FileStat?> _statImageDirectory(Directory directory) async {
+    debugImageDirectoryStats++;
+    try {
+      return await directory.stat();
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  Future<void> _deleteDirectoryContents(Directory directory) async {
+    if (!await directory.exists()) return;
+    await for (final child in directory.list()) {
+      try {
+        await child.delete(recursive: true);
+      } on FileSystemException {
+        if (await child.exists()) rethrow;
+      }
+    }
+  }
 
   Future<void> _checkNoMedia() async {
     if (App.isAndroid) {
@@ -317,11 +405,12 @@ class LocalManager with ChangeNotifier {
         newPath,
       );
       path = newPath;
+      _clearLocalCaches();
       notifyListeners();
       // The new location is committed. A locked old file on Windows must not
       // leave the running app pointing at a partially deleted old directory.
       try {
-        await oldDirectory.deleteContents(recursive: true);
+        await _deleteDirectoryContents(oldDirectory);
       } catch (error, stack) {
         Log.warning(
           'IO',
@@ -348,8 +437,8 @@ class LocalManager with ChangeNotifier {
       }
     } else if (App.isIOS) {
       var oldPath = FilePath.join(App.dataPath, 'local');
-      if (Directory(oldPath).existsSync() &&
-          Directory(oldPath).listSync().isNotEmpty) {
+      final old = Directory(oldPath);
+      if (await old.exists() && !(await old.list().isEmpty)) {
         return oldPath;
       } else {
         var directory = await getApplicationDocumentsDirectory();
@@ -376,6 +465,7 @@ class LocalManager with ChangeNotifier {
       );
       path = await findDefaultPath();
       await _persistPath();
+      _clearLocalCaches();
     }
   }
 
@@ -394,6 +484,7 @@ class LocalManager with ChangeNotifier {
     } catch (_) {
       _initializing = null;
       isInitialized = false;
+      _clearLocalCaches();
       try {
         _db.close();
       } catch (_) {}
@@ -427,6 +518,7 @@ class LocalManager with ChangeNotifier {
 
   Future<void> _initInternal() async {
     if (isInitialized) return;
+    _clearLocalCaches();
     final dbPath = '${App.dataPath}/local.db';
     _db = await openAppDatabaseWithRecovery(
       path: dbPath,
@@ -558,6 +650,10 @@ class LocalManager with ChangeNotifier {
         comic.managedByApp ? 1 : 0,
       ],
     );
+    _invalidateComicCaches(id ?? comic.id, comic.comicType);
+    if (id != null && id != comic.id) {
+      _invalidateComicCaches(comic.id, comic.comicType);
+    }
     notifyListeners();
   }
 
@@ -566,6 +662,7 @@ class LocalManager with ChangeNotifier {
       id,
       comicType.value,
     ]);
+    _invalidateComicCaches(id, comicType);
     notifyListeners();
   }
 
@@ -602,6 +699,7 @@ class LocalManager with ChangeNotifier {
         comicType.value,
       ],
     );
+    _invalidateFindCache(id, comicType);
   }
 
   void setStats(
@@ -623,6 +721,7 @@ class LocalManager with ChangeNotifier {
         comicType.value,
       ],
     );
+    _invalidateFindCache(id, comicType);
   }
 
   /// Drops measurements after a compression pass replaced pages; the next
@@ -635,6 +734,7 @@ class LocalManager with ChangeNotifier {
       'WHERE id = ? AND comic_type = ?;',
       [comic.id, comic.comicType.value],
     );
+    _invalidateComicCaches(comic.id, comic.comicType);
     notifyListeners();
   }
 
@@ -688,14 +788,18 @@ class LocalManager with ChangeNotifier {
   }
 
   LocalComic? find(String id, ComicType comicType) {
+    final key = (id, comicType.value);
+    if (_findCache.containsKey(key)) {
+      return _findCache[key];
+    }
+    debugFindQueries++;
     final res = _db.select(
       'SELECT * FROM comics WHERE id = ? AND comic_type = ?;',
       [id, comicType.value],
     );
-    if (res.isEmpty) {
-      return null;
-    }
-    return LocalComic.fromRow(res.first);
+    final comic = res.isEmpty ? null : LocalComic.fromRow(res.first);
+    _putFindCache(key, comic);
+    return comic;
   }
 
   @override
@@ -707,6 +811,7 @@ class LocalManager with ChangeNotifier {
   void close() {
     _sizeGeneration++;
     _sizeQueue = Future<void>.value();
+    _clearLocalCaches();
     if (!isInitialized) return;
     _db.close();
     isInitialized = false;
@@ -756,6 +861,8 @@ class LocalManager with ChangeNotifier {
   }
 
   Future<LocalRefreshResult> refresh({bool Function()? isCanceled}) async {
+    // A scan may add, rename or remove pages without touching the database.
+    _clearImageCache();
     final root = Directory(path);
     if (!await root.exists()) {
       return const LocalRefreshResult(0, 0, 0, true);
@@ -767,24 +874,18 @@ class LocalManager with ChangeNotifier {
       for (final comic in getComics(LocalSortType.timeDesc))
         path_utils.canonicalize(comic.baseDir): comic,
     };
-    await for (final entity in root.list()) {
+    await for (final entity in root.list(followLinks: false)) {
       if (isCanceled?.call() == true) {
+        _clearImageCache();
         return LocalRefreshResult(discovered, updated, missing, true);
       }
-      if (entity is! Directory ||
-          FileSystemEntity.typeSync(entity.path, followLinks: false) ==
-              FileSystemEntityType.link) {
-        continue;
-      }
+      if (entity is! Directory) continue;
       final canonical = path_utils.canonicalize(entity.path);
       final existing = known[canonical];
       final imageFiles = await _imageFiles(entity);
       final chapterDirs = <Directory>[];
-      await for (final child in entity.list()) {
-        if (child is Directory &&
-            FileSystemEntity.typeSync(child.path, followLinks: false) !=
-                FileSystemEntityType.link &&
-            (await _imageFiles(child)).isNotEmpty) {
+      await for (final child in entity.list(followLinks: false)) {
+        if (child is Directory && (await _imageFiles(child)).isNotEmpty) {
           chapterDirs.add(child);
         }
       }
@@ -823,8 +924,9 @@ class LocalManager with ChangeNotifier {
       discovered++;
     }
     for (final comic in known.values) {
-      if (comic.isMissing) missing++;
+      if (await comic.isMissing) missing++;
     }
+    _clearImageCache();
     notifyListeners();
     return LocalRefreshResult(discovered, updated, missing, false);
   }
@@ -832,15 +934,13 @@ class LocalManager with ChangeNotifier {
   /// Rebuilds the stored metadata of one comic after its files changed on
   /// disk, for example when a transcode pass renamed its pages.
   Future<LocalComic?> refreshComic(LocalComic existing) async {
+    _invalidateImageCache(existing.id, existing.comicType);
     final entity = Directory(existing.baseDir);
     if (!await entity.exists()) return null;
     final imageFiles = await _imageFiles(entity);
     final chapterDirs = <Directory>[];
-    await for (final child in entity.list()) {
-      if (child is Directory &&
-          FileSystemEntity.typeSync(child.path, followLinks: false) !=
-              FileSystemEntityType.link &&
-          (await _imageFiles(child)).isNotEmpty) {
+    await for (final child in entity.list(followLinks: false)) {
+      if (child is Directory && (await _imageFiles(child)).isNotEmpty) {
         chapterDirs.add(child);
       }
     }
@@ -1090,6 +1190,42 @@ class LocalManager with ChangeNotifier {
       cid = getChapterDirectoryName(cid);
       directory = Directory(FilePath.join(directory.path, cid));
     }
+    final key = (id, type.value, directory.path);
+    final generation = _imageCacheGeneration;
+    final cached = _imageCache[key];
+    if (cached != null) {
+      final stat = await _statImageDirectory(directory);
+      if (generation == _imageCacheGeneration &&
+          stat != null &&
+          stat.modified == cached.modified) {
+        return List.of(cached.urls);
+      }
+      if (generation == _imageCacheGeneration) {
+        _imageCache.remove(key);
+      }
+    }
+    final pending = _imageLoads[key];
+    if (pending != null) {
+      return List.of((await pending).urls);
+    }
+    final future = _readImageListing(directory);
+    _imageLoads[key] = future;
+    try {
+      final listing = await future;
+      if (generation == _imageCacheGeneration) {
+        _putImageCache(key, listing);
+      }
+      return List.of(listing.urls);
+    } finally {
+      if (identical(_imageLoads[key], future)) {
+        _imageLoads.remove(key);
+      }
+    }
+  }
+
+  Future<_CachedImageListing> _readImageListing(Directory directory) async {
+    debugImageDirectoryLists++;
+    final statFuture = _statImageDirectory(directory);
     var files = <File>[];
     await for (var entity in directory.list()) {
       if (entity is File) {
@@ -1109,7 +1245,11 @@ class LocalManager with ChangeNotifier {
       }
     }
     files.sort((a, b) => naturalCompare(a.name, b.name));
-    return files.map((e) => "file://${e.path}").toList();
+    final urls = [for (final file in files) "file://${file.path}"];
+    final stat = await statFuture;
+    // SAF providers may not refresh a directory's modified time; app
+    // mutations and refresh() invalidate this cache explicitly instead.
+    return _CachedImageListing(urls, stat?.modified);
   }
 
   bool isDownloaded(
@@ -1266,28 +1406,52 @@ class LocalManager with ChangeNotifier {
     var file = File(FilePath.join(App.dataPath, 'downloading_tasks.json'));
     if (file.existsSync()) {
       try {
-        var tasks = jsonDecode(file.readAsStringSync());
-        if (tasks is! Iterable) {
-          throw const FormatException('Invalid task list');
-        }
-        for (var e in tasks) {
-          if (e is! Map<String, dynamic>) continue;
-          try {
-            var task = DownloadTask.fromJson(e);
-            if (task != null) {
-              downloadingTasks.add(task);
-              task.trackBackgroundTask(queued: true);
-            }
-          } catch (taskError, taskStack) {
-            Log.error(
-              "LocalManager",
-              "Failed to restore one download task: $taskError",
-              taskStack,
-            );
-          }
-        }
+        _applyRestoredDownloadingTasks(jsonDecode(file.readAsStringSync()));
       } catch (e) {
         Log.error("LocalManager", "Failed to restore downloading tasks: $e");
+      }
+    }
+  }
+
+  Future<void> restoreDownloadingTasksAsync() async {
+    final path = FilePath.join(App.dataPath, 'downloading_tasks.json');
+    List<Object?> loaded;
+    try {
+      loaded = await Isolate.run(() async {
+        final file = File(path);
+        if (!await file.exists()) return const <Object?>[false, null];
+        return <Object?>[true, jsonDecode(await file.readAsString())];
+      });
+    } catch (e) {
+      Log.error("LocalManager", "Failed to restore downloading tasks: $e");
+      return;
+    }
+    if (loaded[0] != true) return;
+    try {
+      _applyRestoredDownloadingTasks(loaded[1]);
+    } catch (e) {
+      Log.error("LocalManager", "Failed to restore downloading tasks: $e");
+    }
+  }
+
+  void _applyRestoredDownloadingTasks(Object? tasks) {
+    if (tasks is! Iterable) {
+      throw const FormatException('Invalid task list');
+    }
+    for (var e in tasks) {
+      if (e is! Map<String, dynamic>) continue;
+      try {
+        var task = DownloadTask.fromJson(e);
+        if (task != null) {
+          downloadingTasks.add(task);
+          task.trackBackgroundTask(queued: true);
+        }
+      } catch (taskError, taskStack) {
+        Log.error(
+          "LocalManager",
+          "Failed to restore one download task: $taskError",
+          taskStack,
+        );
       }
     }
   }
@@ -1311,9 +1475,25 @@ class LocalManager with ChangeNotifier {
   }
 
   void deleteComic(LocalComic c, [bool removeFileOnDisk = true]) {
-    if (removeFileOnDisk && c.managedByApp && _isManagedPath(c.baseDir)) {
+    if (removeFileOnDisk && c.managedByApp && _isManagedPathString(c.baseDir)) {
       _deleteDirectories([Directory(c.baseDir)]);
     }
+    _dropLocalComicReferences(c);
+  }
+
+  Future<void> deleteComicAsync(
+    LocalComic c, [
+    bool removeFileOnDisk = true,
+  ]) async {
+    if (removeFileOnDisk &&
+        c.managedByApp &&
+        await _isManagedPathAsync(c.baseDir)) {
+      _deleteDirectories([Directory(c.baseDir)]);
+    }
+    _dropLocalComicReferences(c);
+  }
+
+  void _dropLocalComicReferences(LocalComic c) {
     if (c.comicType == ComicType.local) {
       if (HistoryManager().find(c.id, c.comicType) != null) {
         HistoryManager().remove(c.id, c.comicType);
@@ -1327,10 +1507,12 @@ class LocalManager with ChangeNotifier {
     notifyListeners();
   }
 
-  void deleteComicChapters(LocalComic c, List<String> chapters) {
-    if (chapters.isEmpty) {
-      return;
-    }
+  List<Directory> _chapterDirectories(LocalComic c, List<String> chapters) => [
+    for (final chapter in chapters)
+      Directory(FilePath.join(c.baseDir, getChapterDirectoryName(chapter))),
+  ];
+
+  void _deleteChapterRecords(LocalComic c, List<String> chapters) {
     var newDownloadedChapters = c.downloadedChapters
         .where((e) => !chapters.contains(e))
         .toList();
@@ -1345,21 +1527,84 @@ class LocalManager with ChangeNotifier {
         c.comicType.value,
       ]);
     }
-    var shouldRemovedDirs = <Directory>[];
-    for (var chapter in chapters) {
-      var dir = Directory(
-        FilePath.join(c.baseDir, getChapterDirectoryName(chapter)),
-      );
-      if (dir.existsSync()) {
-        shouldRemovedDirs.add(dir);
-      }
+    _invalidateComicCaches(c.id, c.comicType);
+  }
+
+  void deleteComicChapters(LocalComic c, List<String> chapters) {
+    if (chapters.isEmpty) {
+      return;
     }
-    if (c.managedByApp &&
-        shouldRemovedDirs.isNotEmpty &&
-        shouldRemovedDirs.every((dir) => _isManagedPath(dir.path))) {
-      _deleteDirectories(shouldRemovedDirs);
+    final directories = _chapterDirectories(c, chapters);
+    final shouldRemove =
+        c.managedByApp &&
+        directories.isNotEmpty &&
+        directories.every((dir) => _isManagedPathString(dir.path));
+    _deleteChapterRecords(c, chapters);
+    if (shouldRemove) {
+      _deleteDirectories(directories);
     }
     notifyListeners();
+  }
+
+  Future<void> deleteComicChaptersAsync(
+    LocalComic c,
+    List<String> chapters,
+  ) async {
+    if (chapters.isEmpty) {
+      return;
+    }
+    final directories = _chapterDirectories(c, chapters);
+    final existing = <Directory>[];
+    for (final dir in directories) {
+      if (await dir.exists()) {
+        existing.add(dir);
+      }
+    }
+    var shouldRemove = c.managedByApp && existing.isNotEmpty;
+    if (shouldRemove) {
+      for (final dir in existing) {
+        if (!await _isManagedPathAsync(dir.path)) {
+          shouldRemove = false;
+          break;
+        }
+      }
+    }
+    _deleteChapterRecords(c, chapters);
+    if (shouldRemove) {
+      _deleteDirectories(existing);
+    }
+    notifyListeners();
+  }
+
+  bool _deleteComicRecordsBatch(
+    List<LocalComic> comics,
+    bool removeFavoriteAndHistory,
+  ) {
+    _db.execute('BEGIN TRANSACTION;');
+    try {
+      for (var c in comics) {
+        _db.execute('DELETE FROM comics WHERE id = ? AND comic_type = ?;', [
+          c.id,
+          c.comicType.value,
+        ]);
+      }
+    } catch (e, s) {
+      Log.error("LocalManager", "Failed to batch delete comics: $e", s);
+      _db.execute('ROLLBACK;');
+      return false;
+    }
+    _db.execute('COMMIT;');
+
+    for (final c in comics) {
+      _invalidateComicCaches(c.id, c.comicType);
+    }
+    var comicIDs = comics.map((e) => ComicID(e.comicType, e.id)).toList();
+    if (removeFavoriteAndHistory) {
+      LocalFavoritesManager().batchDeleteComicsInAllFolders(comicIDs);
+      HistoryManager().batchDeleteHistories(comicIDs);
+    }
+    notifyListeners();
+    return true;
   }
 
   void batchDeleteComics(
@@ -1370,38 +1615,43 @@ class LocalManager with ChangeNotifier {
     if (comics.isEmpty) {
       return;
     }
-
     var shouldRemovedDirs = <Directory>[];
-    _db.execute('BEGIN TRANSACTION;');
-    try {
+    if (removeFileOnDisk) {
       for (var c in comics) {
-        if (removeFileOnDisk) {
-          var dir = Directory(c.baseDir);
-          if (dir.existsSync() && c.managedByApp && _isManagedPath(dir.path)) {
-            shouldRemovedDirs.add(dir);
-          }
+        if (c.managedByApp && _isManagedPathString(c.baseDir)) {
+          shouldRemovedDirs.add(Directory(c.baseDir));
         }
-        _db.execute('DELETE FROM comics WHERE id = ? AND comic_type = ?;', [
-          c.id,
-          c.comicType.value,
-        ]);
       }
-    } catch (e, s) {
-      Log.error("LocalManager", "Failed to batch delete comics: $e", s);
-      _db.execute('ROLLBACK;');
+    }
+    if (!_deleteComicRecordsBatch(comics, removeFavoriteAndHistory)) {
       return;
     }
-    _db.execute('COMMIT;');
-
-    var comicIDs = comics.map((e) => ComicID(e.comicType, e.id)).toList();
-
-    if (removeFavoriteAndHistory) {
-      LocalFavoritesManager().batchDeleteComicsInAllFolders(comicIDs);
-      HistoryManager().batchDeleteHistories(comicIDs);
+    if (removeFileOnDisk) {
+      _deleteDirectories(shouldRemovedDirs);
     }
+  }
 
-    notifyListeners();
-
+  Future<void> batchDeleteComicsAsync(
+    List<LocalComic> comics, [
+    bool removeFileOnDisk = true,
+    bool removeFavoriteAndHistory = true,
+  ]) async {
+    if (comics.isEmpty) {
+      return;
+    }
+    var shouldRemovedDirs = <Directory>[];
+    if (removeFileOnDisk) {
+      for (var c in comics) {
+        if (!c.managedByApp) continue;
+        final dir = Directory(c.baseDir);
+        if (await dir.exists() && await _isManagedPathAsync(dir.path)) {
+          shouldRemovedDirs.add(dir);
+        }
+      }
+    }
+    if (!_deleteComicRecordsBatch(comics, removeFavoriteAndHistory)) {
+      return;
+    }
     if (removeFileOnDisk) {
       _deleteDirectories(shouldRemovedDirs);
     }
@@ -1542,15 +1792,21 @@ class LocalManager with ChangeNotifier {
         .every((part) => part.isNotEmpty && part != '.' && part != '..');
   }
 
-  bool _isManagedPath(String candidate) {
+  bool _isManagedPathString(String candidate) {
     if (path.startsWith('android://')) return _isSafChild(path, candidate);
     final root = path_utils.canonicalize(path);
     final target = path_utils.canonicalize(candidate);
-    if (target == root || !path_utils.isWithin(root, target)) return false;
+    return target != root && path_utils.isWithin(root, target);
+  }
+
+  bool _isManagedPath(String candidate) {
+    if (!_isManagedPathString(candidate)) return false;
+    if (path.startsWith('android://')) return true;
 
     // A canonical string alone does not protect against an existing symlink
     // in a path component. Reject links before any caller writes or deletes.
-    var current = target;
+    final root = path_utils.canonicalize(path);
+    var current = path_utils.canonicalize(candidate);
     while (true) {
       if (FileSystemEntity.typeSync(current, followLinks: false) ==
           FileSystemEntityType.link) {
@@ -1567,7 +1823,31 @@ class LocalManager with ChangeNotifier {
     return true;
   }
 
+  Future<bool> _isManagedPathAsync(String candidate) async {
+    if (!_isManagedPathString(candidate)) return false;
+    if (path.startsWith('android://')) return true;
+    final root = path_utils.canonicalize(path);
+    var current = path_utils.canonicalize(candidate);
+    while (true) {
+      if (await FileSystemEntity.type(current, followLinks: false) ==
+          FileSystemEntityType.link) {
+        return false;
+      }
+      if (current == root) break;
+      final parent = path_utils.dirname(current);
+      if (parent == current ||
+          (parent != root && !path_utils.isWithin(root, parent))) {
+        return false;
+      }
+      current = parent;
+    }
+    return true;
+  }
+
   bool isManagedPath(String candidate) => _isManagedPath(candidate);
+
+  Future<bool> isManagedPathAsync(String candidate) =>
+      _isManagedPathAsync(candidate);
 
   static String getChapterDirectoryName(String name) {
     var builder = StringBuffer();

@@ -83,6 +83,8 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
 
   Widget? _child;
 
+  final _transitionBuilder = SlidePageTransitionBuilder();
+
   @override
   Widget buildPage(
     BuildContext context,
@@ -126,7 +128,7 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return SlidePageTransitionBuilder().buildTransitions(
+    return _transitionBuilder.buildTransitions(
       this,
       context,
       animation,
@@ -477,6 +479,12 @@ class _BackSwipeRecognizer extends OneSequenceGestureRecognizer {
 }
 
 class SlidePageTransitionBuilder extends PageTransitionsBuilder {
+  Animation<double>? _primarySource;
+  Animation<double>? _secondarySource;
+  Animation<Offset>? _primaryPosition;
+  Animation<Offset>? _secondaryPosition;
+  bool? _ios;
+
   @override
   Widget buildTransitions<T>(
     PageRoute<T> route,
@@ -485,23 +493,42 @@ class SlidePageTransitionBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final Animation<double> primaryAnimation = App.isIOS
-        ? animation
-        : AppMotion.directional(animation, curve: AppMotion.pageCurve);
-    final Animation<double> secondaryCurve = App.isIOS
-        ? secondaryAnimation
-        : AppMotion.directional(secondaryAnimation, curve: AppMotion.pageCurve);
-
-    return SlideTransition(
-      position: Tween<Offset>(
+    // ModalRoute calls buildTransitions on every animation tick; keep the
+    // derived animations and tweens stable so they are not recreated each frame.
+    final ios = App.isIOS;
+    if (ios != _ios) {
+      _ios = ios;
+      _primarySource = null;
+      _secondarySource = null;
+    }
+    if (!identical(animation, _primarySource)) {
+      _primarySource = animation;
+      final primaryAnimation = ios
+          ? animation
+          : AppMotion.directional(animation, curve: AppMotion.pageCurve);
+      _primaryPosition = Tween<Offset>(
         begin: const Offset(1, 0),
         end: Offset.zero,
-      ).animate(primaryAnimation),
+      ).animate(primaryAnimation);
+    }
+    if (!identical(secondaryAnimation, _secondarySource)) {
+      _secondarySource = secondaryAnimation;
+      final secondaryCurve = ios
+          ? secondaryAnimation
+          : AppMotion.directional(
+              secondaryAnimation,
+              curve: AppMotion.pageCurve,
+            );
+      _secondaryPosition = Tween<Offset>(
+        begin: Offset.zero,
+        end: const Offset(-0.4, 0),
+      ).animate(secondaryCurve);
+    }
+
+    return SlideTransition(
+      position: _primaryPosition!,
       child: SlideTransition(
-        position: Tween<Offset>(
-          begin: Offset.zero,
-          end: const Offset(-0.4, 0),
-        ).animate(secondaryCurve),
+        position: _secondaryPosition!,
         child: PhysicalModel(
           color: Colors.transparent,
           borderRadius: BorderRadius.zero,

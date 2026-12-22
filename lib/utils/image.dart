@@ -1,11 +1,11 @@
 import 'dart:ffi';
-import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:flutter/services.dart';
-import 'package:venera/utils/image_codec.dart';
+
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:lodepng_flutter/lodepng_flutter.dart' as lodepng;
+import 'package:venera/utils/image_codec.dart';
+import 'package:venera/utils/image_processing_worker.dart';
 
 class Image {
   final Uint32List _data;
@@ -23,6 +23,9 @@ class Image {
   }
 
   Image.empty(this.width, this.height) : _data = Uint32List(width * height);
+
+  /// Packed little-endian RGBA pixels operated on by modifyImage scripts.
+  Uint32List get pixels => _data;
 
   static Future<Image> decodeImage(Uint8List data) async {
     final codec = await decodeImageBytes(data);
@@ -269,6 +272,13 @@ class JsEngine {
     return key;
   }
 
+  void dispose() {
+    final engine = _engine;
+    _engine = null;
+    engine?.close();
+    engine?.port.close();
+  }
+
   Object? _messageReceiver(dynamic message) {
     if (message is! Map) return null;
     var method = message['method'];
@@ -337,41 +347,16 @@ class JsEngine {
   }
 }
 
-var _tasksCount = 0;
-const _maxConcurrentImageModifications = 1;
-
-Future<Uint8List> modifyImageWithScript(Uint8List data, String script) async {
-  while (_tasksCount >= _maxConcurrentImageModifications) {
-    await Future.delayed(const Duration(milliseconds: 200));
-  }
-  _tasksCount++;
-  try {
-    var image = await Image.decodeImage(data);
-    var initJs = await rootBundle.loadString('assets/init.js');
-    return await Isolate.run(() {
-      var jsEngine = JsEngine();
-      try {
-        jsEngine.runCode(initJs, '<init>');
-        jsEngine.runCode(script);
-        var key = jsEngine.setImage(image);
-        var res = jsEngine.runCode('''
-        let func = () => {
-          let image = new Image($key);
-          let result = modifyImage(image);
-          return result.key;
-        }
-        func();
-      ''');
-        var newImage = jsEngine.images[res];
-        var data = newImage!.encodePng();
-        return Uint8List.fromList(data);
-      } finally {
-        jsEngine.images.clear();
-        jsEngine._engine?.close();
-        jsEngine._engine?.port.close();
-      }
-    });
-  } finally {
-    _tasksCount--;
-  }
+Future<Uint8List> modifyImageWithScript(
+  Uint8List data,
+  String script, {
+  int priority = 0,
+  bool Function()? isCancelled,
+}) {
+  return ImageProcessingWorker.instance.process(
+    data,
+    script,
+    priority: priority,
+    isCancelled: isCancelled,
+  );
 }

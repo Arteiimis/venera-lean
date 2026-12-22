@@ -95,6 +95,31 @@ class ComicSourceParser {
     bool allowExistingKey = false,
     bool registerSource = true,
   }) async {
+    final watch = Stopwatch()..start();
+    try {
+      return await _parseSource(
+        js,
+        filePath,
+        allowExistingKey: allowExistingKey,
+        registerSource: registerSource,
+      );
+    } finally {
+      JsTrace.record(
+        'js.parse',
+        watch.elapsed,
+        budget: JsTrace.parseBudget,
+        label: 'parse',
+        sourceKey: _key,
+      );
+    }
+  }
+
+  Future<ComicSource> _parseSource(
+    String js,
+    String filePath, {
+    bool allowExistingKey = false,
+    bool registerSource = true,
+  }) async {
     js = js.replaceAll("\r\n", "\n");
     var line1 = js
         .split('\n')
@@ -142,7 +167,7 @@ class ComicSourceParser {
         "__venera_parse_${_nextTemporaryKey++}_${DateTime.now().microsecondsSinceEpoch}";
 
     JsEngine().runCode("""
-      ComicSource.sources.$_registryKey = this['temp'];
+      (() => { ComicSource.sources.$_registryKey = this['temp']; })();
     """);
 
     try {
@@ -260,14 +285,22 @@ class ComicSourceParser {
     T Function(dynamic result) parse, {
     dynamic Function(dynamic result)? subData,
     String logCategory = "Network",
-  }) async {
-    try {
-      var res = await JsEngine().runCode(js);
-      return Res(parse(res), subData: subData?.call(res));
-    } catch (e, s) {
-      Log.error(logCategory, "$e\n$s");
-      return Res.error(e.toString());
-    }
+  }) {
+    return JsTrace.traceAsync(
+      'js.request',
+      () async {
+        try {
+          var res = await JsEngine().runCode(js);
+          return Res(parse(res), subData: subData?.call(res));
+        } catch (e, s) {
+          Log.error(logCategory, "$e\n$s");
+          return Res.error(e.toString());
+        }
+      },
+      budget: JsTrace.requestBudget,
+      label: logCategory,
+      sourceKey: _key,
+    );
   }
 
   Future<Res<List<Comic>>> _loadComicList(String js, String subDataKey) {

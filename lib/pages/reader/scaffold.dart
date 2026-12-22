@@ -9,8 +9,17 @@ class _ReaderScaffold extends StatefulWidget {
   State<_ReaderScaffold> createState() => _ReaderScaffoldState();
 }
 
-class _ReaderScaffoldState extends State<_ReaderScaffold> {
+class _ReaderScaffoldState extends State<_ReaderScaffold>
+    with SingleTickerProviderStateMixin {
   bool _isOpen = false;
+
+  late final AnimationController _toolbarController;
+  late final CurvedAnimation _toolbarSlide;
+  late final Animation<Offset> _topBarSlide;
+  late final Animation<Offset> _bottomBarSlide;
+  final _toolbarMounted = ValueNotifier<bool>(false);
+  final _openNotifier = ValueNotifier<bool>(false);
+  bool _toolbarSettled = true;
 
   double get bottomBarHeight => kBottomBarHeight;
 
@@ -119,6 +128,22 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
       }
     });
     super.initState();
+    _toolbarController = AnimationController(
+      vsync: this,
+      duration: AppMotion.standardDuration,
+    )..addStatusListener(_handleToolbarStatus);
+    _toolbarSlide = CurvedAnimation(
+      parent: _toolbarController,
+      curve: AppMotion.standardCurve,
+    );
+    _topBarSlide = Tween<Offset>(
+      begin: const Offset(0, -1),
+      end: Offset.zero,
+    ).animate(_toolbarSlide);
+    _bottomBarSlide = Tween<Offset>(
+      begin: const Offset(0, 1),
+      end: Offset.zero,
+    ).animate(_toolbarSlide);
     Future.delayed(const Duration(milliseconds: 200), addDragListener);
   }
 
@@ -130,6 +155,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _toolbarController.duration = AppMotion.standard(context);
     if (_orientationInitialized || !App.isAndroid) return;
     _orientationInitialized = true;
     _entryWasPortrait =
@@ -150,6 +176,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     sliderFocus.dispose();
     _sliderPreviewPage.dispose();
     _floatingButtonRevision.dispose();
+    _toolbarSlide.dispose();
+    _toolbarController.dispose();
+    _toolbarMounted.dispose();
+    _openNotifier.dispose();
     if (_restoreOrientationOnExit && _entryWasPortrait != null) {
       unawaited(
         ReaderOrientationSystem.restore(wasPortrait: _entryWasPortrait!),
@@ -158,19 +188,56 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     super.dispose();
   }
 
-  void openOrClose() {
-    if (!_isOpen) {
+  void _handleToolbarStatus(AnimationStatus status) {
+    if (_isOpen
+        ? status == AnimationStatus.completed
+        : status == AnimationStatus.dismissed) {
+      _settleToolbar();
+    }
+  }
+
+  void _settleToolbar() {
+    if (_toolbarSettled) return;
+    _toolbarSettled = true;
+    if (_isOpen) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     } else {
+      _toolbarMounted.value = false;
       if (!appdata.settings['showSystemStatusBar']) {
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
       } else {
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       }
     }
-    setState(() {
-      _isOpen = !_isOpen;
-    });
+  }
+
+  void openOrClose() {
+    final next = !_isOpen;
+    _isOpen = next;
+    _toolbarSettled = false;
+    if (next) {
+      _toolbarMounted.value = true;
+    }
+    _openNotifier.value = next;
+    final duration = AppMotion.standard(context);
+    _toolbarController.stop();
+    final target = next ? 1.0 : 0.0;
+    if (duration == Duration.zero || _toolbarController.value == target) {
+      _toolbarController.value = target;
+      _settleToolbar();
+    } else if (target < _toolbarController.value) {
+      _toolbarController.animateBack(
+        target,
+        duration: duration,
+        curve: Curves.linear,
+      );
+    } else {
+      _toolbarController.animateTo(
+        target,
+        duration: duration,
+        curve: Curves.linear,
+      );
+    }
   }
 
   ReaderOrientationMode rotation = ReaderOrientationMode.automatic;
@@ -248,45 +315,65 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
             child: buildEpChangeButton(),
           ),
         ),
-        ValueListenableBuilder<int>(
-          valueListenable: context.reader.chromeChangeNotifier,
-          builder: (context, _, _) => AnimatedPositioned(
-            duration: AppMotion.standard(context),
-            curve: AppMotion.standardCurve,
-            top: _isOpen ? 0 : -(kTopBarHeight + context.padding.top),
-            left: 0,
-            right: 0,
-            height: kTopBarHeight + context.padding.top,
-            child: buildTop(),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: kTopBarHeight + context.padding.top,
+          child: SlideTransition(
+            position: _topBarSlide,
+            child: RepaintBoundary(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _toolbarMounted,
+                builder: (_, mounted, _) => ValueListenableBuilder<int>(
+                  valueListenable: context.reader.chromeChangeNotifier,
+                  builder: (_, _, _) => ExcludeSemantics(
+                    excluding: !mounted,
+                    child: buildTop(blur: mounted),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-        ListenableBuilder(
-          listenable: Listenable.merge([
-            context.reader.pageChangeNotifier,
-            context.reader.chromeChangeNotifier,
-            context.reader.pageAnimationNotifier,
-          ]),
-          builder: (context, _) => AnimatedPositioned(
-            duration: AppMotion.standard(context),
-            curve: AppMotion.standardCurve,
-            bottom: _isOpen
-                ? 0
-                : -(bottomBarHeight + MediaQuery.paddingOf(context).bottom),
-            left: 0,
-            right: 0,
-            child: buildBottom(),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: SlideTransition(
+            position: _bottomBarSlide,
+            child: RepaintBoundary(
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _toolbarMounted,
+                builder: (_, mounted, _) => ValueListenableBuilder<bool>(
+                  valueListenable: _openNotifier,
+                  builder: (_, _, _) => ListenableBuilder(
+                    listenable: Listenable.merge([
+                      context.reader.pageChangeNotifier,
+                      context.reader.chromeChangeNotifier,
+                      context.reader.pageAnimationNotifier,
+                    ]),
+                    builder: (_, _) => ExcludeSemantics(
+                      excluding: !mounted,
+                      child: buildBottom(blur: mounted),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget buildTop() {
+  Widget buildTop({required bool blur}) {
     final epName = context.reader.widget.chapters?.titles.elementAtOrNull(
       context.reader.chapter - 1,
     );
 
     return BlurEffect(
+      blur: blur ? 15 : 0,
       child: Container(
         padding: EdgeInsets.only(top: context.padding.top),
         decoration: BoxDecoration(
@@ -501,7 +588,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     }
   }
 
-  Widget buildBottom() {
+  Widget buildBottom({required bool blur}) {
     final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
     var text = "E${context.reader.chapter} : P$displayPage";
     if (context.reader.widget.chapters == null) {
@@ -755,6 +842,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     );
 
     return BlurEffect(
+      blur: blur ? 15 : 0,
       child: Container(
         decoration: BoxDecoration(
           color: context.colorScheme.surface.toOpacity(0.92),

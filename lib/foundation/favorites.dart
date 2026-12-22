@@ -31,6 +31,8 @@ String _favoriteTable(String name) {
   return '"$name"';
 }
 
+String _favoriteOrderIndex(String name) => '"idx_favorites_order_$name"';
+
 String _importFavoriteString(
   Map<String, dynamic> json,
   String key, {
@@ -244,6 +246,32 @@ class LocalFavoritesManager with ChangeNotifier {
   /// to happen once per tile build through [isExist].
   List<String>? _folderNamesCache;
 
+  final Map<String, ValueNotifier<int>> _folderRevisions = {};
+  final Map<String, (int, int, List<FavoriteItem>)> _folderPreviewCache = {};
+
+  static const int defaultFolderPreviewLimit = 10;
+
+  ValueNotifier<int> _revisionOf(String folder) =>
+      _folderRevisions.putIfAbsent(folder, () => ValueNotifier<int>(0));
+
+  /// Increments whenever [folder]'s contents, existence, or name changes, so
+  /// previews can refresh one folder without listening to the whole database.
+  ValueListenable<int> folderRevision(String folder) => _revisionOf(folder);
+
+  void _bumpFolderRevisions(Iterable<String> folders) {
+    for (final folder in folders.toSet()) {
+      final notifier = _folderRevisions[folder];
+      if (notifier != null) {
+        notifier.value = notifier.value + 1;
+      }
+    }
+  }
+
+  void _notifyChange([Iterable<String> folders = const []]) {
+    _bumpFolderRevisions(folders);
+    notifyListeners();
+  }
+
   static String _identityKey(String id, int type) => '$type\u0000$id';
 
   int get totalComics {
@@ -306,6 +334,7 @@ class LocalFavoritesManager with ChangeNotifier {
       _hashedIds = {};
       _hashedIdsReady = false;
       _folderNamesCache = null;
+      _folderPreviewCache.clear();
       try {
         _db.close();
       } catch (_) {}
@@ -318,6 +347,7 @@ class LocalFavoritesManager with ChangeNotifier {
     _hashedIds = {};
     _hashedIdsReady = false;
     _folderNamesCache = null;
+    _folderPreviewCache.clear();
     _pendingTranslatedTagFolders = const [];
     _startupDeferred = false;
     _deferredInitializing = null;
@@ -357,6 +387,10 @@ class LocalFavoritesManager with ChangeNotifier {
           if (generation != _dbGeneration) return;
         }
       }
+      _db.execute("""
+        create index if not exists ${_favoriteOrderIndex(folder)}
+        on $table(display_order);
+      """);
     }
     _pendingTranslatedTagFolders = pendingTranslatedTags;
     await appdata.ensureInit();
@@ -365,9 +399,12 @@ class LocalFavoritesManager with ChangeNotifier {
         counts[folder] = count(folder);
       }
       _startupDeferred = true;
+      _bumpFolderRevisions(_folderRevisions.keys);
+      notifyListeners();
       return;
     }
     await initCounts();
+    _bumpFolderRevisions(_folderRevisions.keys);
   }
 
   Future<void> _backfillTranslatedTags(String folder, int generation) async {
@@ -611,6 +648,32 @@ class LocalFavoritesManager with ChangeNotifier {
     return rows.map((element) => FavoriteItem.fromRow(element)).toList();
   }
 
+  List<FavoriteItem> getFolderPreview(
+    String folder, {
+    int limit = defaultFolderPreviewLimit,
+  }) {
+    final table = _favoriteTable(folder);
+    if (limit <= 0) return const [];
+    final revision = _revisionOf(folder).value;
+    final cached = _folderPreviewCache[folder];
+    if (cached != null && cached.$1 == revision && cached.$2 == limit) {
+      return cached.$3;
+    }
+    final rows = _db.select(
+      """
+        select * from $table
+        ORDER BY display_order
+        LIMIT ?;
+      """,
+      [limit],
+    );
+    final comics = List<FavoriteItem>.unmodifiable(
+      rows.map((element) => FavoriteItem.fromRow(element)),
+    );
+    _folderPreviewCache[folder] = (revision, limit, comics);
+    return comics;
+  }
+
   static Future<List<FavoriteItem>> _getFolderComicsAsync(
     String folder,
     String dbPath,
@@ -678,7 +741,7 @@ class LocalFavoritesManager with ChangeNotifier {
     ''',
       ['$tag,', id],
     );
-    notifyListeners();
+    _notifyChange([folder]);
   }
 
   List<FavoriteItemWithFolderInfo> allComics() {
@@ -748,10 +811,15 @@ class LocalFavoritesManager with ChangeNotifier {
         primary key (id, type)
       );
     """);
+    _db.execute("""
+      create index if not exists ${_favoriteOrderIndex(name)}
+      on $table(display_order);
+    """);
     counts[name] = 0;
+    _folderPreviewCache.remove(name);
     // Invalidate before notifying: listeners read folderNames synchronously.
     _folderNamesCache = null;
-    notifyListeners();
+    _notifyChange([name]);
     return name;
   }
 
@@ -891,7 +959,7 @@ class LocalFavoritesManager with ChangeNotifier {
     final identity = _identityKey(comic.id, comic.type.value);
     _hashedIds[identity] = (_hashedIds[identity] ?? 0) + 1;
     _hashedIdsRevision++;
-    notifyListeners();
+    _notifyChange([folder]);
     return true;
   }
 
@@ -958,7 +1026,7 @@ class LocalFavoritesManager with ChangeNotifier {
       _hashedIds[identity] = (_hashedIds[identity] ?? 0) + 1;
     }
     _hashedIdsRevision++;
-    notifyListeners();
+    _notifyChange([folder]);
     return inserted.length;
   }
 
@@ -1005,7 +1073,7 @@ class LocalFavoritesManager with ChangeNotifier {
       [id, type.value],
     );
 
-    notifyListeners();
+    _notifyChange([sourceFolder, targetFolder]);
   }
 
   void batchMoveFavorites(
@@ -1075,7 +1143,7 @@ class LocalFavoritesManager with ChangeNotifier {
     counts[sourceFolder] = count(sourceFolder);
     refreshHashedIds();
 
-    notifyListeners();
+    _notifyChange([sourceFolder, ...targets]);
   }
 
   void batchCopyFavorites(
@@ -1121,7 +1189,7 @@ class LocalFavoritesManager with ChangeNotifier {
     counts[targetFolder] = count(targetFolder);
     refreshHashedIds();
 
-    notifyListeners();
+    _notifyChange([targetFolder]);
   }
 
   void deleteFolder(String name) {
@@ -1137,10 +1205,11 @@ class LocalFavoritesManager with ChangeNotifier {
       [name],
     );
     counts.remove(name);
+    _folderPreviewCache.remove(name);
     // Invalidate before the refresh: refreshHashedIds() reads folderNames.
     _folderNamesCache = null;
     refreshHashedIds();
-    notifyListeners();
+    _notifyChange([name]);
   }
 
   void deleteComicWithId(String folder, String id, ComicType type) {
@@ -1159,7 +1228,7 @@ class LocalFavoritesManager with ChangeNotifier {
       counts[folder] = count(folder);
     }
     reduceHashedId(id, type.value);
-    notifyListeners();
+    _notifyChange([folder]);
   }
 
   void batchDeleteComics(String folder, List<FavoriteItem> comics) {
@@ -1190,7 +1259,7 @@ class LocalFavoritesManager with ChangeNotifier {
     for (var comic in comics) {
       reduceHashedId(comic.id, comic.type.value);
     }
-    notifyListeners();
+    _notifyChange([folder]);
   }
 
   void batchDeleteComicsInAllFolders(List<ComicID> comics) {
@@ -1217,7 +1286,7 @@ class LocalFavoritesManager with ChangeNotifier {
     }
     _db.execute("COMMIT");
     unawaited(initCounts());
-    notifyListeners();
+    _notifyChange(folderNames);
   }
 
   Future<int> removeInvalid() async {
@@ -1266,7 +1335,7 @@ class LocalFavoritesManager with ChangeNotifier {
       return;
     }
     _db.execute("COMMIT");
-    notifyListeners();
+    _notifyChange([folder]);
   }
 
   void rename(String before, String after) {
@@ -1304,14 +1373,18 @@ class LocalFavoritesManager with ChangeNotifier {
     }
     counts[after] = counts[before] ?? 0;
     counts.remove(before);
+    _folderPreviewCache
+      ..remove(before)
+      ..remove(after);
     _folderNamesCache = null;
-    notifyListeners();
+    _notifyChange([before, after]);
   }
 
   void onRead(String id, ComicType type) async {
     if (appdata.settings['moveFavoriteAfterRead'] == "none") {
       return;
     }
+    final changed = <String>[];
     for (final folder in folderNames) {
       final table = _favoriteTable(folder);
       var rows = _db.select(
@@ -1354,9 +1427,10 @@ class LocalFavoritesManager with ChangeNotifier {
           """,
           [newTime, id, type.value],
         );
+        changed.add(folder);
       }
     }
-    notifyListeners();
+    _notifyChange(changed);
   }
 
   List<FavoriteItem> searchInFolder(String folder, String keyword) {
@@ -1447,7 +1521,7 @@ class LocalFavoritesManager with ChangeNotifier {
       """,
       [tags.join(","), id],
     );
-    notifyListeners();
+    _notifyChange([folder]);
   }
 
   bool isExist(String id, ComicType type) {
@@ -1484,7 +1558,7 @@ class LocalFavoritesManager with ChangeNotifier {
       ],
     );
     if (notify) {
-      notifyListeners();
+      _notifyChange([folder]);
     }
   }
 
@@ -1541,9 +1615,11 @@ class LocalFavoritesManager with ChangeNotifier {
     _hashedIds = {};
     _hashedIdsReady = false;
     _folderNamesCache = null;
+    _folderPreviewCache.clear();
   }
 
   void notifyChanges() {
+    _bumpFolderRevisions(_folderRevisions.keys);
     notifyListeners();
   }
 }

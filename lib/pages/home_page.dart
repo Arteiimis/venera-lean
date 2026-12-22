@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -5,13 +6,13 @@ import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/home_layout.dart';
+import 'package:venera/foundation/home_prefetch.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/read_later.dart';
 import 'package:venera/foundation/random_comic_picker.dart';
-import 'package:venera/foundation/log.dart';
 import 'package:venera/pages/comic_details_page/comic_page.dart';
 import 'package:venera/pages/comic_source_page.dart';
 import 'package:venera/pages/history_page.dart';
@@ -96,9 +97,32 @@ class _HomeSectionCard extends StatelessWidget {
   }
 }
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+class _HomeLoadingPlaceholder extends StatelessWidget {
+  const _HomeLoadingPlaceholder({this.height = 48});
 
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    margin: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(8),
+    ),
+  );
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key, this.prefetch});
+
+  final HomePrefetchStore? prefetch;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
   static final Listenable _settings = appdata.settings.listenKeys(const [
     'homeLayout',
     'comicDisplayMode',
@@ -108,11 +132,33 @@ class HomePage extends StatelessWidget {
     'showOnlineFavoriteStatusOnTile',
   ]);
 
+  late final bool _ownsPrefetch;
+  late final HomePrefetchStore _prefetch;
+
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _settings,
-    builder: (context, _) =>
-        ContentLayout(builder: (context, size) => _buildHome(context, size)),
+  void initState() {
+    super.initState();
+    _ownsPrefetch = widget.prefetch == null;
+    _prefetch = widget.prefetch ?? HomePrefetchStore();
+    _prefetch.start();
+  }
+
+  @override
+  void dispose() {
+    if (_ownsPrefetch) {
+      _prefetch.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => HomePrefetchScope(
+    store: _prefetch,
+    child: ListenableBuilder(
+      listenable: _settings,
+      builder: (context, _) =>
+          ContentLayout(builder: (context, size) => _buildHome(context, size)),
+    ),
   );
 
   Widget _buildHome(BuildContext context, ContentSize size) {
@@ -294,76 +340,63 @@ class _RandomComicAction extends StatelessWidget {
   );
 }
 
-class _ReadLater extends StatefulWidget {
+class _ReadLater extends StatelessWidget {
   const _ReadLater();
-  @override
-  State<_ReadLater> createState() => _ReadLaterState();
-}
-
-class _ReadLaterState extends State<_ReadLater> {
-  List<ReadLaterComic> comics = ReadLaterManager().getAll();
-  @override
-  void initState() {
-    super.initState();
-    ReadLaterManager().addListener(_update);
-  }
-
-  @override
-  void dispose() {
-    ReadLaterManager().removeListener(_update);
-    super.dispose();
-  }
-
-  void _update() {
-    if (mounted) setState(() => comics = ReadLaterManager().getAll());
-  }
 
   @override
   Widget build(BuildContext context) {
-    if (comics.isEmpty) return const SliverPadding(padding: EdgeInsets.zero);
-    return SliverToBoxAdapter(
-      child: Container(
-        margin: EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: _compactHome(context) ? 3 : 8,
-        ),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            width: .6,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.watch_later_outlined),
-              title: Text('Read later'.tl),
-              trailing: const Icon(Icons.arrow_right),
-              onTap: () => context.to(() => const ReadLaterPage()),
+    final store = HomePrefetchScope.of(context);
+    return ValueListenableBuilder<List<ReadLaterComic>?>(
+      valueListenable: store.watchReadLater(),
+      builder: (context, comics, _) {
+        if (comics == null || comics.isEmpty) {
+          return const SliverPadding(padding: EdgeInsets.zero);
+        }
+        return SliverToBoxAdapter(
+          child: Container(
+            margin: EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: _compactHome(context) ? 3 : 8,
             ),
-            SizedBox(
-              height: _homeCoverHeight(context) + 4,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: comics.length,
-                itemBuilder: (context, index) => SimpleComicTile(
-                  coverHeight: _homeCoverHeight(context),
-                  comic: comics[index],
-                  onTap: () => context.to(
-                    () => ComicPage(
-                      id: comics[index].id,
-                      sourceKey: comics[index].sourceKey,
-                      cover: comics[index].cover,
-                      title: comics[index].title,
-                    ),
-                  ),
-                ).paddingHorizontal(8).paddingVertical(2),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                width: .6,
               ),
-            ).paddingHorizontal(8).paddingBottom(8),
-          ],
-        ),
-      ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.watch_later_outlined),
+                  title: Text('Read later'.tl),
+                  trailing: const Icon(Icons.arrow_right),
+                  onTap: () => context.to(() => const ReadLaterPage()),
+                ),
+                SizedBox(
+                  height: _homeCoverHeight(context) + 4,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: comics.length,
+                    itemBuilder: (context, index) => SimpleComicTile(
+                      coverHeight: _homeCoverHeight(context),
+                      comic: comics[index],
+                      onTap: () => context.to(
+                        () => ComicPage(
+                          id: comics[index].id,
+                          sourceKey: comics[index].sourceKey,
+                          cover: comics[index].cover,
+                          title: comics[index].title,
+                        ),
+                      ),
+                    ).paddingHorizontal(8).paddingVertical(2),
+                  ),
+                ).paddingHorizontal(8).paddingBottom(8),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -559,157 +592,116 @@ class _SyncDataWidgetState extends State<_SyncDataWidget>
   }
 }
 
-class _History extends StatefulWidget {
+class _History extends StatelessWidget {
   const _History();
 
   @override
-  State<_History> createState() => _HistoryState();
-}
-
-class _HistoryState extends State<_History> {
-  late List<History> history;
-  late int count;
-
-  void onHistoryChange() {
-    if (mounted) {
-      setState(() {
-        history = HistoryManager().getRecent();
-        count = HistoryManager().count();
-      });
-    }
-  }
-
-  @override
-  void initState() {
-    history = HistoryManager().getRecent();
-    count = HistoryManager().count();
-    HistoryManager().addListener(onHistoryChange);
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    HistoryManager().removeListener(onHistoryChange);
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: _HomeSectionCard(
-        title: 'History'.tl,
-        badge: count.toString(),
-        onTap: () {
-          context.to(() => const HistoryPage());
-        },
-        children: [
-          if (history.isNotEmpty)
-            SizedBox(
-              height: _homeCoverHeight(context) + 4,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: history.length,
-                itemBuilder: (context, index) {
-                  return SimpleComicTile(
-                    coverHeight: _homeCoverHeight(context),
-                    comic: history[index],
-                    onTap: () {
-                      context.to(
-                        () => ComicPage(
-                          id: history[index].id,
-                          sourceKey: history[index].type.sourceKey,
-                          cover: history[index].cover,
-                          title: history[index].title,
-                        ),
-                      );
-                    },
-                  ).paddingHorizontal(8).paddingVertical(2);
-                },
-              ),
-            ).paddingHorizontal(8).paddingBottom(16),
-        ],
-      ),
-    );
-  }
-}
-
-class _Local extends StatefulWidget {
-  const _Local();
-
-  @override
-  State<_Local> createState() => _LocalState();
-}
-
-class _LocalState extends State<_Local> {
-  late List<LocalComic> local;
-  late int count;
-
-  void onLocalComicsChange() {
-    setState(() {
-      local = LocalManager().getRecent();
-      count = LocalManager().count;
-    });
-  }
-
-  @override
-  void initState() {
-    local = LocalManager().getRecent();
-    count = LocalManager().count;
-    LocalManager().addListener(onLocalComicsChange);
-    ComicSourceManager().addListener(onLocalComicsChange);
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    LocalManager().removeListener(onLocalComicsChange);
-    ComicSourceManager().removeListener(onLocalComicsChange);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: _HomeSectionCard(
-        title: 'Local'.tl,
-        badge: count.toString(),
-        onTap: () {
-          context.to(() => const LocalComicsPage());
-        },
-        children: [
-          if (local.isNotEmpty)
-            SizedBox(
-              height: _homeCoverHeight(context) + 4,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: local.length,
-                itemBuilder: (context, index) => SimpleComicTile(
-                  coverHeight: _homeCoverHeight(context),
-                  comic: local[index],
-                  onTap: () => local[index].read(),
-                ).paddingHorizontal(8).paddingVertical(2),
-              ),
-            ).paddingHorizontal(8),
-          Row(
+    final store = HomePrefetchScope.of(context);
+    return ValueListenableBuilder<HomeHistorySnapshot?>(
+      valueListenable: store.watchHistory(),
+      builder: (context, data, _) {
+        final history = data?.recent;
+        return SliverToBoxAdapter(
+          child: _HomeSectionCard(
+            title: 'History'.tl,
+            badge: data?.count.toString(),
+            onTap: () {
+              context.to(() => const HistoryPage());
+            },
             children: [
-              const Spacer(),
-              Button.filled(onPressed: import, child: Text("Import".tl)),
+              if (data == null)
+                _HomeLoadingPlaceholder(height: _homeCoverHeight(context) + 4)
+              else if (history!.isNotEmpty)
+                SizedBox(
+                  height: _homeCoverHeight(context) + 4,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: history.length,
+                    itemBuilder: (context, index) {
+                      return SimpleComicTile(
+                        coverHeight: _homeCoverHeight(context),
+                        comic: history[index],
+                        onTap: () {
+                          context.to(
+                            () => ComicPage(
+                              id: history[index].id,
+                              sourceKey: history[index].type.sourceKey,
+                              cover: history[index].cover,
+                              title: history[index].title,
+                            ),
+                          );
+                        },
+                      ).paddingHorizontal(8).paddingVertical(2);
+                    },
+                  ),
+                ).paddingHorizontal(8).paddingBottom(16),
             ],
-          ).paddingHorizontal(16).paddingVertical(8),
-        ],
-      ),
-    );
-  }
-
-  void import() {
-    showAppDialog(
-      barrierDismissible: false,
-      context: App.rootContext,
-      builder: (context) {
-        return const _ImportComicsWidget();
+          ),
+        );
       },
     );
   }
+}
+
+class _Local extends StatelessWidget {
+  const _Local();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = HomePrefetchScope.of(context);
+    return ValueListenableBuilder<HomeLocalSnapshot?>(
+      valueListenable: store.watchLocal(),
+      builder: (context, data, _) {
+        final local = data?.recent;
+        return SliverToBoxAdapter(
+          child: _HomeSectionCard(
+            title: 'Local'.tl,
+            badge: data?.count.toString(),
+            onTap: () {
+              context.to(() => const LocalComicsPage());
+            },
+            children: [
+              if (data == null)
+                _HomeLoadingPlaceholder(height: _homeCoverHeight(context) + 4)
+              else if (local!.isNotEmpty)
+                SizedBox(
+                  height: _homeCoverHeight(context) + 4,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: local.length,
+                    itemBuilder: (context, index) => SimpleComicTile(
+                      coverHeight: _homeCoverHeight(context),
+                      comic: local[index],
+                      onTap: () => local[index].read(),
+                    ).paddingHorizontal(8).paddingVertical(2),
+                  ),
+                ).paddingHorizontal(8),
+              Row(
+                children: [
+                  const Spacer(),
+                  Button.filled(
+                    onPressed: _showImportComicsDialog,
+                    child: Text("Import".tl),
+                  ),
+                ],
+              ).paddingHorizontal(16).paddingVertical(8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+void _showImportComicsDialog() {
+  showAppDialog(
+    barrierDismissible: false,
+    context: App.rootContext,
+    builder: (context) {
+      return const _ImportComicsWidget();
+    },
+  );
 }
 
 class _ImportComicsWidget extends StatefulWidget {
@@ -1002,69 +994,67 @@ class ImageFavorites extends StatefulWidget {
 }
 
 class _ImageFavoritesState extends State<ImageFavorites> {
-  ImageFavoritesComputed? imageFavoritesCompute;
-
   int displayType = 0;
 
-  void refreshImageFavorites() async {
-    try {
-      imageFavoritesCompute =
-          await ImageFavoriteManager.computeImageFavorites();
-      if (mounted) {
-        setState(() {});
-      }
-    } catch (e, stackTrace) {
-      Log.error("Unhandled Exception", e.toString(), stackTrace);
+  HomePrefetchStore? _fallbackStore;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (HomePrefetchScope.maybeOf(context) == null && _fallbackStore == null) {
+      _fallbackStore = HomePrefetchStore();
     }
   }
 
   @override
-  void initState() {
-    refreshImageFavorites();
-    ImageFavoriteManager().addListener(refreshImageFavorites);
-    super.initState();
-  }
-
-  @override
   void dispose() {
-    ImageFavoriteManager().removeListener(refreshImageFavorites);
+    _fallbackStore?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    bool hasData =
-        imageFavoritesCompute != null && !imageFavoritesCompute!.isEmpty;
-    return SliverToBoxAdapter(
-      child: _HomeSectionCard(
-        title: 'Image Favorites'.tl,
-        badge: hasData ? imageFavoritesCompute!.count.toString() : null,
-        onTap: () {
-          context.to(() => const ImageFavoritesPage());
-        },
-        children: [
-          if (hasData)
-            Row(
-              children: [
-                const Spacer(),
-                buildTypeButton(0, "Tags".tl),
-                const Spacer(),
-                buildTypeButton(1, "Authors".tl),
-                const Spacer(),
-                buildTypeButton(2, "Comics".tl),
-                const Spacer(),
+    final store =
+        HomePrefetchScope.maybeOf(context) ??
+        (_fallbackStore ??= HomePrefetchStore());
+    return ValueListenableBuilder<ImageFavoritesComputed?>(
+      valueListenable: store.watchImageFavorites(),
+      builder: (context, computed, _) {
+        final data = computed;
+        return SliverToBoxAdapter(
+          child: _HomeSectionCard(
+            title: 'Image Favorites'.tl,
+            badge: data != null && !data.isEmpty ? data.count.toString() : null,
+            onTap: () {
+              context.to(() => const ImageFavoritesPage());
+            },
+            children: [
+              if (data == null)
+                const _HomeLoadingPlaceholder()
+              else if (!data.isEmpty) ...[
+                Row(
+                  children: [
+                    const Spacer(),
+                    buildTypeButton(0, "Tags".tl),
+                    const Spacer(),
+                    buildTypeButton(1, "Authors".tl),
+                    const Spacer(),
+                    buildTypeButton(2, "Comics".tl),
+                    const Spacer(),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                buildChart(switch (displayType) {
+                  0 => data.tags,
+                  1 => data.authors,
+                  2 => data.comics,
+                  _ => [],
+                }).paddingHorizontal(16).paddingBottom(16),
               ],
-            ),
-          if (hasData) const SizedBox(height: 8),
-          if (hasData)
-            buildChart(switch (displayType) {
-              0 => imageFavoritesCompute!.tags,
-              1 => imageFavoritesCompute!.authors,
-              2 => imageFavoritesCompute!.comics,
-              _ => [],
-            }).paddingHorizontal(16).paddingBottom(16),
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1251,76 +1241,110 @@ class __ChartLineState extends State<_ChartLine>
   }
 }
 
-class _FavoriteFolderPreview extends StatelessWidget {
+class _FavoriteFolderPreview extends StatefulWidget {
   const _FavoriteFolderPreview({required this.folder});
+
   final String folder;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: LocalFavoritesManager(),
-    builder: (context, _) {
-      final manager = LocalFavoritesManager();
-      final exists = manager.folderNames.contains(folder);
-      final comics = exists
-          ? manager.getFolderComics(folder)
-          : <FavoriteItem>[];
-      return SliverToBoxAdapter(
-        child: Container(
-          margin: EdgeInsets.symmetric(
-            horizontal: 8,
-            vertical: _compactHome(context) ? 3 : 8,
-          ),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              width: .6,
+  State<_FavoriteFolderPreview> createState() => _FavoriteFolderPreviewState();
+}
+
+class _FavoriteFolderPreviewState extends State<_FavoriteFolderPreview> {
+  HomePrefetchStore? _store;
+  ValueListenable<HomeFolderPreviewSnapshot?>? _preview;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = HomePrefetchScope.of(context);
+    if (!identical(store, _store)) {
+      _store = store;
+      _preview = store.watchFolder(widget.folder);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _FavoriteFolderPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.folder != widget.folder && _store != null) {
+      _preview = _store!.watchFolder(widget.folder);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<HomeFolderPreviewSnapshot?>(
+      valueListenable: _preview!,
+      builder: (context, data, _) {
+        final loading = data == null;
+        final exists = data?.exists ?? false;
+        final comics = data?.comics ?? const <FavoriteItem>[];
+        return SliverToBoxAdapter(
+          child: Container(
+            margin: EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: _compactHome(context) ? 3 : 8,
             ),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: Text(folder),
-                trailing: exists ? const Icon(Icons.arrow_right) : null,
-                onTap: exists
-                    ? () => context.to(
-                        () => FavoritesPage(initialLocalFolder: folder),
-                      )
-                    : null,
-                subtitle: !exists
-                    ? Text('Favorite folder unavailable'.tl)
-                    : null,
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                width: .6,
               ),
-              if (comics.isEmpty && exists)
-                Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text('No comics'.tl),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(widget.folder),
+                  trailing: !loading && exists
+                      ? const Icon(Icons.arrow_right)
+                      : null,
+                  onTap: !loading && exists
+                      ? () => context.to(
+                          () =>
+                              FavoritesPage(initialLocalFolder: widget.folder),
+                        )
+                      : null,
+                  subtitle: !loading && !exists
+                      ? Text('Favorite folder unavailable'.tl)
+                      : null,
                 ),
-              if (comics.isNotEmpty)
-                SizedBox(
-                  height: _homeCoverHeight(context) + 4,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: comics.length,
-                    itemBuilder: (context, index) => SimpleComicTile(
-                      coverHeight: _homeCoverHeight(context),
-                      comic: comics[index],
-                      onTap: () => context.to(
-                        () => ComicPage(
-                          id: comics[index].id,
-                          sourceKey: comics[index].sourceKey,
-                          cover: comics[index].cover,
-                          title: comics[index].title,
-                        ),
+                if (loading)
+                  _HomeLoadingPlaceholder(height: _homeCoverHeight(context) + 4)
+                else ...[
+                  if (exists && comics.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text('No comics'.tl),
+                    ),
+                  if (comics.isNotEmpty)
+                    SizedBox(
+                      height: _homeCoverHeight(context) + 4,
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: comics.length,
+                        itemBuilder: (context, index) => SimpleComicTile(
+                          coverHeight: _homeCoverHeight(context),
+                          comic: comics[index],
+                          onTap: () => context.to(
+                            () => ComicPage(
+                              id: comics[index].id,
+                              sourceKey: comics[index].sourceKey,
+                              cover: comics[index].cover,
+                              title: comics[index].title,
+                            ),
+                          ),
+                        ).paddingHorizontal(8).paddingVertical(2),
                       ),
-                    ).paddingHorizontal(8).paddingVertical(2),
-                  ),
-                ).paddingBottom(_compactHome(context) ? 4 : 8),
-            ],
+                    ).paddingBottom(_compactHome(context) ? 4 : 8),
+                ],
+              ],
+            ),
           ),
-        ),
-      );
-    },
-  );
+        );
+      },
+    );
+  }
 }

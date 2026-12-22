@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:crypto/crypto.dart';
 import 'package:dio/io.dart';
 import 'package:enough_convert/enough_convert.dart';
-import 'package:flutter/foundation.dart' show protected;
+import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:html/parser.dart' as html;
 import 'package:html/dom.dart' as dom;
@@ -32,6 +32,7 @@ import 'package:venera/utils/init.dart';
 
 import 'comic_source/comic_source.dart';
 import 'consts.dart';
+import 'js_trace.dart';
 import 'log.dart';
 
 class JsEngine with _JSEngineApi, JsUiApi, Init {
@@ -42,6 +43,14 @@ class JsEngine with _JSEngineApi, JsUiApi, Init {
   JsEngine._create();
 
   FlutterQjs? _engine;
+
+  // flutter_qjs installs its interrupt handler only for a non-zero timeout and
+  // fixes it for the runtime lifetime, so parse and request calls on the shared
+  // source runtime share one ceiling per evaluate/jsCall.
+  static const int defaultTimeoutMs = 10000;
+
+  @visibleForTesting
+  static int? timeoutOverrideMs;
 
   bool _closed = true;
 
@@ -88,7 +97,7 @@ class JsEngine with _JSEngineApi, JsUiApi, Init {
         ),
       );
       _closed = false;
-      _engine = FlutterQjs();
+      _engine = FlutterQjs(timeout: timeoutOverrideMs ?? defaultTimeoutMs);
       _engine!.dispatch();
       var setGlobalFunc = _engine!.evaluate(
         "(key, value) => { this[key] = value; }",
@@ -287,7 +296,12 @@ class JsEngine with _JSEngineApi, JsUiApi, Init {
   }
 
   dynamic runCode(String js, [String? name]) {
-    return _engine!.evaluate(js, name: name);
+    return JsTrace.traceSync(
+      'js.run_code',
+      () => _engine!.evaluate(js, name: name),
+      budget: JsTrace.callBudget,
+      label: name ?? '<eval>',
+    );
   }
 
   void dispose() {
@@ -315,7 +329,11 @@ mixin class _JSEngineApi {
           );
           _documents.remove(shouldDelete);
         }
-        _documents[data["key"]] = DocumentWrapper.parse(data["data"]);
+        _documents[data["key"]] = JsTrace.traceSync(
+          'js.html_parse',
+          () => DocumentWrapper.parse(data["data"]),
+          budget: JsTrace.htmlParseBudget,
+        );
         return null;
       case "querySelector":
         var key = data["key"];

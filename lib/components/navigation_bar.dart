@@ -1112,7 +1112,10 @@ class _NaviPageHostState extends State<_NaviPageHost>
         enabled: current,
         child: IgnorePointer(
           ignoring: !current,
-          child: FadeTransition(opacity: entry.opacity, child: entry.page),
+          child: ExcludeSemantics(
+            excluding: !current,
+            child: FadeTransition(opacity: entry.opacity, child: entry.page),
+          ),
         ),
       ),
     );

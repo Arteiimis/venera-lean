@@ -49,4 +49,56 @@ void main() {
 
     expect(() => openAppDatabase(path), throwsA(isA<SqliteException>()));
   });
+
+  test(
+    'recovery open verifies WAL data in a worker and records the stamp',
+    () async {
+      final path = '${directory.path}/history.db';
+      final db = await openAppDatabaseWithRecovery(
+        path: path,
+        integrityCheckFailedMessage: 'integrity check failed',
+        logTag: 'AppDatabaseTest',
+        createSchema: (db) {
+          db.execute('CREATE TABLE IF NOT EXISTS history (id TEXT);');
+        },
+      );
+      addTearDown(db.close);
+
+      expect(db.select('PRAGMA journal_mode;').first[0], 'wal');
+      final marker = File('$path.verified');
+      expect(marker.existsSync(), isTrue);
+      expect(await verifyAppDatabaseAsync(path), isTrue);
+
+      db.execute('INSERT INTO history VALUES (?)', ['comic']);
+      await marker.delete();
+      expect(await verifyAppDatabaseAsync(path), isTrue);
+      expect(marker.existsSync(), isTrue);
+    },
+  );
+
+  test(
+    'recovery replaces a damaged database after worker verification',
+    () async {
+      final path = '${directory.path}/read_later.db';
+      File(path).writeAsStringSync('not a sqlite database');
+      final db = await openAppDatabaseWithRecovery(
+        path: path,
+        integrityCheckFailedMessage: 'integrity check failed',
+        logTag: 'AppDatabaseTest',
+        createSchema: (db) {
+          db.execute('CREATE TABLE IF NOT EXISTS read_later (id TEXT);');
+        },
+      );
+      addTearDown(db.close);
+
+      expect(() => db.select('SELECT * FROM read_later;'), returnsNormally);
+      final backups = directory
+          .listSync()
+          .whereType<File>()
+          .where((file) => file.path.contains('.corrupt.'))
+          .toList();
+      expect(backups, hasLength(1));
+      expect(backups.single.readAsStringSync(), 'not a sqlite database');
+    },
+  );
 }

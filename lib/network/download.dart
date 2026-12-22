@@ -1566,6 +1566,11 @@ class ArchiveDownloadTask extends DownloadTask {
 
   FileDownloader? _downloader;
   Future<void>? _extracting;
+  Future<void>? _inspecting;
+  ArchiveCancelToken? _extractionCancel;
+  bool _extractingActive = false;
+  int _extractionCompleted = 0;
+  int _extractionTotal = 0;
 
   bool _createdDownloadDirectory = false;
 
@@ -1649,11 +1654,17 @@ class ArchiveDownloadTask extends DownloadTask {
     _speed = 0;
     _clearLimitApproval();
     _oneOffLimits = null;
+    _extractionCancel?.cancel();
     try {
       await _downloader?.stop();
       try {
         await _extracting;
       } catch (_) {}
+      try {
+        await _inspecting;
+      } catch (_) {
+        // ignore: empty_catches
+      }
       if (_createdDownloadDirectory &&
           path != null &&
           LocalManager().isManagedPath(path!)) {
@@ -1729,16 +1740,27 @@ class ArchiveDownloadTask extends DownloadTask {
   }
 
   @override
-  double get progress =>
-      _expectedBytes == 0 ? 0 : _currentBytes / _expectedBytes;
+  double get progress => _extractingActive && _extractionTotal > 0
+      ? _extractionCompleted / _extractionTotal
+      : _expectedBytes == 0
+      ? 0
+      : _currentBytes / _expectedBytes;
 
   @override
-  int get completedUnits => _currentBytes;
+  int get completedUnits =>
+      _extractingActive ? _extractionCompleted : _currentBytes;
   @override
-  int? get totalUnits => _expectedBytes > 0 ? _expectedBytes : null;
+  int? get totalUnits => _extractingActive && _extractionTotal > 0
+      ? _extractionTotal
+      : _expectedBytes > 0
+      ? _expectedBytes
+      : null;
 
   @override
   String? get progressLabel {
+    if (_extractingActive && _extractionTotal > 0) {
+      return '$_extractionCompleted/$_extractionTotal';
+    }
     if (_currentBytes <= 0 && _expectedBytes <= 0) return null;
     if (_expectedBytes <= 0) return bytesToReadableString(_currentBytes);
     return '${bytesToReadableString(_currentBytes)} / '
@@ -1798,7 +1820,10 @@ class ArchiveDownloadTask extends DownloadTask {
 
     try {
       if (!await _extractAndPublish(archiveFile)) return;
+    } on ArchiveCancelledException {
+      return;
     } catch (e) {
+      if (!_isRunning) return;
       await _cleanupCreatedDirectory();
       _setError("Failed to extract archive: $e");
       return;
@@ -1849,7 +1874,18 @@ class ArchiveDownloadTask extends DownloadTask {
   /// approval does not download it again.
   Future<bool> _extractAndPublish(File archiveFile) async {
     final limits = _oneOffLimits ?? _baseLimits;
-    final inspection = await ArchiveSecurity.inspect(archiveFile);
+    final inspectionFuture = ArchiveSecurity.inspect(archiveFile);
+    _inspecting = inspectionFuture.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    final ArchiveInspection inspection;
+    try {
+      inspection = await inspectionFuture;
+    } finally {
+      _inspecting = null;
+    }
+    if (!_isRunning) return false;
     final violation = inspection.violation(limits);
     if (violation != null) {
       // Only size bounds are the user's call; a bomb or a malformed archive is
@@ -1863,6 +1899,10 @@ class ArchiveDownloadTask extends DownloadTask {
 
     _speed = 0;
     _message = 'Extracting archive';
+    _extractingActive = true;
+    _extractionCompleted = 0;
+    _extractionTotal = 0;
+    final extractionCancel = _extractionCancel = ArchiveCancelToken();
     notifyListeners();
     try {
       final extracting = _extractArchive(
@@ -1871,6 +1911,13 @@ class ArchiveDownloadTask extends DownloadTask {
         _taskKey,
         limits: limits,
         replace: replace,
+        cancelToken: extractionCancel,
+        onProgress: (progress) {
+          if (extractionCancel.isCancelled) return;
+          _extractionCompleted = progress.completed;
+          _extractionTotal = progress.total;
+          notifyListeners();
+        },
       );
       _extracting = extracting;
       await extracting;
@@ -1883,6 +1930,10 @@ class ArchiveDownloadTask extends DownloadTask {
       return false;
     } finally {
       _extracting = null;
+      _extractingActive = false;
+      _extractionCancel = null;
+      _extractionCompleted = 0;
+      _extractionTotal = 0;
     }
     _oneOffLimits = null;
     return true;
@@ -1950,7 +2001,10 @@ class ArchiveDownloadTask extends DownloadTask {
 
     try {
       if (!await _extractAndPublish(archiveFile)) return;
+    } on ArchiveCancelledException {
+      return;
     } catch (e) {
+      if (!_isRunning) return;
       await _cleanupCreatedDirectory();
       _setError("Failed to extract archive: $e");
       return;
@@ -1968,6 +2022,8 @@ class ArchiveDownloadTask extends DownloadTask {
     String taskKey, {
     required ArchiveLimits limits,
     bool replace = false,
+    ArchiveCancelToken? cancelToken,
+    ArchiveProgressCallback? onProgress,
   }) async {
     if (!LocalManager().isManagedPath(outDir)) {
       throw const FileSystemException(
@@ -1978,7 +2034,13 @@ class ArchiveDownloadTask extends DownloadTask {
       FilePath.join(App.cachePath, 'archive_staging_$taskKey'),
     );
     try {
-      await ArchiveSecurity.extract(File(archive), staging, limits: limits);
+      await ArchiveSecurity.extract(
+        File(archive),
+        staging,
+        limits: limits,
+        cancelToken: cancelToken,
+        onProgress: onProgress,
+      );
       if (replace) {
         await _publishArchive(staging, Directory(outDir), taskKey);
       } else {

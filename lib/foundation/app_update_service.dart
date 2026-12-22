@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 import 'package:venera/foundation/app.dart';
@@ -391,7 +390,7 @@ class AppUpdateService {
         '(expected ${asset.size} bytes, received $actualSize bytes)',
       );
     }
-    final digest = (await sha256.bind(file.openRead()).first).toString();
+    final digest = await computeFileSha256(file);
     final publishedDigest = asset.digest;
     if (expectedDigest != null && digest != expectedDigest ||
         publishedDigest != null &&

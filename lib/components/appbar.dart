@@ -253,6 +253,10 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final surface = context.colorScheme.surface;
+    // At the top nothing overlaps the header, so the backdrop is the plain
+    // scaffold surface: blurring it and blending 86% surface is the same as
+    // painting opaque surface, without a BackdropFilter saveLayer.
+    final blurActive = shrinkOffset > 0 || overlapsContent;
     final content = AppHeaderContent(
       leading: leading,
       title: title,
@@ -267,9 +271,9 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
         children: [
           if (style == AppbarStyle.blur)
             BlurEffect(
-              blur: 15,
+              blur: blurActive ? 15 : 0,
               child: Material(
-                color: surface.toOpacity(0.86),
+                color: blurActive ? surface.toOpacity(0.86) : surface,
                 elevation: 0,
                 borderRadius: BorderRadius.circular(radius),
               ),

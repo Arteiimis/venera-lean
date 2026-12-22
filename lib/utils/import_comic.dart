@@ -10,8 +10,10 @@ import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:sqlite3/sqlite3.dart' as sql;
 import 'package:path/path.dart' as path_utils;
+import 'package:venera/utils/archive_worker.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/image_extensions.dart';
+import 'package:venera/utils/isolate_io.dart';
 import 'package:venera/utils/translations.dart';
 import 'cbz.dart';
 import 'io.dart';
@@ -142,7 +144,20 @@ class ImportComic {
       for (var i = 0; i < files.length; i++) {
         final file = files[i];
         try {
-          comics.add(await CBZ.import(file));
+          comics.add(
+            await CBZ.import(
+              file,
+              onProgress: (progress) {
+                final phaseFraction = progress.phase == 'copy'
+                    ? 0.5 + progress.fraction * 0.5
+                    : progress.fraction * 0.5;
+                controller.setProgress(
+                  (i + phaseFraction) / files.length,
+                  progressLabel: '${i + 1}/${files.length}',
+                );
+              },
+            ),
+          );
         } catch (error, stack) {
           controller.addError('${file.name}: $error');
           Log.error('Import Comic', error, stack);
@@ -180,25 +195,26 @@ class ImportComic {
     }
 
     bool cancelled = false;
+    final cancelToken = ArchiveCancelToken();
     var controller = showLoadingDialog(
       App.rootContext,
       allowBackground: true,
       message: 'Import Comics'.tl,
       onCancel: () {
         cancelled = true;
+        cancelToken.cancel();
       },
     );
 
-    sql.Database? openedDatabase;
     try {
-      final db = openedDatabase = sql.sqlite3.open(dbFile.path);
-
-      Future<List<LocalComic>> validateComics(List<sql.Row> comics) async {
-        List<LocalComic> imported = [];
+      Future<List<LocalComic>> validateComics(
+        List<Map<String, Object?>> comics,
+      ) async {
+        final candidates = <_ComicScanCandidate>[];
         final sourceRoot = path_utils.canonicalize(comicSrc.path);
         for (var comic in comics) {
           if (cancelled) {
-            return imported;
+            return [];
           }
           final rawDirectory = comic['DIRNAME'];
           if (rawDirectory is! String || rawDirectory.isEmpty) continue;
@@ -213,7 +229,7 @@ class ImportComic {
             );
             continue;
           }
-          var comicDir = Directory(candidatePath);
+          final comicDir = Directory(candidatePath);
           String titleJP = comic['TITLE_JPN'] == null
               ? ""
               : comic['TITLE_JPN'] as String;
@@ -222,58 +238,54 @@ class ImportComic {
           DateTime downloadTime = timeStamp != 0
               ? DateTime.fromMillisecondsSinceEpoch(timeStamp)
               : DateTime.now();
-          var comicObj = await _checkSingleComic(
-            comicDir,
-            title: title,
-            tags: [
-              [
-                "MISC",
-                "DOUJINSHI",
-                "MANGA",
-                "ARTISTCG",
-                "GAMECG",
-                "IMAGE SET",
-                "COSPLAY",
-                "ASIAN PORN",
-                "NON-H",
-                "WESTERN",
-              ][(log(comic['CATEGORY'] as int) / ln2).floor()],
-            ],
-            createTime: downloadTime,
+          candidates.add(
+            _ComicScanCandidate(
+              path: candidatePath,
+              directoryName: comicDir.name,
+              directoryPath: candidatePath,
+              title: title,
+              tags: [
+                [
+                  "MISC",
+                  "DOUJINSHI",
+                  "MANGA",
+                  "ARTISTCG",
+                  "GAMECG",
+                  "IMAGE SET",
+                  "COSPLAY",
+                  "ASIAN PORN",
+                  "NON-H",
+                  "WESTERN",
+                ][(log(comic['CATEGORY'] as int) / ln2).floor()],
+              ],
+              createTime: downloadTime,
+            ),
           );
-          if (comicObj == null) {
-            continue;
-          }
-          imported.add(comicObj);
         }
-        return imported;
+        if (candidates.isEmpty) return [];
+        final scanned = await _scanCandidates(
+          candidates,
+          cancelToken: cancelToken,
+        );
+        return scanned.whereType<LocalComic>().toList();
       }
 
-      var tags = <String>[""];
-      tags.addAll(
-        db
-            .select("""
-            SELECT * FROM DOWNLOAD_LABELS LB
-            ORDER BY  LB.TIME DESC;
-          """)
-            .map((r) => r['LABEL'] as String)
-            .toList(),
+      final labelTags = await runArchiveWorker<List<String>>(
+        entryPoint: _ehViewerTagsIsolateMain,
+        args: _EhViewerTagsRequest(dbFile.path),
+        cancelToken: cancelToken,
       );
-
+      var tags = <String>["", ...labelTags];
       for (var tag in tags) {
         if (cancelled) {
           break;
         }
         var folderName = tag == '' ? '(EhViewer)Default'.tl : '(EhViewer)$tag';
-        final comicList = db.select("""
-              SELECT * 
-              FROM DOWNLOAD_DIRNAME DN
-              LEFT JOIN DOWNLOADS DL
-              ON DL.GID = DN.GID
-              WHERE DL.LABEL ${tag == '' ? 'IS NULL' : '= ?'} AND DL.STATE = 3
-              ORDER BY DL.TIME DESC
-            """, tag == '' ? const [] : [tag]).toList();
-
+        final comicList = await runArchiveWorker<List<Map<String, Object?>>>(
+          entryPoint: _ehViewerComicsIsolateMain,
+          args: _EhViewerComicsRequest(dbFile.path, tag),
+          cancelToken: cancelToken,
+        );
         var validComics = await validateComics(comicList);
         imported[folderName] = validComics;
         if (validComics.isNotEmpty &&
@@ -281,14 +293,19 @@ class ImportComic {
           LocalFavoritesManager().createFolder(folderName);
         }
       }
-      db.close();
-      openedDatabase = null;
       var cache = FilePath.join(App.cachePath, dbFile.name);
       await File(cache).deleteIgnoreError();
+    } on ArchiveCancelledException {
+      if (!cancelled) {
+        return _failImport(
+          controller,
+          const ArchiveCancelledException(),
+          StackTrace.current,
+        );
+      }
+      await File(FilePath.join(App.cachePath, dbFile.name)).deleteIgnoreError();
     } catch (e, s) {
       return _failImport(controller, e, s);
-    } finally {
-      openedDatabase?.close();
     }
     if (cancelled) {
       controller.close();
@@ -326,12 +343,22 @@ class ImportComic {
           return false;
         }
       } else {
+        final candidates = <_ComicScanCandidate>[];
         await for (var entry in path.list()) {
           if (entry is Directory) {
-            var result = await _checkSingleComic(entry);
-            if (result != null) {
-              imported[selectedFolder]!.add(result);
-            }
+            candidates.add(
+              _ComicScanCandidate(
+                path: entry.path,
+                directoryName: entry.name,
+                directoryPath: entry.path,
+              ),
+            );
+          }
+        }
+        final results = await _scanCandidates(candidates);
+        for (final result in results) {
+          if (result != null) {
+            imported[selectedFolder]!.add(result);
           }
         }
       }
@@ -345,12 +372,14 @@ class ImportComic {
     var localDir = LocalManager().directory;
     Map<String?, List<LocalComic>> imported = {null: []};
     bool cancelled = false;
+    final cancelToken = ArchiveCancelToken();
     var controller = showLoadingDialog(
       App.rootContext,
       allowBackground: true,
       message: 'Import Comics'.tl,
       onCancel: () {
         cancelled = true;
+        cancelToken.cancel();
       },
     );
     try {
@@ -359,17 +388,29 @@ class ImportComic {
         controller.fail('Local path not found'.tl);
         return false;
       }
+      final candidates = <_ComicScanCandidate>[];
       await for (var entry in localDir.list()) {
         if (cancelled) {
           break;
         }
         if (entry is Directory) {
           var stat = await entry.stat();
-          var result = await _checkSingleComic(
-            entry,
-            createTime: validLocalModifiedTime(stat.modified),
-            useRelativePath: true,
+          candidates.add(
+            _ComicScanCandidate(
+              path: entry.path,
+              directoryName: entry.name,
+              directoryPath: entry.name,
+              createTime: validLocalModifiedTime(stat.modified),
+            ),
           );
+        }
+      }
+      if (!cancelled && candidates.isNotEmpty) {
+        final results = await _scanCandidates(
+          candidates,
+          cancelToken: cancelToken,
+        );
+        for (final result in results) {
           if (result != null) {
             imported[null]!.add(result);
           }
@@ -377,6 +418,14 @@ class ImportComic {
       }
       if (!cancelled && imported[null]!.isEmpty) {
         App.rootContext.showMessage(message: "No valid comics found".tl);
+      }
+    } on ArchiveCancelledException {
+      if (!cancelled) {
+        return _failImport(
+          controller,
+          const ArchiveCancelledException(),
+          StackTrace.current,
+        );
       }
     } catch (e, s) {
       return _failImport(controller, e, s);
@@ -402,89 +451,82 @@ class ImportComic {
     DateTime? createTime,
     bool useRelativePath = false,
   }) async {
-    if (!(await directory.exists())) return null;
-    var name = title ?? directory.name;
-    if (LocalManager().findByName(name) != null) {
-      Log.info("Import Comic", "Comic already exists: $name");
-      return null;
-    }
-    bool hasChapters = false;
-    var chapters = <String>[];
-    var coverPath = '';
-    var fileList = <String>[];
-    await for (var entry in directory.list()) {
-      if (entry is Directory) {
-        var chapterHasImages = false;
-        await for (var file in entry.list()) {
-          if (file is Directory) {
-            Log.info(
-              "Import Comic",
-              "Invalid Chapter: ${entry.name}\nA directory is found in the chapter directory.",
-            );
-            return null;
-          }
-          if (file is File &&
-              imageExtensions.contains(file.extension.toLowerCase())) {
-            chapterHasImages = true;
-          }
-        }
-        if (chapterHasImages) {
-          hasChapters = true;
-          chapters.add(entry.name);
-        }
-      } else if (entry is File) {
-        if (imageExtensions.contains(entry.extension.toLowerCase())) {
-          fileList.add(entry.name);
-        }
-      }
-    }
+    final results = await _scanCandidates([
+      _ComicScanCandidate(
+        path: directory.path,
+        directoryName: directory.name,
+        directoryPath: useRelativePath ? directory.name : directory.path,
+        id: id,
+        title: title,
+        subtitle: subtitle,
+        tags: tags,
+        createTime: createTime,
+      ),
+    ]);
+    return results.isEmpty ? null : results.first;
+  }
 
-    if (fileList.isEmpty && !hasChapters) {
-      return null;
-    }
-
-    fileList.sort(naturalCompare);
-    if (fileList.isNotEmpty) {
-      coverPath =
-          fileList.firstWhereOrNull(
-            (l) => l.toLowerCase().startsWith('cover'),
-          ) ??
-          fileList.first;
-    }
-
-    chapters.sort((a, b) {
-      final result = compareChapterTitles(a, b);
-      return result == 0 ? naturalCompare(a, b) : result;
-    });
-    if (hasChapters && coverPath == '') {
-      var firstChapter = Directory('${directory.path}/${chapters.first}');
-      await for (var entry in firstChapter.list()) {
-        if (entry is File &&
-            imageExtensions.contains(entry.extension.toLowerCase())) {
-          coverPath = entry.name;
-          break;
-        }
-      }
-    }
-    if (coverPath == '') {
-      Log.info("Import Comic", "Invalid Comic: $name\nNo cover image found.");
-      return null;
-    }
-    var directoryPath = useRelativePath ? directory.name : directory.path;
-    return LocalComic(
-      id: id ?? '0',
-      title: name,
-      subtitle: subtitle ?? '',
-      tags: tags ?? [],
-      directory: directoryPath,
-      chapters: hasChapters
-          ? ComicChapters(Map.fromIterables(chapters, chapters))
-          : null,
-      cover: coverPath,
-      comicType: ComicType.local,
-      downloadedChapters: chapters,
-      createdAt: createTime ?? DateTime.now(),
+  Future<List<LocalComic?>> _scanCandidates(
+    List<_ComicScanCandidate> candidates, {
+    ArchiveProgressCallback? onProgress,
+    ArchiveCancelToken? cancelToken,
+  }) async {
+    if (candidates.isEmpty) return const [];
+    final results = await runArchiveWorker<List<_ComicScanResult>>(
+      entryPoint: _scanDirectoriesIsolateMain,
+      args: _ComicScanRequest(candidates.map((e) => e.path).toList()),
+      onProgress: onProgress,
+      cancelToken: cancelToken,
     );
+    final comics = <LocalComic?>[];
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      final scan = results[i];
+      final name = candidate.title ?? candidate.directoryName;
+      if (scan.missing) {
+        comics.add(null);
+        continue;
+      }
+      if (LocalManager().findByName(name) != null) {
+        Log.info("Import Comic", "Comic already exists: $name");
+        comics.add(null);
+        continue;
+      }
+      if (scan.empty) {
+        comics.add(null);
+        continue;
+      }
+      if (scan.invalidChapterName != null) {
+        Log.info(
+          "Import Comic",
+          "Invalid Chapter: ${scan.invalidChapterName}\nA directory is found in the chapter directory.",
+        );
+        comics.add(null);
+        continue;
+      }
+      if (scan.coverPath.isEmpty) {
+        Log.info("Import Comic", "Invalid Comic: $name\nNo cover image found.");
+        comics.add(null);
+        continue;
+      }
+      comics.add(
+        LocalComic(
+          id: candidate.id ?? '0',
+          title: name,
+          subtitle: candidate.subtitle ?? '',
+          tags: candidate.tags ?? [],
+          directory: candidate.directoryPath,
+          chapters: scan.hasChapters
+              ? ComicChapters(Map.fromIterables(scan.chapters, scan.chapters))
+              : null,
+          cover: scan.coverPath,
+          comicType: ComicType.local,
+          downloadedChapters: scan.chapters,
+          createdAt: candidate.createTime ?? DateTime.now(),
+        ),
+      );
+    }
+    return comics;
   }
 
   static Future<Map<String, String>> _copyDirectories(
@@ -634,5 +676,233 @@ class ImportComic {
       controller.close();
     }
     return true;
+  }
+}
+
+class _ComicScanCandidate {
+  const _ComicScanCandidate({
+    required this.path,
+    required this.directoryName,
+    required this.directoryPath,
+    this.id,
+    this.title,
+    this.subtitle,
+    this.tags,
+    this.createTime,
+  });
+
+  final String path;
+  final String directoryName;
+  final String directoryPath;
+  final String? id;
+  final String? title;
+  final String? subtitle;
+  final List<String>? tags;
+  final DateTime? createTime;
+}
+
+class _ComicScanRequest {
+  const _ComicScanRequest(this.paths);
+
+  final List<String> paths;
+}
+
+class _ComicScanResult {
+  const _ComicScanResult({
+    this.missing = false,
+    this.empty = false,
+    this.invalidChapterName,
+    this.hasChapters = false,
+    this.chapters = const [],
+    this.coverPath = '',
+  });
+
+  final bool missing;
+  final bool empty;
+  final String? invalidChapterName;
+  final bool hasChapters;
+  final List<String> chapters;
+  final String coverPath;
+}
+
+Future<_ComicScanResult> _scanOneDirectory(
+  String path, {
+  void Function()? checkCancelled,
+}) async {
+  checkCancelled?.call();
+  final directory = Directory(path);
+  if (!(await directory.exists())) {
+    return const _ComicScanResult(missing: true);
+  }
+  checkCancelled?.call();
+  var hasChapters = false;
+  final chapters = <String>[];
+  var coverPath = '';
+  final fileList = <String>[];
+  await for (final entry in directory.list()) {
+    checkCancelled?.call();
+    if (entry is Directory) {
+      var chapterHasImages = false;
+      await for (final file in entry.list()) {
+        checkCancelled?.call();
+        if (file is Directory) {
+          return _ComicScanResult(invalidChapterName: entry.name);
+        }
+        if (file is File &&
+            imageExtensions.contains(file.extension.toLowerCase())) {
+          chapterHasImages = true;
+        }
+      }
+      if (chapterHasImages) {
+        hasChapters = true;
+        chapters.add(entry.name);
+      }
+    } else if (entry is File) {
+      if (imageExtensions.contains(entry.extension.toLowerCase())) {
+        fileList.add(entry.name);
+      }
+    }
+  }
+  if (fileList.isEmpty && !hasChapters) {
+    return const _ComicScanResult(empty: true);
+  }
+  fileList.sort(naturalCompare);
+  if (fileList.isNotEmpty) {
+    coverPath =
+        fileList.firstWhereOrNull((l) => l.toLowerCase().startsWith('cover')) ??
+        fileList.first;
+  }
+  chapters.sort((a, b) {
+    final result = compareChapterTitles(a, b);
+    return result == 0 ? naturalCompare(a, b) : result;
+  });
+  if (hasChapters && coverPath == '') {
+    final firstChapter = Directory('${directory.path}/${chapters.first}');
+    await for (final entry in firstChapter.list()) {
+      checkCancelled?.call();
+      if (entry is File &&
+          imageExtensions.contains(entry.extension.toLowerCase())) {
+        coverPath = entry.name;
+        break;
+      }
+    }
+  }
+  return _ComicScanResult(
+    hasChapters: hasChapters,
+    chapters: chapters,
+    coverPath: coverPath,
+  );
+}
+
+Future<void> _scanDirectoriesIsolateMain(ArchiveWorkerStart start) async {
+  final request = start.args as _ComicScanRequest;
+  try {
+    start.throwIfCancelled();
+    final results = await runWithAppFileSystem(() async {
+      final results = <_ComicScanResult>[];
+      final total = request.paths.length;
+      sendArchiveProgress(
+        start.port,
+        completed: 0,
+        total: total,
+        phase: 'scan',
+      );
+      for (var i = 0; i < total; i++) {
+        start.throwIfCancelled();
+        results.add(
+          await _scanOneDirectory(
+            request.paths[i],
+            checkCancelled: start.throwIfCancelled,
+          ),
+        );
+        start.throwIfCancelled();
+        sendArchiveProgress(
+          start.port,
+          completed: i + 1,
+          total: total,
+          entry: request.paths[i],
+          phase: 'scan',
+        );
+      }
+      return results;
+    }, paths: request.paths);
+    start.throwIfCancelled();
+    sendArchiveResult(start.port, results);
+  } catch (error, stack) {
+    sendArchiveError(start.port, error, stack);
+  }
+}
+
+class _EhViewerTagsRequest {
+  const _EhViewerTagsRequest(this.dbPath);
+
+  final String dbPath;
+}
+
+class _EhViewerComicsRequest {
+  const _EhViewerComicsRequest(this.dbPath, this.tag);
+
+  final String dbPath;
+  final String tag;
+}
+
+Future<void> _ehViewerTagsIsolateMain(ArchiveWorkerStart start) async {
+  final request = start.args as _EhViewerTagsRequest;
+  try {
+    start.throwIfCancelled();
+    final db = sql.sqlite3.open(request.dbPath);
+    final List<String> tags;
+    try {
+      tags = db
+          .select("""
+            SELECT * FROM DOWNLOAD_LABELS LB
+            ORDER BY  LB.TIME DESC;
+          """)
+          .map((r) => r['LABEL'] as String)
+          .toList();
+    } finally {
+      db.close();
+    }
+    start.throwIfCancelled();
+    sendArchiveResult(start.port, tags);
+  } catch (error, stack) {
+    sendArchiveError(start.port, error, stack);
+  }
+}
+
+Future<void> _ehViewerComicsIsolateMain(ArchiveWorkerStart start) async {
+  final request = start.args as _EhViewerComicsRequest;
+  try {
+    start.throwIfCancelled();
+    final db = sql.sqlite3.open(request.dbPath);
+    final List<Map<String, Object?>> rows;
+    try {
+      final tag = request.tag;
+      rows = db
+          .select("""
+              SELECT *
+              FROM DOWNLOAD_DIRNAME DN
+              LEFT JOIN DOWNLOADS DL
+              ON DL.GID = DN.GID
+              WHERE DL.LABEL ${tag == '' ? 'IS NULL' : '= ?'} AND DL.STATE = 3
+              ORDER BY DL.TIME DESC
+            """, tag == '' ? const [] : [tag])
+          .map(
+            (r) => <String, Object?>{
+              'DIRNAME': r['DIRNAME'],
+              'TITLE_JPN': r['TITLE_JPN'],
+              'TITLE': r['TITLE'],
+              'TIME': r['TIME'],
+              'CATEGORY': r['CATEGORY'],
+            },
+          )
+          .toList();
+    } finally {
+      db.close();
+    }
+    start.throwIfCancelled();
+    sendArchiveResult(start.port, rows);
+  } catch (error, stack) {
+    sendArchiveError(start.port, error, stack);
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera/foundation/log.dart';
@@ -35,7 +36,7 @@ Future<Database> openAppDatabaseWithRecovery({
   Database? db;
   try {
     db = openAppDatabase(path);
-    if (!verifyAppDatabase(db, path)) {
+    if (!await verifyAppDatabaseAsync(path)) {
       throw StateError(integrityCheckFailedMessage);
     }
   } catch (e, s) {
@@ -63,27 +64,56 @@ Future<Database> openAppDatabaseWithRecovery({
 }
 
 bool verifyAppDatabase(Database db, String path) {
-  final marker = File('$path.verified');
   final stamp = _fileStamp(path);
   if (stamp != null) {
     try {
-      if (marker.readAsStringSync() == stamp) return true;
+      if (File('$path.verified').readAsStringSync() == stamp) return true;
     } on FileSystemException {
       // ignore: empty_catches
     }
   }
   final result = db.select('PRAGMA quick_check;');
   if (result.isEmpty || result.first[0] != 'ok') return false;
+  _writeMarker(path, stamp);
+  return true;
+}
+
+/// Re-checks a database opened on the UI isolate through a read-only
+/// connection on a worker isolate, so the synchronous quick_check never
+/// blocks a frame when the file stamp changed.
+Future<bool> verifyAppDatabaseAsync(String path) async {
+  final stamp = _fileStamp(path);
   if (stamp != null) {
     try {
-      // Written synchronously so the check never leaves a write in flight
-      // while the data directory is being replaced or deleted.
-      marker.writeAsStringSync(stamp);
+      if (File('$path.verified').readAsStringSync() == stamp) return true;
     } on FileSystemException {
-      // A read-only data directory only loses the shortcut.
+      // ignore: empty_catches
     }
   }
+  return Isolate.run(() => _quickCheckInIsolate(path, stamp));
+}
+
+bool _quickCheckInIsolate(String path, String? stamp) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    final result = db.select('PRAGMA quick_check;');
+    if (result.isEmpty || result.first[0] != 'ok') return false;
+  } finally {
+    db.close();
+  }
+  _writeMarker(path, stamp);
   return true;
+}
+
+void _writeMarker(String path, String? stamp) {
+  if (stamp == null) return;
+  try {
+    // Written synchronously so the check never leaves a write in flight
+    // while the data directory is being replaced or deleted.
+    File('$path.verified').writeAsStringSync(stamp);
+  } on FileSystemException {
+    // A read-only data directory only loses the shortcut.
+  }
 }
 
 String? _fileStamp(String path) {

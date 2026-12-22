@@ -11,6 +11,7 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/history.dart';
+import 'package:venera/foundation/js_trace.dart';
 import 'package:venera/foundation/res.dart';
 import 'package:venera/foundation/startup_trace.dart';
 import 'package:venera/pages/category_comics_page.dart';

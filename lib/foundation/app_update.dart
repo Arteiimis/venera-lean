@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,16 @@ const String appUpdateLatestReleaseUrl =
     "https://github.com/$appUpdateRepoSlug/releases/latest";
 const String appUpdateReleaseDownloadPath =
     "/$appUpdateRepoSlug/releases/download/";
+
+/// Streams the file in bounded chunks on a worker isolate: an APK is large
+/// enough that hashing on the UI isolate drops frames after a download.
+Future<String> computeFileSha256(File file) {
+  final path = file.path;
+  return Isolate.run(() async {
+    final digest = await sha256.bind(File(path).openRead()).first;
+    return digest.toString();
+  });
+}
 
 class NoPublishedReleaseException implements Exception {
   const NoPublishedReleaseException();
@@ -194,8 +205,8 @@ class AppUpdateDownloader {
         if (!RegExp(r'^sha256:[a-fA-F0-9]{64}$').hasMatch(expected)) {
           throw const FormatException('Unsupported update checksum');
         }
-        final actual = await sha256.bind(partial.openRead()).first;
-        if (actual.toString() != expected.substring(7).toLowerCase()) {
+        final actual = await computeFileSha256(partial);
+        if (actual != expected.substring(7).toLowerCase()) {
           throw const FormatException('Update checksum mismatch');
         }
       }

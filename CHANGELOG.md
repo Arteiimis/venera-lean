@@ -4,6 +4,36 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.10] - 2026-12-23
+
+### Added
+
+- Source management: tapping a source header collapses or expands its settings and account section.
+
+### Changed
+
+- Startup: the main window appears after the first frame is rendered, and comic sources load after the home screen appears instead of during startup.
+- Tabs: switching tabs keeps each tab's page state, scroll position and loaded content.
+- Home: recent items and favorite folder previews show placeholders while local data loads, and changing one folder refreshes only that preview.
+- Details: favorite folder information loads after the comic details appear, so the details open sooner.
+- Reader: tapping the left or right edge turns the page immediately, and double-tap zoom applies to the center area.
+- Reader: the page slider previews the target page while dragging and turns to it on release.
+- Reader: long strips and very large gallery pages are decoded within memory limits, so extreme pages may render at reduced resolution; JXL and AVIF images are decoded in background workers.
+- Search: suggestions wait for a short pause while typing and stay unchanged during IME composition.
+- Settings: slider changes are applied and saved when the thumb is released.
+- Loading dialogs: progress and message updates keep the dialog width steady, and identical toast messages are merged with at most three shown at once.
+- Local comics and image favorites: chapter thumbnails are listed once per chapter and cached, and thumbnails load without blocking the window.
+- Source editor: script files are read and written asynchronously.
+- Window: window position and size are saved shortly after resizing or moving instead of on every timer tick.
+- Library sorting: source and library order changes are saved once when the drag ends.
+- Reader: the status clock updates once a minute and toolbar visibility animations no longer rebuild the page.
+
+### Fixed
+
+- WebView login: progress and title updates no longer rebuild the whole login page.
+- Loading dialogs: cancelling an archive extraction or CBZ import no longer blocks the window and cleans up temporary files.
+- App updates and verification: file hashes and database checks run in background workers instead of freezing the window.
+
 ## [2026.12.9] - 2026-12-23
 
 ### Changed
@@ -224,6 +254,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.10]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.9...v2026.12.10
 [2026.12.9]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.8...v2026.12.9
 [2026.12.8]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.7...v2026.12.8
 [2026.12.7]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.6...v2026.12.7

@@ -4,6 +4,26 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.9] - 2026-12-23
+
+### Changed
+
+- Window layout: resizing across a breakpoint switches between the phone, rail and expanded layouts in the same frame instead of playing a size animation.
+- Header: every page uses one 52px header, and a detail page on a narrow window no longer stacks a second header under the shell bar.
+- Favorites: a folder's search text, multi-select state, scroll position and nested network folders are kept when the window is resized between the side-by-side and single-page layouts.
+- Favorites: on a narrow window the hidden sidebar is no longer reachable with Tab or read by screen readers.
+- Settings: the selected category and its page are kept when the window is resized between the side-by-side and single-page layouts, and Back from a category on a narrow window returns to the category list.
+- Settings: rows are capped at 840px wide and aligned to the left on wide windows.
+- Motion: tab switches, detail navigation, menus, dialogs, flyouts and toasts use the same durations and curves, and they become instant when the system reduce-motion setting is on.
+- Comic details: opening a comic uses the horizontal page transition.
+- Scrolling: dialogs, menus and the image favorites chart use the app's smooth mouse-wheel scrolling.
+- Sidebar: each item on the folded rail shows a tooltip on hover.
+- Sidebar: the current item is marked as selected for screen readers.
+
+### Removed
+
+- Comic details: cover images no longer animate from a list tile into the detail page.
+
 ## [2026.12.8] - 2026-12-22
 
 ### Added
@@ -204,6 +224,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.9]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.8...v2026.12.9
 [2026.12.8]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.7...v2026.12.8
 [2026.12.7]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.6...v2026.12.7
 [2026.12.6]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.5...v2026.12.6

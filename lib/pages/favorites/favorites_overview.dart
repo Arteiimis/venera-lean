@@ -76,9 +76,6 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
       slivers: [
         if (widget.showOwnAppBar)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: controller.standalone
                 ? controller.buildPageLeading(context)
                 : const SizedBox(),

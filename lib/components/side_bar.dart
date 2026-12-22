@@ -9,6 +9,7 @@ class SideBarRoute<T> extends PopupRoute<T> {
     required this.width,
     this.addBottomPadding = true,
     this.addTopPadding = true,
+    this.motionDuration,
   });
 
   final Widget widget;
@@ -24,6 +25,8 @@ class SideBarRoute<T> extends PopupRoute<T> {
   final bool addTopPadding;
 
   final bool addBottomPadding;
+
+  final Duration? motionDuration;
 
   bool _barrierSawPointerDown = false;
 
@@ -173,7 +176,8 @@ class SideBarRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  Duration get transitionDuration => AppMotion.route(AppMotion.pageDuration);
+  Duration get transitionDuration =>
+      motionDuration ?? AppMotion.route(AppMotion.pageDuration);
 
   @override
   Widget buildTransitions(
@@ -199,7 +203,7 @@ Future<void> showSideBar(
   bool showBarrier = true,
   bool useSurfaceTintColor = false,
   bool dismissible = true,
-  double width = 500,
+  double width = AppLayout.sideBarDefaultWidth,
   bool addTopPadding = false,
 }) {
   return Navigator.of(context).push(
@@ -211,6 +215,7 @@ Future<void> showSideBar(
       width: width,
       addTopPadding: addTopPadding,
       addBottomPadding: true,
+      motionDuration: AppMotion.page(context),
     ),
   );
 }

@@ -333,9 +333,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
       slivers: [
         if (!searchMode && !multiSelectMode)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: controller.buildPageLeading(context),
             title: Text(title),
             actions: [
@@ -545,9 +542,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
           )
         else if (multiSelectMode)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: Tooltip(
               message: "Cancel".tl,
               child: IconButton(
@@ -660,9 +654,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
           )
         else if (searchMode)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: Tooltip(
               message: "Back".tl,
               child: IconButton(

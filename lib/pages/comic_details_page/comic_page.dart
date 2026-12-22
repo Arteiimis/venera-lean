@@ -14,7 +14,6 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
-import 'package:venera/foundation/consts.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
@@ -390,7 +389,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   Widget buildActions() {
-    bool isMobile = context.width < changePoint;
+    bool isMobile = context.contentSize == ContentSize.compact;
     bool hasHistory = history != null && (history!.ep > 1 || history!.page > 1);
     return SliverLazyToBoxAdapter(
       child: Column(
@@ -1118,7 +1117,7 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        if (context.width < changePoint)
+        if (context.contentSize == ContentSize.compact)
           Row(
             children: [
               Expanded(child: buildContainer(null, 36, radius: 18)),

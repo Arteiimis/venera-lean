@@ -91,22 +91,18 @@ class FavoritesController extends ChangeNotifier {
   FavoritesController({String? initialLocalFolder})
     : standalone = initialLocalFolder != null,
       _stack = [
-        initialLocalFolder != null
-            ? LocalFolderLocation(initialLocalFolder)
-            : const FavoritesRoot(),
+        if (initialLocalFolder != null) LocalFolderLocation(initialLocalFolder),
       ];
 
   final bool standalone;
 
   final List<FavoritesLocation> _stack;
 
-  bool _wide = false;
-
-  bool _laidOut = false;
-
   bool _renaming = false;
 
   bool _disposed = false;
+
+  bool _inlineLayout = false;
 
   bool _transientNotifyScheduled = false;
 
@@ -114,34 +110,32 @@ class FavoritesController extends ChangeNotifier {
 
   bool _transientCanConsume = false;
 
-  bool get wide => _wide;
+  List<FavoritesLocation> get stack => List.unmodifiable(_stack);
 
-  bool get canGoBack => _stack.length > 1;
+  List<FavoritesLocation> get details => stack;
 
-  FavoritesLocation get current => _stack.last;
+  FavoritesLocation? get current => _stack.isEmpty ? null : _stack.last;
 
-  FavoritesLocation get base => _stack.first;
+  FavoritesLocation? get base => _stack.isEmpty ? null : _stack.first;
 
-  List<FavoritesLocation> get locations => List.unmodifiable(_stack);
+  FavoritesLocation get inlineSelection =>
+      _stack.isNotEmpty ? _stack.first : _restoreWideSelection();
 
   bool get transientCanConsume => _transientCanConsume;
 
-  Widget buildLeading() {
-    if (_wide && canGoBack) {
-      return _backButton(back);
+  Widget buildPageLeading(BuildContext context) {
+    final detail = DetailPaneScope.maybeOf(context);
+    if (detail != null) {
+      final onBack = detail.onBack;
+      if (onBack == null) return const SizedBox();
+      return _backButton(onBack);
+    }
+    if (standalone) {
+      return _backButton(() {
+        if (!back()) Navigator.maybePop(context);
+      });
     }
     return const SizedBox();
-  }
-
-  Widget buildPageLeading(BuildContext context) {
-    if (_wide) {
-      return buildLeading();
-    }
-    return _backButton(() {
-      if (!back() && standalone) {
-        Navigator.maybePop(context);
-      }
-    });
   }
 
   Widget _backButton(VoidCallback onPressed) {
@@ -154,50 +148,37 @@ class FavoritesController extends ChangeNotifier {
     );
   }
 
-  void setWide(bool value) {
-    if (standalone) {
-      value = false;
-    }
-    if (_laidOut) {
-      if (_wide == value) {
-        return;
-      }
-    } else {
-      _laidOut = true;
-      if (!value) {
-        _wide = false;
-        return;
-      }
-    }
-    _wide = value;
-    if (value) {
-      if (_stack.first is FavoritesRoot) {
-        _stack.removeAt(0);
-      }
-      _removeInvalid();
-      if (_stack.isEmpty) {
-        _stack.add(_restoreWideSelection());
-      }
-      _scheduleWideSelectionSave(_stack.first);
-    } else if (_stack.first is! FavoritesRoot) {
-      _stack.insert(0, const FavoritesRoot());
-    }
-  }
-
   void select(FavoritesLocation location) {
-    if (!_wide) {
-      push(location);
-      return;
-    }
+    final previousKey = current?.pageKey;
     _stack
       ..clear()
       ..add(location);
+    if (previousKey != location.pageKey) {
+      _clearBackHandler();
+    }
     _saveWideSelection(location);
     notifyListeners();
   }
 
+  void updateInlineLayout(bool inline) {
+    if (_inlineLayout && !inline && !standalone && _stack.isEmpty) {
+      _stack.add(inlineSelection);
+    }
+    _inlineLayout = inline;
+  }
+
   void push(FavoritesLocation location) {
-    if (current.pageKey == location.pageKey) {
+    // Inline layout shows a remembered folder without putting it on the stack;
+    // materialize it before pushing so the pushed page still has a parent.
+    final materialized = _stack.isEmpty && !standalone && _inlineLayout;
+    if (materialized) {
+      _stack.add(inlineSelection);
+    }
+    if (current?.pageKey == location.pageKey) {
+      if (materialized) {
+        _clearBackHandler();
+        notifyListeners();
+      }
       return;
     }
     _stack.add(location);
@@ -206,8 +187,12 @@ class FavoritesController extends ChangeNotifier {
   }
 
   void replaceCurrent(FavoritesLocation location) {
-    _stack[_stack.length - 1] = location;
-    if (_wide && _stack.length == 1) {
+    if (_stack.isEmpty) {
+      _stack.add(location);
+    } else {
+      _stack[_stack.length - 1] = location;
+    }
+    if (_stack.length == 1) {
       _saveWideSelection(location);
     }
     notifyListeners();
@@ -218,7 +203,7 @@ class FavoritesController extends ChangeNotifier {
     if (_transientCanConsume && handler != null && handler()) {
       return true;
     }
-    if (_stack.length > 1) {
+    if (_stack.isNotEmpty) {
       _stack.removeLast();
       _clearBackHandler();
       notifyListeners();
@@ -228,10 +213,17 @@ class FavoritesController extends ChangeNotifier {
   }
 
   void resetToBase() {
-    if (_stack.length <= 1) {
-      return;
+    if (_inlineLayout) {
+      if (_stack.length <= 1) {
+        return;
+      }
+      _stack.removeRange(1, _stack.length);
+    } else {
+      if (_stack.isEmpty) {
+        return;
+      }
+      _stack.clear();
     }
-    _stack.removeRange(1, _stack.length);
     _clearBackHandler();
     notifyListeners();
   }
@@ -244,12 +236,6 @@ class FavoritesController extends ChangeNotifier {
       return;
     }
     _stack.removeRange(index, _stack.length);
-    if (_stack.isEmpty) {
-      _stack.add(standalone ? const FavoritesRoot() : _defaultWideLocation());
-      if (_wide) {
-        _saveWideSelection(_stack.first);
-      }
-    }
     _clearBackHandler();
     notifyListeners();
   }
@@ -272,16 +258,15 @@ class FavoritesController extends ChangeNotifier {
     if (!_removeInvalid()) {
       return;
     }
-    if (_stack.isEmpty) {
-      _stack.add(_wide ? _defaultWideLocation() : const FavoritesRoot());
-    }
-    if (_wide) {
-      _saveWideSelection(_stack.first);
-    }
     if (_stack.isEmpty || _stack.last.pageKey != previousTopKey) {
       _clearBackHandler();
     }
     notifyListeners();
+  }
+
+  void rememberInlineSelection() {
+    if (standalone) return;
+    _writeWideSelection(inlineSelection);
   }
 
   void bindBackHandler(bool Function() handler, {required bool active}) {
@@ -389,21 +374,8 @@ class FavoritesController extends ChangeNotifier {
   }
 
   void _saveWideSelection(FavoritesLocation location) {
-    if (!_wide || standalone) {
-      return;
-    }
+    if (standalone || !_inlineLayout) return;
     _writeWideSelection(location);
-  }
-
-  void _scheduleWideSelectionSave(FavoritesLocation location) {
-    if (!_wide || standalone) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_disposed && _wide && !standalone) {
-        _writeWideSelection(location);
-      }
-    });
   }
 
   void _writeWideSelection(FavoritesLocation location) {
@@ -415,6 +387,13 @@ class FavoritesController extends ChangeNotifier {
       data = {'type': 'network', 'source': location.sourceKey};
     }
     if (data == null) {
+      return;
+    }
+    final existing = appdata.implicitData['favoritesWideSelection'];
+    if (existing is Map &&
+        existing['type'] == data['type'] &&
+        existing['folder'] == data['folder'] &&
+        existing['source'] == data['source']) {
       return;
     }
     appdata.implicitData['favoritesWideSelection'] = data;

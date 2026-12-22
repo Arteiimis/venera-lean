@@ -6,7 +6,6 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/home_layout.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
-import 'package:venera/foundation/consts.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/local.dart';
@@ -103,10 +102,11 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: appdata.settings,
-    builder: (context, _) => _buildHome(context),
+    builder: (context, _) =>
+        ContentLayout(builder: (context, size) => _buildHome(context, size)),
   );
 
-  Widget _buildHome(BuildContext context) {
+  Widget _buildHome(BuildContext context, ContentSize size) {
     final layout = HomeLayout.fromJson(appdata.settings['homeLayout']);
     const modules = <String, Widget>{
       'search': _SearchBar(),
@@ -144,7 +144,7 @@ class HomePage extends StatelessWidget {
           minVerticalPadding: layout.compact ? 0 : null,
         ),
       ),
-      child: context.width > changePoint ? widget.paddingHorizontal(8) : widget,
+      child: size == ContentSize.compact ? widget : widget.paddingHorizontal(8),
     );
   }
 }
@@ -1208,7 +1208,7 @@ class __ChartLineState extends State<_ChartLine>
           child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
               .paddingHorizontal(4)
               .toAlign(Alignment.centerLeft)
-              .fixWidth(context.width > 600 ? 120 : 80)
+              .fixWidth(context.contentSize == ContentSize.compact ? 80 : 120)
               .fixHeight(double.infinity),
         ),
         const SizedBox(width: 8),
@@ -1242,7 +1242,7 @@ class __ChartLineState extends State<_ChartLine>
         Text(
           widget.count.toString(),
           style: ts.s12,
-        ).fixWidth(context.width > 600 ? 60 : 30),
+        ).fixWidth(context.contentSize == ContentSize.compact ? 30 : 60),
       ],
     ).fixHeight(28);
   }

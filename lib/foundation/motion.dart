@@ -5,6 +5,8 @@ abstract final class AppMotion {
   static const Duration standardDuration = Duration(milliseconds: 200);
   static const Duration pageDuration = Duration(milliseconds: 300);
 
+  static const Duration tooltipWait = Duration(milliseconds: 500);
+
   static const Curve microCurve = Curves.easeOutCubic;
   static const Curve standardCurve = Curves.easeOutCubic;
   static const Curve pageCurve = Curves.fastOutSlowIn;

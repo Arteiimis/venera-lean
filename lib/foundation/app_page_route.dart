@@ -21,11 +21,15 @@ class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
     super.barrierDismissible = false,
     this.enableIOSGesture = true,
     this.preventRebuild = true,
+    this.motionDuration,
   }) {
     assert(opaque);
   }
 
   final WidgetBuilder builder;
+
+  @override
+  final Duration? motionDuration;
 
   String? label;
 
@@ -56,8 +60,11 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
   @protected
   Widget buildContent(BuildContext context);
 
+  Duration? get motionDuration;
+
   @override
-  Duration get transitionDuration => AppMotion.route(AppMotion.pageDuration);
+  Duration get transitionDuration =>
+      motionDuration ?? AppMotion.route(AppMotion.pageDuration);
 
   @override
   Color? get barrierColor => null;

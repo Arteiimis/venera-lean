@@ -441,7 +441,7 @@ class ContentDialog extends StatelessWidget {
             ? BorderSide(color: context.colorScheme.outlineVariant)
             : BorderSide.none,
       ),
-      insetPadding: context.width < 400
+      insetPadding: context.width < AppLayout.dialogCompactMax
           ? const EdgeInsets.symmetric(horizontal: 4, vertical: 24)
           : const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       elevation: 2,
@@ -456,7 +456,10 @@ class ContentDialog extends StatelessWidget {
             constraints: BoxConstraints(
               maxWidth: 600,
               maxHeight: maxHeight,
-              minWidth: math.min(400, context.width - 16),
+              minWidth: math.min(
+                AppLayout.dialogCompactMax,
+                context.width - 16,
+              ),
             ),
             child: MediaQuery.removePadding(
               removeTop: true,

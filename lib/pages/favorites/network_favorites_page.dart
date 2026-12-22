@@ -118,9 +118,6 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
     return ComicList(
       key: comicListKey,
       leadingSliver: SliverAppbar(
-        style: context.width < changePoint
-            ? AppbarStyle.shadow
-            : AppbarStyle.blur,
         leading: widget.controller.buildPageLeading(context),
         title: Text(widget.data.title),
         actions: [
@@ -157,9 +154,6 @@ class _NormalFavoritePageState extends State<_NormalFavoritePage> {
         ],
       ),
       errorLeading: Appbar(
-        style: context.width < changePoint
-            ? AppbarStyle.shadow
-            : AppbarStyle.blur,
         leading: widget.controller.buildPageLeading(context),
         title: Text(widget.data.title),
         actions: [
@@ -271,9 +265,6 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
   @override
   Widget build(BuildContext context) {
     var sliverAppBar = SliverAppbar(
-      style: context.width < changePoint
-          ? AppbarStyle.shadow
-          : AppbarStyle.blur,
       leading: widget.controller.buildPageLeading(context),
       title: Text(widget.data.title),
       actions: [
@@ -293,9 +284,6 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
     );
 
     var appBar = Appbar(
-      style: context.width < changePoint
-          ? AppbarStyle.shadow
-          : AppbarStyle.blur,
       leading: widget.controller.buildPageLeading(context),
       title: Text(widget.data.title),
       actions: [
@@ -642,9 +630,6 @@ class _FavoriteFolder extends StatelessWidget {
         ],
       ),
       errorLeading: Appbar(
-        style: context.width < changePoint
-            ? AppbarStyle.shadow
-            : AppbarStyle.blur,
         leading: controller.buildPageLeading(context),
         title: Text(title),
         actions: [

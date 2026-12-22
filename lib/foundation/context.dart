@@ -15,15 +15,21 @@ extension Navigation on BuildContext {
   }
 
   Future<T?> to<T>(Widget Function() builder) {
-    return Navigator.of(
-      this,
-    ).push<T>(AppPageRoute(builder: (context) => builder()));
+    return Navigator.of(this).push<T>(
+      AppPageRoute(
+        builder: (context) => builder(),
+        motionDuration: AppMotion.page(this),
+      ),
+    );
   }
 
   Future<void> toReplacement<T>(Widget Function() builder) {
-    return Navigator.of(
-      this,
-    ).pushReplacement(AppPageRoute(builder: (context) => builder()));
+    return Navigator.of(this).pushReplacement(
+      AppPageRoute(
+        builder: (context) => builder(),
+        motionDuration: AppMotion.page(this),
+      ),
+    );
   }
 
   double get width => MediaQuery.of(this).size.width;

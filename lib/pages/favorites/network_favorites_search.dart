@@ -211,9 +211,6 @@ class _NetworkFavoritesSearchPageState
 
   Widget buildSearchBar() {
     return Appbar(
-      style: context.width < changePoint
-          ? AppbarStyle.shadow
-          : AppbarStyle.blur,
       leading: widget.controller?.buildPageLeading(context),
       title: SearchField(
         controller: textController,

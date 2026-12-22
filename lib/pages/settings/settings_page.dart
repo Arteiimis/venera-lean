@@ -59,11 +59,17 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  int currentPage = -1;
+  int? currentPage;
+
+  bool _wasInline = false;
+
+  final _compactCategories = ScrollController();
+
+  final _inlineCategories = ScrollController();
+
+  double _categoryOffset = 0;
 
   ColorScheme get colors => Theme.of(context).colorScheme;
-
-  bool get enableTwoViews => context.width > 720;
 
   final categories = <String>[
     "Explore",
@@ -89,204 +95,239 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void initState() {
-    currentPage = widget.initialPage;
+    currentPage = widget.initialPage >= 0 ? widget.initialPage : null;
+    _compactCategories.addListener(
+      () => _trackCategoryOffset(_compactCategories, inline: false),
+    );
+    _inlineCategories.addListener(
+      () => _trackCategoryOffset(_inlineCategories, inline: true),
+    );
     super.initState();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Material(child: buildBody());
+  void dispose() {
+    _compactCategories.dispose();
+    _inlineCategories.dispose();
+    super.dispose();
   }
 
-  Widget buildBody() {
-    if (enableTwoViews) {
-      return Row(
-        children: [
-          SizedBox(width: 280, height: double.infinity, child: buildLeft()),
-          Container(
-            height: double.infinity,
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: context.colorScheme.outlineVariant,
-                  width: 0.6,
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: AppMotion.standard(context),
-              switchInCurve: AppMotion.standardCurve,
-              switchOutCurve: AppMotion.reverseCurve,
-              transitionBuilder: (child, animation) {
-                return LayoutBuilder(
-                  builder: (context, constrains) {
-                    return AnimatedBuilder(
-                      animation: animation,
-                      builder: (context, _) {
-                        var width = constrains.maxWidth;
-                        var value = animation.isForwardOrCompleted
-                            ? 1 - animation.value
-                            : 1;
-                        var left = width * value;
-                        return Stack(
-                          children: [
-                            Positioned(
-                              top: 0,
-                              bottom: 0,
-                              left: left,
-                              width: width,
-                              child: child,
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-              child: buildRight(),
-            ),
-          ),
-        ],
-      );
-    } else {
-      return buildLeft();
+  void _trackCategoryOffset(
+    ScrollController controller, {
+    required bool inline,
+  }) {
+    if (_wasInline == inline && controller.hasClients) {
+      _categoryOffset = controller.offset;
     }
   }
 
-  Widget buildLeft() {
+  void _restoreCategoryOffset(bool inline) {
+    final target = inline ? _inlineCategories : _compactCategories;
+    final offset = _categoryOffset;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !target.hasClients) return;
+      final position = target.position;
+      final clamped = offset.clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      if ((position.pixels - clamped).abs() > 0.5) {
+        target.jumpTo(clamped);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Material(
+      child: AdaptiveWidthBuilder(
+        builder: (context, inline) => _buildBody(context, inline),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, bool inline) {
+    if (_wasInline && !inline && currentPage == null) {
+      currentPage = 0;
+    }
+    if (_wasInline != inline) {
+      _restoreCategoryOffset(inline);
+    }
+    _wasInline = inline;
+    final selected = currentPage ?? (inline ? 0 : null);
+    final details = <AdaptiveDetailItem>[
+      if (selected != null)
+        AdaptiveDetailItem(
+          key: 'settings:$selected',
+          builder: (context) => ContentLayout(
+            builder: (context, _) =>
+                _constrainForm(_buildSettingsContent(selected)),
+          ),
+        ),
+    ];
+    return PopScope(
+      canPop: inline || selected == null,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (!inline && currentPage != null) {
+          setState(() => currentPage = null);
+        }
+      },
+      child: AdaptivePaneScaffold(
+        inline: inline,
+        compactRoot: ContentLayout(
+          builder: (context, _) => _buildMaster(
+            context,
+            inline: false,
+            selected: selected,
+            showHeader: selected == null,
+          ),
+        ),
+        inlineMaster: ContentLayout(
+          builder: (context, _) => _buildMaster(
+            context,
+            inline: true,
+            selected: selected,
+            showHeader: true,
+          ),
+        ),
+        details: details,
+        onDetailBack: () {
+          if (currentPage != null) setState(() => currentPage = null);
+        },
+      ),
+    );
+  }
+
+  Widget _buildMaster(
+    BuildContext context, {
+    required bool inline,
+    required int? selected,
+    required bool showHeader,
+  }) {
+    return Container(
+      height: double.infinity,
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: inline
+            ? Border(right: BorderSide(color: colors.outlineVariant, width: 1))
+            : null,
+      ),
       child: Column(
         children: [
-          SizedBox(height: MediaQuery.of(context).padding.top),
-          SizedBox(
-            height: 56,
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: "Back",
+          if (showHeader) ...[
+            SizedBox(height: context.padding.top),
+            SizedBox(
+              height: AppLayout.headerHeight,
+              child: AppHeaderContent(
+                leading: Tooltip(
+                  message: "Back".tl,
                   child: IconButton(
                     icon: const Icon(Icons.arrow_back),
                     onPressed: context.pop,
                   ),
                 ),
-                const SizedBox(width: 24),
-                Text("Settings".tl, style: ts.s20),
-              ],
+                title: Text("Settings".tl),
+              ),
             ),
+            const SizedBox(height: 4),
+          ],
+          Expanded(
+            child: buildCategories(context, inline: inline, selected: selected),
           ),
-          const SizedBox(height: 4),
-          Expanded(child: buildCategories()),
         ],
       ),
     );
   }
 
-  Widget buildCategories() {
+  Widget buildCategories(
+    BuildContext context, {
+    required bool inline,
+    required int? selected,
+  }) {
     Widget buildItem(String name, int id) {
-      final bool selected = id == currentPage;
+      final bool isSelected = id == selected;
 
       Widget content = AnimatedContainer(
         key: ValueKey(id),
         duration: AppMotion.micro(context),
         curve: AppMotion.microCurve,
         width: double.infinity,
-        height: 46,
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+        height: AppLayout.navRowHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: selected ? colors.primaryContainer.toOpacity(0.36) : null,
+          color: isSelected ? colors.primaryContainer.toOpacity(0.36) : null,
           border: Border(
             left: BorderSide(
-              color: selected ? colors.primary : Colors.transparent,
-              width: 2,
+              color: isSelected ? colors.primary : Colors.transparent,
+              width: 3,
             ),
           ),
         ),
         child: Row(
           children: [
-            Icon(icons[id]),
+            Icon(icons[id], size: 22),
             const SizedBox(width: 16),
-            Text(name, style: ts.s16),
-            const Spacer(),
-            if (selected) const Icon(Icons.arrow_right),
+            Expanded(
+              child: Text(
+                name,
+                style: ts.s16.copyWith(
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (isSelected) const Icon(Icons.arrow_right),
           ],
         ),
       );
 
       return Padding(
-        padding: enableTwoViews
-            ? const EdgeInsets.fromLTRB(8, 0, 8, 0)
+        padding: inline
+            ? const EdgeInsets.symmetric(horizontal: 8)
             : EdgeInsets.zero,
-        child: InkWell(
-          onTap: () {
-            if (enableTwoViews) {
+        child: Semantics(
+          selected: isSelected,
+          button: true,
+          child: InkWell(
+            onTap: () {
               setState(() => currentPage = id);
-            } else {
-              context.to(() => _SettingsDetailPage(pageIndex: id));
-            }
-          },
-          child: content,
-        ).paddingVertical(4),
-      );
+            },
+            child: content,
+          ),
+        ),
+      ).paddingVertical(2);
     }
 
     return SmoothScrollProvider(
+      controller: inline ? _inlineCategories : _compactCategories,
       builder: (context, controller, physics) => ListView.builder(
         controller: controller,
         physics: physics,
-        padding: EdgeInsets.zero,
+        padding: EdgeInsets.only(bottom: context.padding.bottom),
         itemCount: categories.length,
         itemBuilder: (context, index) => buildItem(categories[index].tl, index),
       ),
     );
   }
 
-  Widget buildRight() {
-    if (currentPage == -1) {
-      return const SizedBox();
-    }
-    return Navigator(
-      onGenerateRoute: (settings) {
-        return PageRouteBuilder(
-          pageBuilder: (context, animation, secondaryAnimation) {
-            return _buildSettingsContent(currentPage);
-          },
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
+  Widget _constrainForm(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: math.min(constraints.maxWidth, AppLayout.formMeasure),
+            height: constraints.maxHeight,
+            child: child,
+          ),
         );
       },
     );
   }
 
   Widget _buildSettingsContent(int pageIndex) {
-    return switch (pageIndex) {
-      0 => const ExploreSettings(),
-      1 => const ReaderSettings(),
-      2 => const AppearanceSettings(),
-      3 => const LocalFavoritesSettings(),
-      4 => const AppSettings(),
-      5 => const NetworkSettings(),
-      6 => const AboutSettings(),
-      7 => const DebugPage(),
-      _ => throw UnimplementedError(),
-    };
-  }
-}
-
-class _SettingsDetailPage extends StatelessWidget {
-  const _SettingsDetailPage({required this.pageIndex});
-
-  final int pageIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(child: _buildPage());
-  }
-
-  Widget _buildPage() {
     return switch (pageIndex) {
       0 => const ExploreSettings(),
       1 => const ReaderSettings(),

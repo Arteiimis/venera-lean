@@ -130,7 +130,7 @@ class SelectSetting extends StatelessWidget {
       width: double.infinity,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxWidth < 450) {
+          if (constraints.maxWidth < AppLayout.settingSelectInlineMin) {
             return _DoubleLineSelectSettings(
               title: title,
               settingKey: settingKey,
@@ -170,7 +170,7 @@ class _SettingTitleWithHelp extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(title),
+        Expanded(child: Text(title)),
         const SizedBox(width: 4),
         if (help != null)
           Button.icon(

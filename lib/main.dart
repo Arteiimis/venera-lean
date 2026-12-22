@@ -142,6 +142,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   OverlayEntry? hideContentOverlay;
 
   @override
+  void didChangeAccessibilityFeatures() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_initializationFailure == null &&
         state == AppLifecycleState.resumed &&
@@ -238,6 +243,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ),
       fontFamily: font,
       fontFamilyFallback: fallback,
+      tooltipTheme: const TooltipThemeData(waitDuration: AppMotion.tooltipWait),
     );
     return theme.copyWith(
       listTileTheme: ListTileThemeData(

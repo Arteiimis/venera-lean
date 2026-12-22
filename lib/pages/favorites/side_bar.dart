@@ -118,7 +118,7 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
   }
 
   Widget buildLocalFolder(String name) {
-    final base = controller.base;
+    final base = controller.inlineSelection;
     final isSelected = base is LocalFolderLocation && base.folder == name;
     final int count = name == _localAllFolderLabel
         ? LocalFavoritesManager().totalComics
@@ -158,7 +158,7 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
     if (data == null) {
       return const SizedBox();
     }
-    final base = controller.base;
+    final base = controller.inlineSelection;
     final isSelected =
         base is NetworkFolderLocation &&
         base.subFolderId == null &&
@@ -204,7 +204,7 @@ class _SideBarItem extends StatelessWidget {
       child: AnimatedContainer(
         duration: AppMotion.micro(context),
         curve: AppMotion.microCurve,
-        height: 42,
+        height: AppLayout.navRowHeight,
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
           color: isSelected
@@ -215,7 +215,7 @@ class _SideBarItem extends StatelessWidget {
               color: isSelected
                   ? context.colorScheme.primary
                   : Colors.transparent,
-              width: 2,
+              width: 3,
             ),
           ),
         ),

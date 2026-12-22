@@ -146,27 +146,31 @@ class _ManageBlockingWordsViewState extends State<_ManageBlockingWordsView> {
           onPressed: add,
         ),
       ],
-      body: ListView.builder(
-        itemCount: appdata.settings[widget.settingsKey].length,
-        itemBuilder: (context, index) {
-          return ListTile(
-            title: Text(appdata.settings[widget.settingsKey][index]),
-            trailing: IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () {
-                appdata.settings[widget.settingsKey].removeAt(index);
-                appdata.saveData();
-                setState(() {});
-              },
-            ),
-          );
-        },
+      body: SmoothScrollProvider(
+        builder: (context, controller, physics) => ListView.builder(
+          controller: controller,
+          physics: physics,
+          itemCount: appdata.settings[widget.settingsKey].length,
+          itemBuilder: (context, index) {
+            return ListTile(
+              title: Text(appdata.settings[widget.settingsKey][index]),
+              trailing: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  appdata.settings[widget.settingsKey].removeAt(index);
+                  appdata.saveData();
+                  setState(() {});
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 
   void add() {
-    showDialog(
+    showAppDialog(
       context: App.rootContext,
       builder: (context) {
         var controller = TextEditingController();

@@ -37,8 +37,8 @@ class _CommentsPartState extends State<_CommentsPart> {
                   onPressed: () {
                     scrollController.animateTo(
                       scrollController.position.pixels - 340,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.ease,
+                      duration: AppMotion.standard(context),
+                      curve: AppMotion.standardCurve,
                     );
                   },
                 ),
@@ -47,8 +47,8 @@ class _CommentsPartState extends State<_CommentsPart> {
                   onPressed: () {
                     scrollController.animateTo(
                       scrollController.position.pixels + 340,
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.ease,
+                      duration: AppMotion.standard(context),
+                      curve: AppMotion.standardCurve,
                     );
                   },
                 ),

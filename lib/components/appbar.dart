@@ -6,7 +6,7 @@ class Appbar extends StatefulWidget implements PreferredSizeWidget {
     this.leading,
     this.actions,
     this.backgroundColor,
-    this.style = AppbarStyle.blur,
+    this.style,
     super.key,
   });
 
@@ -18,13 +18,90 @@ class Appbar extends StatefulWidget implements PreferredSizeWidget {
 
   final Color? backgroundColor;
 
-  final AppbarStyle style;
+  final AppbarStyle? style;
 
   @override
   State<Appbar> createState() => _AppbarState();
 
   @override
-  Size get preferredSize => const Size.fromHeight(56);
+  Size get preferredSize => const Size.fromHeight(AppLayout.headerHeight);
+}
+
+AppbarStyle resolveAppbarStyle(BuildContext context, [AppbarStyle? style]) {
+  return style ??
+      (context.contentSize == ContentSize.compact
+          ? AppbarStyle.shadow
+          : AppbarStyle.blur);
+}
+
+Widget _defaultBackButton(VoidCallback onPressed) {
+  return Tooltip(
+    message: "Back".tl,
+    child: IconButton(icon: const Icon(Icons.arrow_back), onPressed: onPressed),
+  );
+}
+
+Widget? _resolveAppbarLeading(BuildContext context, Widget? leading) {
+  if (leading != null) return leading;
+  final detail = DetailPaneScope.maybeOf(context);
+  if (detail != null) {
+    final onBack = detail.onBack;
+    return onBack == null ? null : _defaultBackButton(onBack);
+  }
+  return _defaultBackButton(() => Navigator.maybePop(context));
+}
+
+Widget? _resolveSliverLeading(BuildContext context, Widget? leading) {
+  if (leading != null) return leading;
+  final detail = DetailPaneScope.maybeOf(context);
+  if (detail != null) {
+    final onBack = detail.onBack;
+    return onBack == null ? null : _defaultBackButton(onBack);
+  }
+  return Navigator.of(context).canPop()
+      ? _defaultBackButton(() => Navigator.maybePop(context))
+      : null;
+}
+
+class AppHeaderContent extends StatelessWidget {
+  const AppHeaderContent({
+    super.key,
+    required this.title,
+    this.leading,
+    this.actions = const [],
+  });
+
+  final Widget title;
+
+  final Widget? leading;
+
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const SizedBox(width: 8),
+        if (leading != null) ...[
+          SizedBox(height: AppLayout.navRowHeight, child: leading),
+          const SizedBox(width: 8),
+        ] else
+          const SizedBox(width: 8),
+        Expanded(
+          child: DefaultTextStyle(
+            style: DefaultTextStyle.of(
+              context,
+            ).style.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: title,
+          ),
+        ),
+        ...actions,
+        const SizedBox(width: 8),
+      ],
+    );
+  }
 }
 
 class _AppbarState extends State<Appbar> {
@@ -74,47 +151,36 @@ class _AppbarState extends State<Appbar> {
 
   @override
   Widget build(BuildContext context) {
-    var content = Container(
-      decoration: BoxDecoration(
-        color:
-            widget.backgroundColor ??
-            context.colorScheme.surface.toOpacity(0.86),
-      ),
-      height: _kAppBarHeight + context.padding.top,
-      child: Row(
+    final style = resolveAppbarStyle(context, widget.style);
+    final surface = context.colorScheme.surface;
+    final blurColor = widget.backgroundColor ?? surface.toOpacity(0.86);
+    final shadowColor = widget.backgroundColor == null
+        ? surface
+        : Color.alphaBlend(widget.backgroundColor!, surface);
+    final content = AppHeaderContent(
+      leading: _resolveAppbarLeading(context, widget.leading),
+      title: widget.title,
+      actions: widget.actions ?? const [],
+    ).paddingTop(context.padding.top);
+    // Keep the header content as a separate stack layer so style switches do
+    // not remount stateful actions such as menu buttons.
+    return SizedBox(
+      height: AppLayout.headerHeight + context.padding.top,
+      width: double.infinity,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          const SizedBox(width: 8),
-          widget.leading ??
-              Tooltip(
-                message: "Back".tl,
-                child: IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => Navigator.maybePop(context),
-                ),
-              ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: DefaultTextStyle(
-              style: DefaultTextStyle.of(context).style.copyWith(fontSize: 20),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              child: widget.title,
+          if (style == AppbarStyle.shadow)
+            Material(color: shadowColor, elevation: _scrolledUnder ? 2 : 0)
+          else
+            BlurEffect(
+              blur: _scrolledUnder ? 15 : 0,
+              child: Material(color: blurColor, elevation: 0),
             ),
-          ),
-          ...?widget.actions,
-          const SizedBox(width: 8),
+          Material(type: MaterialType.transparency, child: content),
         ],
-      ).paddingTop(context.padding.top),
+      ),
     );
-    if (widget.style == AppbarStyle.shadow) {
-      return Material(
-        color: context.colorScheme.surface,
-        elevation: _scrolledUnder ? 2 : 0,
-        child: content,
-      );
-    } else {
-      return BlurEffect(blur: _scrolledUnder ? 15 : 0, child: content);
-    }
   }
 }
 
@@ -127,7 +193,7 @@ class SliverAppbar extends StatelessWidget {
     this.leading,
     this.actions,
     this.radius = 0,
-    this.style = AppbarStyle.blur,
+    this.style,
   });
 
   final Widget? leading;
@@ -138,25 +204,25 @@ class SliverAppbar extends StatelessWidget {
 
   final double radius;
 
-  final AppbarStyle style;
+  final AppbarStyle? style;
 
   @override
   Widget build(BuildContext context) {
     return SliverPersistentHeader(
       pinned: true,
       delegate: _MySliverAppBarDelegate(
-        leading: leading,
+        leading: _resolveSliverLeading(context, leading),
         title: title,
         actions: actions,
         topPadding: MediaQuery.of(context).padding.top,
         radius: radius,
-        style: style,
+        style: resolveAppbarStyle(context, style),
       ),
     );
   }
 }
 
-const _kAppBarHeight = 52.0;
+const _kAppBarHeight = AppLayout.headerHeight;
 
 class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget? leading;
@@ -176,8 +242,8 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     required this.title,
     this.actions,
     required this.topPadding,
+    required this.style,
     this.radius = 0,
-    this.style = AppbarStyle.blur,
   });
 
   @override
@@ -186,55 +252,38 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    var body = Row(
-      children: [
-        const SizedBox(width: 8),
-        leading ??
-            (Navigator.of(context).canPop()
-                ? Tooltip(
-                    message: "Back".tl,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () => Navigator.maybePop(context),
-                    ),
-                  )
-                : const SizedBox()),
-        const SizedBox(width: 16),
-        Expanded(
-          child: DefaultTextStyle(
-            style: DefaultTextStyle.of(context).style.copyWith(fontSize: 20),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: title,
-          ),
-        ),
-        ...?actions,
-        const SizedBox(width: 8),
-      ],
+    final surface = context.colorScheme.surface;
+    final content = AppHeaderContent(
+      leading: leading,
+      title: title,
+      actions: actions ?? const [],
     ).paddingTop(topPadding);
 
-    if (style == AppbarStyle.blur) {
-      return SizedBox.expand(
-        child: BlurEffect(
-          blur: 15,
-          child: Material(
-            color: context.colorScheme.surface.toOpacity(0.86),
-            elevation: 0,
-            borderRadius: BorderRadius.circular(radius),
-            child: body,
-          ),
-        ),
-      );
-    } else {
-      return SizedBox.expand(
-        child: Material(
-          color: context.colorScheme.surface,
-          elevation: shrinkOffset == 0 ? 0 : 2,
-          borderRadius: BorderRadius.circular(radius),
-          child: body,
-        ),
-      );
-    }
+    // The content layer stays at the same stack index across style changes so
+    // stateful actions keep their elements when crossing content widths.
+    return SizedBox.expand(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (style == AppbarStyle.blur)
+            BlurEffect(
+              blur: 15,
+              child: Material(
+                color: surface.toOpacity(0.86),
+                elevation: 0,
+                borderRadius: BorderRadius.circular(radius),
+              ),
+            )
+          else
+            Material(
+              color: surface,
+              elevation: shrinkOffset == 0 ? 0 : 2,
+              borderRadius: BorderRadius.circular(radius),
+            ),
+          Material(type: MaterialType.transparency, child: content),
+        ],
+      ),
+    );
   }
 
   @override
@@ -430,13 +479,17 @@ class _AppTabBarState extends State<AppTabBar> {
     );
     scrollController.animateTo(
       scrollOffset,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeInOut,
+      duration: AppMotion.standard(context),
+      curve: AppMotion.standardCurve,
     );
   }
 
   void onTabClicked(int i) {
-    _controller.animateTo(i);
+    _controller.animateTo(
+      i,
+      duration: AppMotion.standard(context),
+      curve: AppMotion.standardCurve,
+    );
   }
 
   Widget buildTab(int i) {

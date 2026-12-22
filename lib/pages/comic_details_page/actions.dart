@@ -147,7 +147,7 @@ mixin _ComicPageActions on State<ComicPage> {
       int selected = -1;
       bool isLoading = false;
       bool isGettingLink = false;
-      await showDialog(
+      await showAppDialog(
         context: App.rootContext,
         builder: (context) {
           return StatefulBuilder(
@@ -166,6 +166,9 @@ mixin _ComicPageActions on State<ComicPage> {
                     children: [
                       RadioListTile<int>(value: -1, title: Text("Normal".tl)),
                       ExpansionTile(
+                        expansionAnimationStyle: AppMotion.standardStyleFor(
+                          context,
+                        ),
                         title: Text("Archive".tl),
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.zero,
@@ -423,7 +426,7 @@ mixin _ComicPageActions on State<ComicPage> {
     }
     var rating = 0.0;
     var isLoading = false;
-    showDialog(
+    showAppDialog(
       context: App.rootContext,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) => SimpleDialog(

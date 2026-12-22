@@ -333,9 +333,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
       slivers: [
         if (!searchMode && !multiSelectMode)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: controller.buildPageLeading(context),
             title: Text(title),
             actions: [
@@ -395,7 +392,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                       ? context.colorScheme.primaryContainer
                       : null,
                   onPressed: () {
-                    showDialog(
+                    showAppDialog(
                       context: context,
                       builder: (context) {
                         return _LocalFavoritesFilterDialog(
@@ -545,9 +542,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
           )
         else if (multiSelectMode)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: Tooltip(
               message: "Cancel".tl,
               child: IconButton(
@@ -660,9 +654,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
           )
         else if (searchMode)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: Tooltip(
               message: "Back".tl,
               child: IconButton(
@@ -845,77 +836,90 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                 child: Column(
                   children: [
                     Expanded(
-                      child: ListView.builder(
-                        itemCount: targetFolders.length + 1,
-                        itemBuilder: (context, index) {
-                          if (index == targetFolders.length) {
-                            return SizedBox(
-                              height: 36,
-                              child: Center(
-                                child: TextButton(
-                                  onPressed: () {
-                                    newFolder().then((v) {
-                                      setState(() {
-                                        targetFolders = LocalFavoritesManager()
-                                            .folderNames
-                                            .where(
-                                              (folder) =>
-                                                  folder != widget.folder,
-                                            )
-                                            .toList();
-                                      });
-                                    });
-                                  },
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                      child: SmoothScrollProvider(
+                        builder: (context, controller, physics) =>
+                            ListView.builder(
+                              controller: controller,
+                              physics: physics,
+                              itemCount: targetFolders.length + 1,
+                              itemBuilder: (context, index) {
+                                if (index == targetFolders.length) {
+                                  return SizedBox(
+                                    height: 36,
+                                    child: Center(
+                                      child: TextButton(
+                                        onPressed: () {
+                                          newFolder().then((v) {
+                                            setState(() {
+                                              targetFolders =
+                                                  LocalFavoritesManager()
+                                                      .folderNames
+                                                      .where(
+                                                        (folder) =>
+                                                            folder !=
+                                                            widget.folder,
+                                                      )
+                                                      .toList();
+                                            });
+                                          });
+                                        },
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.add, size: 20),
+                                            const SizedBox(width: 4),
+                                            Text("New Folder".tl),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                                var folder = targetFolders[index];
+                                var disabled = false;
+                                if (selectedLocalFolders.isNotEmpty) {
+                                  if (added.contains(folder) &&
+                                      !added.contains(
+                                        selectedLocalFolders.first,
+                                      )) {
+                                    disabled = true;
+                                  } else if (!added.contains(folder) &&
+                                      added.contains(
+                                        selectedLocalFolders.first,
+                                      )) {
+                                    disabled = true;
+                                  }
+                                }
+                                return CheckboxListTile(
+                                  title: Row(
                                     children: [
-                                      const Icon(Icons.add, size: 20),
-                                      const SizedBox(width: 4),
-                                      Text("New Folder".tl),
+                                      Expanded(
+                                        child: Text(
+                                          folder,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
                                     ],
                                   ),
-                                ),
-                              ),
-                            );
-                          }
-                          var folder = targetFolders[index];
-                          var disabled = false;
-                          if (selectedLocalFolders.isNotEmpty) {
-                            if (added.contains(folder) &&
-                                !added.contains(selectedLocalFolders.first)) {
-                              disabled = true;
-                            } else if (!added.contains(folder) &&
-                                added.contains(selectedLocalFolders.first)) {
-                              disabled = true;
-                            }
-                          }
-                          return CheckboxListTile(
-                            title: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    folder,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
+                                  value: selectedLocalFolders.contains(folder),
+                                  onChanged: disabled
+                                      ? null
+                                      : (v) {
+                                          setState(() {
+                                            if (v!) {
+                                              selectedLocalFolders.add(folder);
+                                            } else {
+                                              selectedLocalFolders.remove(
+                                                folder,
+                                              );
+                                            }
+                                          });
+                                        },
+                                );
+                              },
                             ),
-                            value: selectedLocalFolders.contains(folder),
-                            onChanged: disabled
-                                ? null
-                                : (v) {
-                                    setState(() {
-                                      if (v!) {
-                                        selectedLocalFolders.add(folder);
-                                      } else {
-                                        selectedLocalFolders.remove(folder);
-                                      }
-                                    });
-                                  },
-                          );
-                        },
                       ),
                     ),
                     Center(
@@ -1105,11 +1109,15 @@ class _ReorderComicsPageState extends State<_ReorderComicsPage> {
           ),
         ),
         builder: (children) {
-          return GridView(
-            key: _key,
+          return SmoothScrollProvider(
             controller: _scrollController,
-            gridDelegate: SliverGridDelegateWithComics(),
-            children: children,
+            builder: (context, controller, physics) => GridView(
+              key: _key,
+              controller: controller,
+              physics: physics,
+              gridDelegate: SliverGridDelegateWithComics(),
+              children: children,
+            ),
           );
         },
         children: tiles,

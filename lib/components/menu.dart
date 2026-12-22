@@ -1,10 +1,9 @@
 part of "components.dart";
 
 void showMenuX(BuildContext context, Offset location, List<MenuEntry> entries) {
-  Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push(_MenuRoute(entries, location));
+  Navigator.of(context, rootNavigator: true).push(
+    _MenuRoute(entries, location, motionDuration: AppMotion.standard(context)),
+  );
 }
 
 class _MenuRoute<T> extends PopupRoute<T> {
@@ -12,7 +11,9 @@ class _MenuRoute<T> extends PopupRoute<T> {
 
   final Offset location;
 
-  _MenuRoute(this.entries, this.location);
+  final Duration? motionDuration;
+
+  _MenuRoute(this.entries, this.location, {this.motionDuration});
 
   @override
   Color? get barrierColor => Colors.transparent;
@@ -125,7 +126,8 @@ class _MenuRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 200);
+  Duration get transitionDuration =>
+      motionDuration ?? AppMotion.route(AppMotion.standardDuration);
 
   @override
   Widget buildTransitions(
@@ -135,9 +137,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
     Widget child,
   ) {
     return FadeTransition(
-      opacity: animation.drive(
-        Tween<double>(begin: 0, end: 1).chain(CurveTween(curve: Curves.ease)),
-      ),
+      opacity: AppMotion.directional(animation, curve: AppMotion.standardCurve),
       child: child,
     );
   }

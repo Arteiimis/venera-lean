@@ -205,8 +205,10 @@ class _ExplorePageState extends State<ExplorePage>
           child: ValueListenableBuilder<bool>(
             valueListenable: _showRefreshButton,
             builder: (context, visible, child) => AnimatedSwitcher(
-              duration: const Duration(milliseconds: 150),
-              reverseDuration: const Duration(milliseconds: 150),
+              duration: AppMotion.micro(context),
+              reverseDuration: AppMotion.micro(context),
+              switchInCurve: AppMotion.microCurve,
+              switchOutCurve: AppMotion.reverseCurve,
               child: visible ? child! : const SizedBox(),
               transitionBuilder: (widget, animation) {
                 var tween = Tween<Offset>(
@@ -336,8 +338,8 @@ class _SingleExplorePageState extends AutomaticGlobalState<_SingleExplorePage>
     if (scrollController.hasClients) {
       scrollController.animateTo(
         scrollController.position.minScrollExtent,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
+        duration: AppMotion.standard(context),
+        curve: AppMotion.standardCurve,
       );
     }
   }

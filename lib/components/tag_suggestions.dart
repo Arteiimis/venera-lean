@@ -489,7 +489,7 @@ class TagSuggestionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showMethod = MediaQuery.of(context).size.width < 600;
+    final showMethod = context.contentSize == ContentSize.compact;
     final showTranslation = App.locale.languageCode == 'zh';
     final translation = TagsTranslation.translationTagWithNamespace(
       suggestion.left,

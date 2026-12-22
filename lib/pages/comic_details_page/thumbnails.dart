@@ -125,7 +125,7 @@ class _ComicThumbnailsState extends State<_ComicThumbnails> {
                   part = ImagePart(x1: x1, y1: y1, x2: x2, y2: y2);
                 }
                 return Padding(
-                  padding: context.width < changePoint
+                  padding: context.contentSize == ContentSize.compact
                       ? const EdgeInsets.all(4)
                       : const EdgeInsets.all(8),
                   child: Column(

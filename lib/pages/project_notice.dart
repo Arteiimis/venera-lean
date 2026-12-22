@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/motion.dart';
 import 'package:venera/utils/atomic_file.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/translations.dart';
@@ -24,7 +25,7 @@ class ProjectNoticeReceipt {
 Future<void> showProjectNotice(
   BuildContext context, {
   bool acknowledgementRequired = false,
-}) => showDialog<void>(
+}) => showAppDialog<void>(
   context: context,
   barrierDismissible: !acknowledgementRequired,
   builder: (_) =>

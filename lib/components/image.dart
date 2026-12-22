@@ -449,8 +449,10 @@ class _AnimatedImageState extends State<AnimatedImage>
     }
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      reverseDuration: const Duration(milliseconds: 200),
+      duration: AppMotion.micro(context),
+      reverseDuration: AppMotion.micro(context),
+      switchInCurve: AppMotion.microCurve,
+      switchOutCurve: AppMotion.reverseCurve,
       child: result,
     );
   }

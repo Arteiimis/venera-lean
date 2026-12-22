@@ -145,7 +145,7 @@ Future<void> showAppUpdateDialog(LatestRelease release) async {
   if (_appUpdateDialogOpen) return;
   _appUpdateDialogOpen = true;
   try {
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: App.rootContext,
       builder: (_) => _AppUpdateDialog(release: release),
     );

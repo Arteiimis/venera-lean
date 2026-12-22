@@ -176,11 +176,53 @@ class SliverAnimatedVisibility extends StatelessWidget {
 
     return SliverToBoxAdapter(
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
+        duration: AppMotion.standard(context),
+        curve: AppMotion.standardCurve,
         alignment: Alignment.topCenter,
         child: child,
       ),
+    );
+  }
+}
+
+class ContentSizeScope extends InheritedWidget {
+  const ContentSizeScope({super.key, required this.size, required super.child});
+
+  final ContentSize size;
+
+  static ContentSize? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<ContentSizeScope>()?.size;
+  }
+
+  static ContentSize of(BuildContext context) {
+    return maybeOf(context) ?? contentSizeFor(MediaQuery.sizeOf(context).width);
+  }
+
+  @override
+  bool updateShouldNotify(ContentSizeScope oldWidget) => size != oldWidget.size;
+}
+
+extension ContentSizeContext on BuildContext {
+  ContentSize get contentSize => ContentSizeScope.of(this);
+
+  bool get contentIsCompact => contentSize == ContentSize.compact;
+}
+
+class ContentLayout extends StatelessWidget {
+  const ContentLayout({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, ContentSize size) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = contentSizeFor(constraints.maxWidth);
+        return ContentSizeScope(
+          size: size,
+          child: Builder(builder: (context) => builder(context, size)),
+        );
+      },
     );
   }
 }

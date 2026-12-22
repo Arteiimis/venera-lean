@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/utils/translations.dart';
@@ -103,7 +104,9 @@ class _BackgroundTaskEntryIconState extends State<BackgroundTaskEntryIcon>
     return Semantics(
       label: label,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 150),
+        duration: _reduceMotion ? Duration.zero : AppMotion.microDuration,
+        switchInCurve: AppMotion.microCurve,
+        switchOutCurve: AppMotion.reverseCurve,
         child: KeyedSubtree(key: ValueKey(state), child: current),
       ),
     );
@@ -237,7 +240,7 @@ Future<void> showBackgroundTask(
   bool openResultOnCompletion = false,
 }) {
   var resultOpened = false;
-  return showDialog<void>(
+  return showAppDialog<void>(
     context: _navigationContext(context),
     builder: (context) => AnimatedBuilder(
       animation: task,
@@ -265,56 +268,60 @@ Future<void> showBackgroundTask(
           scrollable: true,
           content: SizedBox(
             width: 520,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_stateLabel(task) != null)
-                    Text(_stateLabel(task)!, style: ts.secondary(context)),
-                  if (_stateLabel(task) != null && _detailText(task) != null)
-                    const SizedBox(height: 8),
-                  if (_detailText(task) != null)
-                    SelectableText(_detailText(task)!),
-                  if (task.isRunning) ...[
-                    const SizedBox(height: 12),
-                    _taskProgress(context, task),
-                  ],
-                  if (task.errors.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    if (task.errors.length > 1) ...[
-                      Text(
-                        'Errors: @count'.tlParams({
-                          'count': task.errors.length,
-                        }),
-                      ),
-                      const SizedBox(height: 4),
+            child: SmoothScrollProvider(
+              builder: (context, controller, physics) => SingleChildScrollView(
+                controller: controller,
+                physics: physics,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_stateLabel(task) != null)
+                      Text(_stateLabel(task)!, style: ts.secondary(context)),
+                    if (_stateLabel(task) != null && _detailText(task) != null)
+                      const SizedBox(height: 8),
+                    if (_detailText(task) != null)
+                      SelectableText(_detailText(task)!),
+                    if (task.isRunning) ...[
+                      const SizedBox(height: 12),
+                      _taskProgress(context, task),
                     ],
-                    TextButton.icon(
-                      key: const Key('background-task-copy-errors'),
-                      style: TextButton.styleFrom(
-                        // The dialog column has no horizontal inset; drop the
-                        // button's leading padding so its icon starts on the
-                        // same edge as the error lines below it.
-                        padding: const EdgeInsetsDirectional.only(end: 16),
+                    if (task.errors.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      if (task.errors.length > 1) ...[
+                        Text(
+                          'Errors: @count'.tlParams({
+                            'count': task.errors.length,
+                          }),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
+                      TextButton.icon(
+                        key: const Key('background-task-copy-errors'),
+                        style: TextButton.styleFrom(
+                          // The dialog column has no horizontal inset; drop the
+                          // button's leading padding so its icon starts on the
+                          // same edge as the error lines below it.
+                          padding: const EdgeInsetsDirectional.only(end: 16),
+                        ),
+                        onPressed: () => Clipboard.setData(
+                          ClipboardData(text: task.errors.join('\n\n')),
+                        ),
+                        icon: const Icon(Icons.copy, size: 18),
+                        label: Text(
+                          task.errors.length == 1
+                              ? 'Copy'.tl
+                              : 'Copy all errors'.tl,
+                        ),
                       ),
-                      onPressed: () => Clipboard.setData(
-                        ClipboardData(text: task.errors.join('\n\n')),
-                      ),
-                      icon: const Icon(Icons.copy, size: 18),
-                      label: Text(
-                        task.errors.length == 1
-                            ? 'Copy'.tl
-                            : 'Copy all errors'.tl,
-                      ),
-                    ),
-                    for (final error in task.errors)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: SelectableText(error),
-                      ),
+                      for (final error in task.errors)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: SelectableText(error),
+                        ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -384,6 +391,7 @@ Future<void> _showBackgroundTasks(BuildContext context) =>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
+      sheetAnimationStyle: AppMotion.standardStyleFor(context),
       builder: (context) => const _BackgroundTasksPanel(),
     );
 
@@ -443,16 +451,26 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
                   Expanded(
                     child: tasks.isEmpty
                         ? const _EmptyTasks()
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                            itemCount: tasks.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (context, i) => _buildTask(
-                              context,
-                              tasks[i],
-                              reduceMotion: reduceMotion,
-                            ),
+                        : SmoothScrollProvider(
+                            builder: (context, controller, physics) =>
+                                ListView.separated(
+                                  controller: controller,
+                                  physics: physics,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    4,
+                                    12,
+                                    24,
+                                  ),
+                                  itemCount: tasks.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 10),
+                                  itemBuilder: (context, i) => _buildTask(
+                                    context,
+                                    tasks[i],
+                                    reduceMotion: reduceMotion,
+                                  ),
+                                ),
                           ),
                   ),
                 ],
@@ -553,10 +571,8 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
     }
 
     return AnimatedContainer(
-      duration: reduceMotion
-          ? Duration.zero
-          : const Duration(milliseconds: 160),
-      curve: Curves.easeOutCubic,
+      duration: reduceMotion ? Duration.zero : AppMotion.microDuration,
+      curve: AppMotion.microCurve,
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(12),
@@ -663,8 +679,8 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
                                 turns: expanded ? 0.5 : 0,
                                 duration: reduceMotion
                                     ? Duration.zero
-                                    : const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
+                                    : AppMotion.microDuration,
+                                curve: AppMotion.microCurve,
                                 child: Icon(
                                   Icons.expand_more_rounded,
                                   size: 22,
@@ -680,10 +696,8 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
               ),
             ),
             AnimatedSize(
-              duration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
+              duration: reduceMotion ? Duration.zero : AppMotion.microDuration,
+              curve: AppMotion.microCurve,
               alignment: Alignment.topCenter,
               child: expanded
                   ? _buildExpanded(context, task)

@@ -83,7 +83,7 @@ Future<bool> importFavoriteFolder() async {
 }
 
 Future<void> exportFavoriteFolder([String? folder]) async {
-  folder ??= await showDialog<String>(
+  folder ??= await showAppDialog<String>(
     context: App.rootContext,
     builder: (context) => SimpleDialog(
       title: Text('Select a folder'.tl),
@@ -110,7 +110,7 @@ Future<void> exportFavoriteFolder([String? folder]) async {
 }
 
 Future<void> newFolder() async {
-  return showDialog(
+  return showAppDialog(
     context: App.rootContext,
     builder: (context) {
       var controller = TextEditingController();
@@ -184,7 +184,7 @@ String? validateFolderName(String newFolderName) {
 void addFavorite(List<Comic> comics) {
   var folders = LocalFavoritesManager().folderNames;
 
-  showDialog(
+  showAppDialog(
     context: App.rootContext,
     builder: (context) {
       String? selectedFolder = appdata.settings['quickFavorite'];
@@ -360,7 +360,7 @@ Future<void> syncAllOnlineFavorites() async {
     App.rootContext.showMessage(message: 'No logged-in favorite sources'.tl);
     return;
   }
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showAppDialog<bool>(
     context: App.rootContext,
     builder: (context) => ContentDialog(
       title: 'Sync online favorites'.tl,
@@ -450,24 +450,29 @@ Future<void> sortFolders() async {
               ),
             ),
           ],
-          body: ReorderableListView.builder(
-            onReorderItem: (oldIndex, newIndex) {
-              setState(() {
-                var item = folders.removeAt(oldIndex);
-                folders.insert(newIndex, item);
-              });
-            },
-            itemCount: folders.length,
-            itemBuilder: (context, index) {
-              return ListTile(
-                key: ValueKey(folders[index]),
-                title: Text(
-                  folders[index],
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          body: SmoothScrollProvider(
+            builder: (context, controller, physics) =>
+                ReorderableListView.builder(
+                  scrollController: controller,
+                  physics: physics,
+                  onReorderItem: (oldIndex, newIndex) {
+                    setState(() {
+                      var item = folders.removeAt(oldIndex);
+                      folders.insert(newIndex, item);
+                    });
+                  },
+                  itemCount: folders.length,
+                  itemBuilder: (context, index) {
+                    return ListTile(
+                      key: ValueKey(folders[index]),
+                      title: Text(
+                        folders[index],
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
           ),
         );
       },

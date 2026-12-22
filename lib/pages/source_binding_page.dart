@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
@@ -23,7 +24,7 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
       context.showMessage(message: 'No enabled source libraries'.tl);
       return;
     }
-    final library = await showDialog<ComicSourceLibrary>(
+    final library = await showAppDialog<ComicSourceLibrary>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text('Select source library'.tl),
@@ -76,7 +77,7 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
         context.showMessage(message: 'No matching source in this library'.tl);
         return;
       }
-      final fileName = await showDialog<String>(
+      final fileName = await showAppDialog<String>(
         context: context,
         builder: (context) => SimpleDialog(
           title: Text('Bind source'.tl),
@@ -123,23 +124,27 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
         appBar: AppBar(title: Text('Manual binding'.tl)),
         body: sources.isEmpty
             ? Center(child: Text('No unbound sources'.tl))
-            : ListView.builder(
-                itemCount: sources.length,
-                itemBuilder: (context, index) {
-                  final source = sources[index];
-                  return ListTile(
-                    title: Text(source.name),
-                    subtitle: Text(source.key),
-                    onTap: busyKey == null ? () => _bind(source) : null,
-                    trailing: busyKey == source.key
-                        ? const SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.link),
-                  );
-                },
+            : SmoothScrollProvider(
+                builder: (context, controller, physics) => ListView.builder(
+                  controller: controller,
+                  physics: physics,
+                  itemCount: sources.length,
+                  itemBuilder: (context, index) {
+                    final source = sources[index];
+                    return ListTile(
+                      title: Text(source.name),
+                      subtitle: Text(source.key),
+                      onTap: busyKey == null ? () => _bind(source) : null,
+                      trailing: busyKey == source.key
+                          ? const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.link),
+                    );
+                  },
+                ),
               ),
       );
     },

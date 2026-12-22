@@ -333,10 +333,9 @@ void main() {
         findsNothing,
       );
       expect(find.byTooltip('Back'), findsOneWidget);
-      final content = tester.widget<Positioned>(
-        find.byKey(const ValueKey('favorites-content-slot')),
-      );
-      expect(content.left, 0);
+      final clip = find.byKey(const ValueKey('adaptive-detail-clip'));
+      expect(tester.getTopLeft(clip).dx, 0);
+      expect(tester.getSize(clip).width, 1100);
       expect(appdata.implicitData['favoritesWideSelection'], {
         'type': 'local',
         'folder': 'Sentinel',
@@ -382,54 +381,40 @@ void main() {
     }
   });
 
-  testWidgets('wide sidebar slides in and out with the content', (
+  testWidgets('crossing the secondary breakpoint docks the sidebar instantly', (
     tester,
   ) async {
-    final harness = await setUpFavoritesHarness(tester, width: 700);
+    final harness = await setUpFavoritesHarness(tester, width: 690);
     try {
       await _pump(tester);
       expect(
         find.byKey(const Key('favorites-sidebar-local-menu')),
         findsNothing,
       );
-      final contentSlot = find.byKey(const ValueKey('favorites-content-slot'));
-      expect(tester.widget<Positioned>(contentSlot).left, 0);
+      final clip = find.byKey(const ValueKey('adaptive-detail-clip'));
+      expect(tester.getTopLeft(clip).dx, 0);
+      expect(tester.getSize(clip).width, 690);
 
       tester.view.physicalSize = const Size(1100, 900);
       await tester.pump();
+      expect(
+        find.byKey(const Key('favorites-sidebar-local-menu')),
+        findsOneWidget,
+      );
+      expect(tester.getTopLeft(clip).dx, 256);
+      expect(tester.getSize(clip).width, 1100 - 256);
       await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 100));
-      final expandingLeft = tester.widget<Positioned>(contentSlot).left!;
-      expect(expandingLeft, greaterThan(0));
-      expect(expandingLeft, lessThan(256));
-      expect(
-        find.byKey(const Key('favorites-sidebar-local-menu')),
-        findsOneWidget,
-      );
-      await tester.pumpAndSettle();
-      expect(tester.widget<Positioned>(contentSlot).left, 256);
-      expect(
-        find.byKey(const Key('favorites-sidebar-local-menu')),
-        findsOneWidget,
-      );
+      expect(tester.getTopLeft(clip).dx, 256);
 
-      tester.view.physicalSize = const Size(700, 900);
+      tester.view.physicalSize = const Size(690, 900);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 100));
-      final collapsingLeft = tester.widget<Positioned>(contentSlot).left!;
-      expect(collapsingLeft, greaterThan(0));
-      expect(collapsingLeft, lessThan(256));
-      expect(
-        find.byKey(const Key('favorites-sidebar-local-menu')),
-        findsOneWidget,
-      );
-      await tester.pumpAndSettle();
-      expect(tester.widget<Positioned>(contentSlot).left, 0);
       expect(
         find.byKey(const Key('favorites-sidebar-local-menu')),
         findsNothing,
       );
+      expect(tester.getTopLeft(clip).dx, 0);
+      expect(tester.getSize(clip).width, 690);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     } finally {
       await harness.dispose(tester);
@@ -519,7 +504,7 @@ void main() {
     }
   });
 
-  testWidgets('collapsing the wide sidebar clips the folder content', (
+  testWidgets('resizing across the breakpoint preserves folder search state', (
     tester,
   ) async {
     final harness = await setUpFavoritesHarness(
@@ -533,42 +518,36 @@ void main() {
         find.byKey(const ValueKey('favorites-sidebar-folder-Album')),
       );
       await tester.pumpAndSettle();
-
-      tester.view.physicalSize = const Size(700, 900);
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'abc');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 100));
-      final content = tester.widget<Positioned>(
-        find.byKey(const ValueKey('favorites-content-slot')),
-      );
-      final contentLeft = content.left!;
-      expect(contentLeft, greaterThan(0));
-      expect(contentLeft, lessThan(256));
-      final clipFinder = find.descendant(
-        of: find.byKey(const ValueKey('favorites-content-slot')),
-        matching: find.byKey(const ValueKey('favorites-stack-clip')),
-      );
-      expect(clipFinder, findsOneWidget);
+
+      tester.view.physicalSize = const Size(500, 900);
+      await tester.pumpAndSettle();
       expect(
-        tester.getSize(clipFinder).width,
-        closeTo(700 - contentLeft, 0.01),
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'abc',
+      );
+      expect(find.byTooltip('Back'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1100, 900);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'abc',
       );
       expect(
-        find.descendant(
-          of: clipFinder,
-          matching: find.byKey(const PageStorageKey('favorites_root')),
-        ),
+        find.byKey(const Key('favorites-sidebar-local-menu')),
         findsOneWidget,
       );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       await harness.dispose(tester);
     }
   });
 
-  testWidgets('collapsing into a narrower window starts at clamped offset', (
+  testWidgets('crossing the secondary breakpoint keeps the detail element', (
     tester,
   ) async {
     final harness = await setUpFavoritesHarness(
@@ -578,19 +557,51 @@ void main() {
     );
     try {
       await _pump(tester);
-      tester.view.physicalSize = const Size(500, 900);
-      await tester.pump();
-      final contentSlot = find.byKey(const ValueKey('favorites-content-slot'));
-      final start = tester.widget<Positioned>(contentSlot).left!;
-      expect(start, closeTo(256 * (500 - 360) / 256, 0.01));
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 16));
-      final moving = tester.widget<Positioned>(contentSlot).left!;
-      expect(moving, lessThan(start));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.widget<Positioned>(contentSlot).left!, lessThan(moving));
+      await tester.tap(
+        find.byKey(const ValueKey('favorites-sidebar-folder-Album')),
+      );
       await tester.pumpAndSettle();
-      expect(tester.widget<Positioned>(contentSlot).left, 0);
+      final menu = find.byKey(const Key('favorites-folder-menu'));
+      final before = tester.element(menu);
+
+      tester.view.physicalSize = const Size(500, 900);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+      expect(tester.element(menu), same(before));
+
+      tester.view.physicalSize = const Size(1100, 900);
+      await tester.pumpAndSettle();
+      expect(tester.element(menu), same(before));
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
+  testWidgets('secondary pane stays inline inside the hysteresis band', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(tester, width: 1100);
+    try {
+      await _pump(tester);
+      final sidebar = find.byKey(const Key('favorites-sidebar-local-menu'));
+      expect(sidebar, findsOneWidget);
+
+      tester.view.physicalSize = const Size(705, 900);
+      await tester.pump();
+      expect(sidebar, findsOneWidget);
+
+      tester.view.physicalSize = const Size(695, 900);
+      await tester.pump();
+      expect(sidebar, findsNothing);
+
+      tester.view.physicalSize = const Size(705, 900);
+      await tester.pump();
+      expect(sidebar, findsNothing);
+
+      tester.view.physicalSize = const Size(720, 900);
+      await tester.pump();
+      expect(sidebar, findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       await harness.dispose(tester);
@@ -714,6 +725,176 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pump();
       expect(find.text('Favorites'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+  testWidgets('tapping favorites tab in compact mode returns to overview', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 360,
+      folders: const ['Album'],
+    );
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          home: Scaffold(
+            body: NaviPane(
+              observer: NaviObserver(),
+              navigatorKey: GlobalKey<NavigatorState>(),
+              paneItems: [
+                PaneItemEntry(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                ),
+                PaneItemEntry(
+                  label: 'Favorites',
+                  icon: Icons.local_activity_outlined,
+                  activeIcon: Icons.local_activity,
+                ),
+              ],
+              paneActions: const [],
+              pageBuilder: (index) => index == 1
+                  ? const FavoritesPage()
+                  : const Center(child: Text('Home page')),
+              initialPage: 1,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Album'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(_controller(tester).stack, hasLength(1));
+
+      await tester.tap(find.byIcon(Icons.local_activity));
+      await tester.pumpAndSettle();
+      expect(find.text('Local'), findsOneWidget);
+      expect(find.byTooltip('Back'), findsNothing);
+      expect(_controller(tester).stack, isEmpty);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
+  testWidgets('reselecting active inline folder keeps search back handler', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 1100,
+      folders: const ['Album'],
+    );
+    try {
+      await _pump(tester);
+      final album = find.byKey(
+        const ValueKey('favorites-sidebar-folder-Album'),
+      );
+      await tester.tap(album);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.tap(album);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+      expect(find.byType(FavoritesPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
+  testWidgets('compact navigation does not overwrite saved wide selection', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 360,
+      folders: const ['Album'],
+      implicitData: {
+        'favoritesWideSelection': {'type': 'local', 'folder': 'Album'},
+      },
+    );
+    try {
+      await _pump(tester);
+      await tester.tap(find.text('Search').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(appdata.implicitData['favoritesWideSelection'], {
+        'type': 'local',
+        'folder': 'Album',
+      });
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Local'), findsOneWidget);
+      expect(appdata.implicitData['favoritesWideSelection'], {
+        'type': 'local',
+        'folder': 'Album',
+      });
+
+      tester.view.physicalSize = const Size(1100, 900);
+      await tester.pumpAndSettle();
+      final controller = _controller(tester);
+      expect(controller.inlineSelection, isA<LocalFolderLocation>());
+      expect(
+        (controller.inlineSelection as LocalFolderLocation).folder,
+        'Album',
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+  testWidgets('default inline detail survives collapsing to compact', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 1100,
+      folders: const ['Album'],
+      implicitData: {
+        'favoritesWideSelection': {'type': 'local', 'folder': 'Album'},
+      },
+    );
+    try {
+      await _pump(tester);
+      final menu = find.byKey(const Key('favorites-folder-menu'));
+      expect(menu, findsOneWidget);
+      final before = tester.element(menu);
+      expect(_controller(tester).stack, isEmpty);
+
+      tester.view.physicalSize = const Size(500, 900);
+      await tester.pumpAndSettle();
+      expect(menu, findsOneWidget);
+      expect(tester.element(menu), same(before));
+      expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
+      expect(_controller(tester).stack, hasLength(1));
+
+      tester.view.physicalSize = const Size(1100, 900);
+      await tester.pumpAndSettle();
+      expect(menu, findsOneWidget);
+      expect(tester.element(menu), same(before));
+      expect(
+        find.byKey(const Key('favorites-sidebar-local-menu')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     } finally {
       await harness.dispose(tester);

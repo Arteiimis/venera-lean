@@ -91,7 +91,7 @@ mixin class JsUiApi {
         ),
       );
     }
-    return showDialog(
+    return showAppDialog(
       context: App.rootContext,
       builder: (context) {
         dialogContext = context;

@@ -76,9 +76,6 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
       slivers: [
         if (widget.showOwnAppBar)
           SliverAppbar(
-            style: context.width < changePoint
-                ? AppbarStyle.shadow
-                : AppbarStyle.blur,
             leading: controller.standalone
                 ? controller.buildPageLeading(context)
                 : const SizedBox(),
@@ -290,6 +287,7 @@ class _OverviewLayoutAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: PopupMenuButton<int>(
+        popUpAnimationStyle: AppMotion.standardStyleFor(context),
         tooltip: "Layout".tl,
         initialValue: columns,
         onSelected: onSelected,

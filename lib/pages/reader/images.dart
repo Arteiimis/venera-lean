@@ -642,8 +642,8 @@ class _GalleryModeState extends State<_GalleryMode>
     }
     return controller.animateToPage(
       page,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.ease,
+      duration: AppMotion.standard(context),
+      curve: AppMotion.standardCurve,
     );
   }
 
@@ -1520,8 +1520,8 @@ class _ContinuousModeState extends State<_ContinuousMode>
   Future<void> animateToPage(int page) {
     return itemScrollController.scrollTo(
       index: listIndex(page),
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.ease,
+      duration: AppMotion.standard(context),
+      curve: AppMotion.standardCurve,
     );
   }
 

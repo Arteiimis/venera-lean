@@ -27,6 +27,24 @@ class LocalComicsPage extends StatefulWidget {
   State<LocalComicsPage> createState() => _LocalComicsPageState();
 }
 
+ChipAnimationStyle _chipAnimationStyle(BuildContext context) {
+  final micro = AppMotion.micro(context);
+  final standard = AppMotion.standard(context);
+  AnimationStyle style(Duration duration, Curve curve) => AnimationStyle(
+    duration: duration,
+    reverseDuration: duration,
+    curve: curve,
+    reverseCurve: AppMotion.reverseCurve,
+  );
+
+  return ChipAnimationStyle(
+    enableAnimation: style(micro, AppMotion.microCurve),
+    selectAnimation: style(standard, AppMotion.standardCurve),
+    avatarDrawerAnimation: style(micro, AppMotion.microCurve),
+    deleteDrawerAnimation: style(micro, AppMotion.microCurve),
+  );
+}
+
 class _SizeRequest {
   _SizeRequest(this.comic);
 
@@ -476,7 +494,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   }
 
   Future<void> _moveComics(List<LocalComic> items) async {
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
         title: Text('Move to folder'.tl),
@@ -504,7 +522,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   Future<void> _folderName({int? id, String name = ''}) async {
     final controller = TextEditingController(text: name);
     String? error;
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
@@ -555,7 +573,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                     (key: (c.id, c.comicType.value) as Object, label: c.title),
               )
               .toList();
-    await showDialog<void>(
+    await showAppDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
@@ -563,16 +581,24 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           content: SizedBox(
             width: 480,
             height: 400,
-            child: ReorderableListView.builder(
-              itemCount: entries.length,
-              onReorderItem: (oldIndex, newIndex) => refresh(() {
-                entries.insert(newIndex, entries.removeAt(oldIndex));
-              }),
-              itemBuilder: (context, index) => ListTile(
-                key: ValueKey(entries[index].key),
-                title: Text(entries[index].label),
-                contentPadding: const EdgeInsets.only(left: 12, right: 48),
-              ),
+            child: SmoothScrollProvider(
+              builder: (context, controller, physics) =>
+                  ReorderableListView.builder(
+                    scrollController: controller,
+                    physics: physics,
+                    itemCount: entries.length,
+                    onReorderItem: (oldIndex, newIndex) => refresh(() {
+                      entries.insert(newIndex, entries.removeAt(oldIndex));
+                    }),
+                    itemBuilder: (context, index) => ListTile(
+                      key: ValueKey(entries[index].key),
+                      title: Text(entries[index].label),
+                      contentPadding: const EdgeInsets.only(
+                        left: 12,
+                        right: 48,
+                      ),
+                    ),
+                  ),
             ),
           ),
           actions: [
@@ -629,7 +655,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   }
 
   void sort() {
-    showDialog(
+    showAppDialog(
       context: context,
       builder: (context) {
         return StatefulBuilder(
@@ -905,6 +931,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                   spacing: 8,
                   children: [
                     ChoiceChip(
+                      chipAnimationStyle: _chipAnimationStyle(context),
                       label: Text('All'.tl),
                       selected: folder == null && !uncategorized,
                       onSelected: (_) {
@@ -914,6 +941,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                       },
                     ),
                     ChoiceChip(
+                      chipAnimationStyle: _chipAnimationStyle(context),
                       label: Text('Uncategorized'.tl),
                       selected: uncategorized,
                       onSelected: (_) {
@@ -924,6 +952,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                     ),
                     for (final f in LocalManager().library.folders)
                       ChoiceChip(
+                        chipAnimationStyle: _chipAnimationStyle(context),
                         label: Text(f.name),
                         selected: folder == f.id,
                         onSelected: (_) {
@@ -1098,7 +1127,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   Future<bool> deleteComics(List<LocalComic> comics) async {
     bool isDeleted = false;
-    await showDialog(
+    await showAppDialog(
       context: App.rootContext,
       builder: (context) {
         bool removeComicFile = true;
@@ -1339,25 +1368,29 @@ void showDeleteChaptersPopWindow(BuildContext context, LocalComic comic) {
           return Column(
             children: [
               Expanded(
-                child: ListView.builder(
-                  itemCount: comic.downloadedChapters.length,
-                  itemBuilder: (context, index) {
-                    var id = comic.downloadedChapters[index];
-                    var chapter = comic.chapters![id] ?? "Unknown Chapter";
-                    return CheckboxListTile(
-                      title: Text(chapter),
-                      value: chapters.contains(id),
-                      onChanged: (v) {
-                        setState(() {
-                          if (v == true) {
-                            chapters.add(id);
-                          } else {
-                            chapters.remove(id);
-                          }
-                        });
-                      },
-                    );
-                  },
+                child: SmoothScrollProvider(
+                  builder: (context, controller, physics) => ListView.builder(
+                    controller: controller,
+                    physics: physics,
+                    itemCount: comic.downloadedChapters.length,
+                    itemBuilder: (context, index) {
+                      var id = comic.downloadedChapters[index];
+                      var chapter = comic.chapters![id] ?? "Unknown Chapter";
+                      return CheckboxListTile(
+                        title: Text(chapter),
+                        value: chapters.contains(id),
+                        onChanged: (v) {
+                          setState(() {
+                            if (v == true) {
+                              chapters.add(id);
+                            } else {
+                              chapters.remove(id);
+                            }
+                          });
+                        },
+                      );
+                    },
+                  ),
                 ),
               ),
               Padding(

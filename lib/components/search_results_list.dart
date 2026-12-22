@@ -172,7 +172,7 @@ class _SearchResultsListState extends State<SearchResultsList> {
 
   Future<void> _jump() async {
     final controller = TextEditingController(text: '$_page');
-    final page = await showDialog<int>(
+    final page = await showAppDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Jump to page'.tl),

@@ -36,6 +36,7 @@ class Select extends StatelessWidget {
                 : const Color(0xFF1E1E1E),
             context: context,
             useRootNavigator: true,
+            popUpAnimationStyle: AppMotion.standardStyleFor(context),
             constraints: BoxConstraints(
               minWidth: size.width,
               maxWidth: size.width,
@@ -103,7 +104,8 @@ class OptionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: _fastAnimationDuration,
+      duration: AppMotion.micro(context),
+      curve: AppMotion.microCurve,
       decoration: BoxDecoration(
         color: isSelected
             ? context.colorScheme.secondaryContainer

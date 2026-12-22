@@ -14,7 +14,6 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
-import 'package:venera/foundation/consts.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
@@ -192,8 +191,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               onPressed: () {
                 scrollController.animateTo(
                   0,
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.ease,
+                  duration: AppMotion.standard(context),
+                  curve: AppMotion.standardCurve,
                 );
               },
               child: const Icon(Icons.arrow_upward),
@@ -308,7 +307,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     yield SliverAppbar(
       title: AnimatedOpacity(
         opacity: showAppbarTitle ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.micro(context),
+        curve: AppMotion.microCurve,
         child: Text(comic.title.displayText),
       ),
       actions: [
@@ -379,7 +379,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   Widget buildActions() {
-    bool isMobile = context.width < changePoint;
+    bool isMobile = context.contentSize == ContentSize.compact;
     bool hasHistory = history != null && (history!.ep > 1 || history!.page > 1);
     return SliverLazyToBoxAdapter(
       child: Column(
@@ -962,28 +962,33 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
               },
             ),
           Expanded(
-            child: ListView.builder(
-              padding: EdgeInsets.zero,
-              itemCount: widget.eps.length,
-              itemBuilder: (context, i) {
-                return CheckboxListTile(
-                  title: Text(widget.eps[i].displayText),
-                  value:
-                      selected.contains(i) ||
-                      (!widget.replace && widget.downloadedEps.contains(i)),
-                  onChanged: !widget.replace && widget.downloadedEps.contains(i)
-                      ? null
-                      : (v) {
-                          setState(() {
-                            if (selected.contains(i)) {
-                              selected.remove(i);
-                            } else {
-                              selected.add(i);
-                            }
-                          });
-                        },
-                );
-              },
+            child: SmoothScrollProvider(
+              builder: (context, controller, physics) => ListView.builder(
+                controller: controller,
+                physics: physics,
+                padding: EdgeInsets.zero,
+                itemCount: widget.eps.length,
+                itemBuilder: (context, i) {
+                  return CheckboxListTile(
+                    title: Text(widget.eps[i].displayText),
+                    value:
+                        selected.contains(i) ||
+                        (!widget.replace && widget.downloadedEps.contains(i)),
+                    onChanged:
+                        !widget.replace && widget.downloadedEps.contains(i)
+                        ? null
+                        : (v) {
+                            setState(() {
+                              if (selected.contains(i)) {
+                                selected.remove(i);
+                              } else {
+                                selected.add(i);
+                              }
+                            });
+                          },
+                  );
+                },
+              ),
             ),
           ),
           Container(
@@ -1069,52 +1074,55 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
       );
     }
 
-    return Shimmer(
-      color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
-      child: Column(
-        children: [
-          Appbar(title: Text(""), backgroundColor: context.colorScheme.surface),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(width: 16),
-              buildImage(context),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title != null)
-                      Text((title ?? "").displayText, style: ts.s18)
-                    else
-                      buildContainer(200, 25),
-                    const SizedBox(height: 8),
-                    buildContainer(80, 20),
-                  ],
-                ),
+    final content = Column(
+      children: [
+        Appbar(title: Text(""), backgroundColor: context.colorScheme.surface),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(width: 16),
+            buildImage(context),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null)
+                    Text((title ?? "").displayText, style: ts.s18)
+                  else
+                    buildContainer(200, 25),
+                  const SizedBox(height: 8),
+                  buildContainer(80, 20),
+                ],
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (context.contentSize == ContentSize.compact)
+          Row(
+            children: [
+              Expanded(child: buildContainer(null, 36, radius: 18)),
+              const SizedBox(width: 16),
+              Expanded(child: buildContainer(null, 36, radius: 18)),
             ],
-          ),
-          const SizedBox(height: 8),
-          if (context.width < changePoint)
-            Row(
-              children: [
-                Expanded(child: buildContainer(null, 36, radius: 18)),
-                const SizedBox(width: 16),
-                Expanded(child: buildContainer(null, 36, radius: 18)),
-              ],
-            ).paddingHorizontal(16),
-          const Divider(),
-          const SizedBox(height: 8),
-          Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-            ).fixHeight(24).fixWidth(24),
-          ),
-        ],
-      ),
+          ).paddingHorizontal(16),
+        const Divider(),
+        const SizedBox(height: 8),
+        Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+          ).fixHeight(24).fixWidth(24),
+        ),
+      ],
     );
+    return MediaQuery.disableAnimationsOf(context)
+        ? content
+        : Shimmer(
+            color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
+            child: content,
+          );
   }
 
   Widget buildImage(BuildContext context) {

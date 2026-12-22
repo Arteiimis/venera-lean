@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:venera/foundation/motion.dart';
 import 'package:venera/utils/chapter_order.dart';
 import 'package:venera/utils/chapter_navigation.dart';
 import 'package:venera/utils/translations.dart';
@@ -20,6 +21,7 @@ class ChapterOrderButton extends StatelessWidget {
     tooltip: 'Directory display order'.tl,
     initialValue: ChapterOrder.forComic(comicId, sourceKey),
     icon: const Icon(Icons.sort),
+    popUpAnimationStyle: AppMotion.standardStyleFor(context),
     itemBuilder: (_) => [
       for (final order in ChapterOrder.values)
         CheckedPopupMenuItem(
@@ -52,6 +54,7 @@ class ChapterReadingOrderButton extends StatelessWidget {
     tooltip: 'Chapter reading order'.tl,
     initialValue: ChapterReadingOrder.forComic(comicId, sourceKey),
     icon: const Icon(Icons.swap_vert),
+    popUpAnimationStyle: AppMotion.standardStyleFor(context),
     itemBuilder: (_) => [
       for (final order in ChapterReadingOrder.values)
         CheckedPopupMenuItem(

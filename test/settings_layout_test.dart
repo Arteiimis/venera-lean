@@ -1,0 +1,225 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/appdata.dart';
+import 'package:venera/foundation/app_layout.dart';
+import 'package:venera/pages/settings/settings_page.dart';
+import 'package:venera/utils/translations.dart';
+
+void _setSize(WidgetTester tester, Size size) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Future<void> _pump(
+  WidgetTester tester, {
+  double width = 1100,
+  double height = 900,
+  int initialPage = -1,
+}) async {
+  _setSize(tester, Size(width, height));
+  await tester.pumpWidget(
+    MaterialApp(
+      navigatorKey: App.rootNavigatorKey,
+      home: SettingsPage(initialPage: initialPage),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Map<String, dynamic> snapshot;
+  late Map<String, dynamic> implicitSnapshot;
+
+  setUpAll(AppTranslation.init);
+
+  setUp(() {
+    snapshot = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(appdata.toJson())),
+    );
+    implicitSnapshot = Map<String, dynamic>.from(appdata.implicitData);
+    appdata.settings['language'] = 'en-US';
+  });
+
+  tearDown(() {
+    appdata.restoreMemorySnapshot(snapshot);
+    appdata.implicitData
+      ..clear()
+      ..addAll(implicitSnapshot);
+  });
+
+  testWidgets('inline desktop shows a default category beside the list', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(find.byType(ExploreSettings), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('adaptive-detail-settings:0')),
+      findsOneWidget,
+    );
+    expect(tester.getSize(find.byType(ExploreSettings)).width, greaterThan(0));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('inline switching categories replaces the detail pane', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.text('Reading').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExploreSettings), findsNothing);
+    expect(find.byType(ReaderSettings), findsOneWidget);
+
+    await tester.tap(find.text('About').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsOneWidget);
+    expect(find.byType(ReaderSettings), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact settings pushes a category and back returns to list', (
+    tester,
+  ) async {
+    await _pump(tester, width: 360);
+    expect(find.byType(ExploreSettings), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+
+    await tester.tap(find.text('About'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('resizing preserves the selected category and detail element', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.text('About').first);
+    await tester.pumpAndSettle();
+    final detail = find.byType(AboutSettings);
+    final before = tester.element(detail);
+
+    tester.view.physicalSize = const Size(800, 900);
+    await tester.pump();
+    expect(find.byType(AboutSettings), findsOneWidget);
+    expect(tester.element(detail), same(before));
+
+    tester.view.physicalSize = const Size(500, 900);
+    await tester.pump();
+    expect(find.byType(AboutSettings), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(tester.element(detail), same(before));
+
+    tester.view.physicalSize = const Size(1100, 900);
+    await tester.pump();
+    expect(find.byType(AboutSettings), findsOneWidget);
+    expect(tester.element(detail), same(before));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact back then widening falls back to the default category', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.text('About').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsOneWidget);
+
+    tester.view.physicalSize = const Size(500, 900);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1100, 900);
+    await tester.pumpAndSettle();
+    expect(find.byType(ExploreSettings), findsOneWidget);
+    expect(find.byType(AboutSettings), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('initial category opens directly in compact mode', (
+    tester,
+  ) async {
+    await _pump(tester, width: 360, initialPage: 6);
+    expect(find.byType(AboutSettings), findsOneWidget);
+    expect(find.byTooltip('Back'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('inline detail constrains form measure on large windows', (
+    tester,
+  ) async {
+    await _pump(tester, width: 1600);
+    final scroll = find.descendant(
+      of: find.byType(ExploreSettings),
+      matching: find.byType(CustomScrollView),
+    );
+    expect(tester.getSize(scroll).width, AppLayout.formMeasure);
+    expect(tester.getTopLeft(scroll).dx, AppLayout.secondaryPaneWidth);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('default inline detail survives collapsing to compact', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final detail = find.byType(ExploreSettings);
+    final before = tester.element(detail);
+
+    tester.view.physicalSize = const Size(500, 900);
+    await tester.pumpAndSettle();
+    expect(detail, findsOneWidget);
+    expect(tester.element(detail), same(before));
+    expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
+
+    tester.view.physicalSize = const Size(1100, 900);
+    await tester.pumpAndSettle();
+    expect(detail, findsOneWidget);
+    expect(tester.element(detail), same(before));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('category scroll offset survives resizing', (tester) async {
+    await _pump(tester, width: 500, height: 320);
+    final list = find.byType(ListView).hitTestable();
+    await tester.drag(list, const Offset(0, -80));
+    await tester.pumpAndSettle();
+    final offset = tester.widget<ListView>(list).controller!.offset;
+    expect(offset, greaterThan(0));
+
+    tester.view.physicalSize = const Size(1100, 320);
+    await tester.pumpAndSettle();
+    final inlineList = find.byType(ListView).hitTestable();
+    expect(
+      tester.widget<ListView>(inlineList).controller!.offset,
+      closeTo(offset, 0.5),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}

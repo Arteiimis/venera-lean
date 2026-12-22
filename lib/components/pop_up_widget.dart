@@ -1,9 +1,11 @@
 part of 'components.dart';
 
 class PopUpWidget<T> extends PopupRoute<T> {
-  PopUpWidget(this.widget);
+  PopUpWidget(this.widget, {this.motionDuration});
 
   final Widget widget;
+
+  final Duration? motionDuration;
 
   @override
   Color? get barrierColor => Colors.black54;
@@ -21,7 +23,8 @@ class PopUpWidget<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
   ) {
     var height = MediaQuery.of(context).size.height * 0.9;
-    bool showPopUp = MediaQuery.of(context).size.width > 500;
+    bool showPopUp =
+        MediaQuery.of(context).size.width > AppLayout.overlayCompactMax;
     Widget body = PopupIndicatorWidget(
       child: Container(
         decoration: showPopUp
@@ -39,12 +42,12 @@ class PopUpWidget<T> extends PopupRoute<T> {
               )
             : null,
         clipBehavior: showPopUp ? Clip.antiAlias : Clip.none,
-        width: showPopUp ? 500 : double.infinity,
+        width: showPopUp ? AppLayout.overlayCompactMax : double.infinity,
         height: showPopUp ? height : double.infinity,
         child: ClipRect(
           child: Navigator(
             onGenerateRoute: (settings) =>
-                MaterialPageRoute(builder: (context) => widget),
+                AppPageRoute(builder: (context) => widget, settings: settings),
           ),
         ),
       ),
@@ -69,7 +72,11 @@ class PopUpWidget<T> extends PopupRoute<T> {
   }
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 350);
+  Duration get transitionDuration =>
+      motionDuration ?? AppMotion.route(AppMotion.pageDuration);
+
+  @override
+  Curve get barrierCurve => AppMotion.pageCurve;
 
   @override
   Widget buildTransitions(
@@ -79,9 +86,7 @@ class PopUpWidget<T> extends PopupRoute<T> {
     Widget child,
   ) {
     return FadeTransition(
-      opacity: animation.drive(
-        Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.ease)),
-      ),
+      opacity: AppMotion.directional(animation, curve: AppMotion.pageCurve),
       child: child,
     );
   }
@@ -98,7 +103,7 @@ Future<T> showPopUpWidget<T>(BuildContext context, Widget widget) async {
   return await Navigator.of(
     context,
     rootNavigator: true,
-  ).push(PopUpWidget(widget));
+  ).push(PopUpWidget(widget, motionDuration: AppMotion.page(context)));
 }
 
 class PopUpWidgetScaffold extends StatefulWidget {

@@ -204,15 +204,12 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
                 color: Theme.of(context).colorScheme.secondaryContainer,
               ),
               clipBehavior: Clip.antiAlias,
-              child: Hero(
-                tag: "${image.sourceKey}${image.ep}${image.page}",
-                child: AnimatedImage(
-                  image: ImageFavoritesProvider(image),
-                  width: 96,
-                  height: 128,
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
-                ),
+              child: AnimatedImage(
+                image: ImageFavoritesProvider(image),
+                width: 96,
+                height: 128,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
               ),
             ),
             Text(

@@ -59,7 +59,6 @@ class ComicPage extends StatefulWidget {
     required this.sourceKey,
     this.cover,
     this.title,
-    this.heroID,
     this.initialReaderPage,
   });
 
@@ -70,8 +69,6 @@ class ComicPage extends StatefulWidget {
   final String? cover;
 
   final String? title;
-
-  final int? heroID;
 
   final int? initialReaderPage;
 
@@ -109,7 +106,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       title: widget.title,
       sourceKey: widget.sourceKey,
       cid: widget.id,
-      heroID: widget.heroID,
     );
   }
 
@@ -333,32 +329,29 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
           GestureDetector(
             onTap: () => _viewCover(context),
             onLongPress: () => _saveCover(context),
-            child: Hero(
-              tag: "cover${widget.heroID}",
-              child: Container(
-                decoration: BoxDecoration(
-                  color: context.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.colorScheme.outlineVariant,
-                      blurRadius: 1,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-                height: 144,
-                width: 144 * 0.72,
-                clipBehavior: Clip.antiAlias,
-                child: AnimatedImage(
-                  image: CachedImageProvider(
-                    cover,
-                    sourceKey: comic.sourceKey,
-                    cid: comic.id,
+            child: Container(
+              decoration: BoxDecoration(
+                color: context.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: [
+                  BoxShadow(
+                    color: context.colorScheme.outlineVariant,
+                    blurRadius: 1,
+                    offset: const Offset(0, 1),
                   ),
-                  width: double.infinity,
-                  height: double.infinity,
+                ],
+              ),
+              height: 144,
+              width: 144 * 0.72,
+              clipBehavior: Clip.antiAlias,
+              child: AnimatedImage(
+                image: CachedImageProvider(
+                  cover,
+                  sourceKey: comic.sourceKey,
+                  cid: comic.id,
                 ),
+                width: double.infinity,
+                height: double.infinity,
               ),
             ),
           ),
@@ -805,11 +798,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     );
 
     context.to(
-      () => _CoverViewer(
-        imageProvider: imageProvider,
-        title: comic.title,
-        heroTag: "cover${widget.heroID}",
-      ),
+      () => _CoverViewer(imageProvider: imageProvider, title: comic.title),
     );
   }
 
@@ -1052,7 +1041,6 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
     this.title,
     required this.sourceKey,
     required this.cid,
-    this.heroID,
   });
 
   final String? cover;
@@ -1062,8 +1050,6 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
   final String sourceKey;
 
   final String cid;
-
-  final int? heroID;
 
   @override
   Widget build(BuildContext context) {
@@ -1144,25 +1130,22 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
       child = const SizedBox();
     }
 
-    return Hero(
-      tag: "cover$heroID",
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: context.colorScheme.outlineVariant,
-              blurRadius: 1,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        height: 144,
-        width: 144 * 0.72,
-        clipBehavior: Clip.antiAlias,
-        child: child,
+    return Container(
+      decoration: BoxDecoration(
+        color: context.colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: [
+          BoxShadow(
+            color: context.colorScheme.outlineVariant,
+            blurRadius: 1,
+            offset: const Offset(0, 1),
+          ),
+        ],
       ),
+      height: 144,
+      width: 144 * 0.72,
+      clipBehavior: Clip.antiAlias,
+      child: child,
     );
   }
 }

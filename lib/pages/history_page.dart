@@ -344,7 +344,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 selections: selectedComics,
                 onLongPressed: null,
                 onTap: multiSelectMode
-                    ? (c, heroID) {
+                    ? (c) {
                         setState(() {
                           if (selectedComics.containsKey(c as History)) {
                             selectedComics.remove(c);

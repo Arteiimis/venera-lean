@@ -165,11 +165,11 @@ class _ReadLaterPageState extends State<ReadLaterPage> {
             SliverGridComics(
               comics: comics,
               selections: selected,
-              onLongPressed: (comic, _) => setState(() {
+              onLongPressed: (comic) => setState(() {
                 selecting = true;
                 selected[comic as ReadLaterComic] = true;
               }),
-              onTap: (comic, _) {
+              onTap: (comic) {
                 if (selecting) {
                   final item = comic as ReadLaterComic;
                   setState(() {

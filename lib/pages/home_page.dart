@@ -599,13 +599,9 @@ class _HistoryState extends State<_History> {
                 scrollDirection: Axis.horizontal,
                 itemCount: history.length,
                 itemBuilder: (context, index) {
-                  final heroID =
-                      'history:${history[index].sourceKey}:${history[index].id}'
-                          .hashCode;
                   return SimpleComicTile(
                     coverHeight: _homeCoverHeight(context),
                     comic: history[index],
-                    heroID: heroID,
                     onTap: () {
                       context.to(
                         () => ComicPage(
@@ -613,7 +609,6 @@ class _HistoryState extends State<_History> {
                           sourceKey: history[index].type.sourceKey,
                           cover: history[index].cover,
                           title: history[index].title,
-                          heroID: heroID,
                         ),
                       );
                     },
@@ -680,8 +675,6 @@ class _LocalState extends State<_Local> {
                 itemBuilder: (context, index) => SimpleComicTile(
                   coverHeight: _homeCoverHeight(context),
                   comic: local[index],
-                  heroID: 'local:${local[index].sourceKey}:${local[index].id}'
-                      .hashCode,
                   onTap: () => local[index].read(),
                 ).paddingHorizontal(8).paddingVertical(2),
               ),

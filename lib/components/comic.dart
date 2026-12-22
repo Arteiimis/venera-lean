@@ -23,12 +23,11 @@ ImageProvider? _findImageProvider(Comic comic) {
   );
 }
 
-Widget _comicPage(Comic comic, {int? heroID}) => ComicPage(
+Widget _comicPage(Comic comic) => ComicPage(
   id: comic.id,
   sourceKey: comic.sourceKey,
   cover: comic.cover,
   title: comic.title,
-  heroID: heroID,
 );
 
 class ComicTile extends StatelessWidget {
@@ -42,7 +41,6 @@ class ComicTile extends StatelessWidget {
     this.menuOptions,
     this.onTap,
     this.onLongPressed,
-    this.heroID,
     this.showOnlineFavoriteStatus = false,
   });
 
@@ -62,8 +60,6 @@ class ComicTile extends StatelessWidget {
 
   final VoidCallback? onLongPressed;
 
-  final int? heroID;
-
   final bool showOnlineFavoriteStatus;
 
   void _onTap() {
@@ -71,9 +67,7 @@ class ComicTile extends StatelessWidget {
       onTap!();
       return;
     }
-    App.mainNavigatorKey?.currentContext?.to(
-      () => _comicPage(comic, heroID: heroID),
-    );
+    App.mainNavigatorKey?.currentContext?.to(() => _comicPage(comic));
   }
 
   void _onLongPressed(BuildContext context) {
@@ -255,10 +249,6 @@ class ComicTile extends StatelessWidget {
           ),
         );
 
-        if (heroID != null) {
-          image = Hero(tag: "cover$heroID", child: image);
-        }
-
         return InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: _onTap,
@@ -320,10 +310,6 @@ class ComicTile extends StatelessWidget {
             children: [buildImage(context), _favoriteBadge()],
           ),
         );
-
-        if (heroID != null) {
-          image = Hero(tag: "cover$heroID", child: image);
-        }
 
         return InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -1323,9 +1309,9 @@ class SliverGridComics extends StatefulWidget {
 
   final List<MenuEntry> Function(Comic)? menuBuilder;
 
-  final void Function(Comic, int heroID)? onTap;
+  final void Function(Comic)? onTap;
 
-  final void Function(Comic, int heroID)? onLongPressed;
+  final void Function(Comic)? onLongPressed;
 
   final bool showOnlineFavoriteStatus;
 
@@ -1335,16 +1321,6 @@ class SliverGridComics extends StatefulWidget {
 
 class _SliverGridComicsState extends State<SliverGridComics> {
   List<Comic> comics = [];
-  List<int> heroIDs = [];
-
-  static int _nextHeroID = 0;
-
-  void generateHeroID() {
-    heroIDs.clear();
-    for (var i = 0; i < comics.length; i++) {
-      heroIDs.add(_nextHeroID++);
-    }
-  }
 
   @override
   void didUpdateWidget(covariant SliverGridComics oldWidget) {
@@ -1359,7 +1335,6 @@ class _SliverGridComicsState extends State<SliverGridComics> {
           comics.add(comic);
         }
       }
-      generateHeroID();
     }
     super.didUpdateWidget(oldWidget);
   }
@@ -1371,7 +1346,6 @@ class _SliverGridComicsState extends State<SliverGridComics> {
         comics.add(comic);
       }
     }
-    generateHeroID();
     HistoryManager().addListener(update);
     super.initState();
   }
@@ -1397,7 +1371,6 @@ class _SliverGridComicsState extends State<SliverGridComics> {
   Widget build(BuildContext context) {
     return _SliverGridComics(
       comics: comics,
-      heroIDs: heroIDs,
       selection: widget.selections,
       footerBuilder: widget.footerBuilder,
       onLastItemBuild: widget.onLastItemBuild,
@@ -1415,7 +1388,6 @@ class _SliverGridComicsState extends State<SliverGridComics> {
 class _SliverGridComics extends StatelessWidget {
   const _SliverGridComics({
     required this.comics,
-    required this.heroIDs,
     this.onLastItemBuild,
     this.badgeBuilder,
     this.badgeOnCover = false,
@@ -1434,8 +1406,6 @@ class _SliverGridComics extends StatelessWidget {
 
   final Widget Function(Comic comic)? footerBuilder;
 
-  final List<int> heroIDs;
-
   final Map<Comic, bool>? selection;
 
   final void Function()? onLastItemBuild;
@@ -1446,9 +1416,9 @@ class _SliverGridComics extends StatelessWidget {
 
   final List<MenuEntry> Function(Comic)? menuBuilder;
 
-  final void Function(Comic, int heroID)? onTap;
+  final void Function(Comic)? onTap;
 
-  final void Function(Comic, int heroID)? onLongPressed;
+  final void Function(Comic)? onLongPressed;
 
   final bool showOnlineFavoriteStatus;
 
@@ -1473,13 +1443,10 @@ class _SliverGridComics extends StatelessWidget {
           menuOptions: menuBuilder == null
               ? null
               : () => menuBuilder!(comics[index]),
-          onTap: onTap != null
-              ? () => onTap!(comics[index], heroIDs[index])
-              : null,
+          onTap: onTap != null ? () => onTap!(comics[index]) : null,
           onLongPressed: onLongPressed != null
-              ? () => onLongPressed!(comics[index], heroIDs[index])
+              ? () => onLongPressed!(comics[index])
               : null,
-          heroID: heroIDs[index],
           showOnlineFavoriteStatus: showOnlineFavoriteStatus,
         );
         if (tileWrapper != null) {
@@ -2219,7 +2186,6 @@ class SimpleComicTile extends StatelessWidget {
     required this.comic,
     this.onTap,
     this.withTitle = false,
-    this.heroID,
     this.coverHeight = 136,
   });
 
@@ -2228,8 +2194,6 @@ class SimpleComicTile extends StatelessWidget {
   final void Function()? onTap;
 
   final bool withTitle;
-
-  final int? heroID;
 
   final double coverHeight;
 
@@ -2258,16 +2222,12 @@ class SimpleComicTile extends StatelessWidget {
       child: child,
     );
 
-    if (heroID != null) {
-      child = Hero(tag: "cover$heroID", child: child);
-    }
-
     child = AnimatedTapRegion(
       borderRadius: 8,
       onTap:
           onTap ??
           () {
-            context.to(() => _comicPage(comic, heroID: heroID));
+            context.to(() => _comicPage(comic));
           },
       child: child,
     );

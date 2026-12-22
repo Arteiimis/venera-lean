@@ -1,15 +1,10 @@
 part of 'comic_page.dart';
 
 class _CoverViewer extends StatefulWidget {
-  const _CoverViewer({
-    required this.imageProvider,
-    required this.title,
-    required this.heroTag,
-  });
+  const _CoverViewer({required this.imageProvider, required this.title});
 
   final ImageProvider imageProvider;
   final String title;
-  final String heroTag;
 
   @override
   State<_CoverViewer> createState() => _CoverViewerState();
@@ -51,7 +46,6 @@ class _CoverViewerState extends State<_CoverViewer> {
                     isAppBarShow = !isAppBarShow;
                   });
                 },
-                heroAttributes: PhotoViewHeroAttributes(tag: widget.heroTag),
               ),
             ),
             AnimatedPositioned(

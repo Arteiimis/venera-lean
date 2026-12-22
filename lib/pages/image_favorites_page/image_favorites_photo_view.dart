@@ -66,9 +66,6 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
           isAppBarShow = !isAppBarShow;
         });
       },
-      heroAttributes: PhotoViewHeroAttributes(
-        tag: "${image.sourceKey}${image.ep}${image.page}",
-      ),
     );
   }
 

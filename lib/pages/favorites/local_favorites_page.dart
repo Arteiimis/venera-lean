@@ -748,7 +748,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                   ),
               ];
             },
-            onTap: (c, heroID) {
+            onTap: (c) {
               if (multiSelectMode) {
                 setState(() {
                   if (selectedComics.containsKey(c as FavoriteItem)) {
@@ -767,7 +767,6 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                     sourceKey: c.sourceKey,
                     cover: c.cover,
                     title: c.title,
-                    heroID: heroID,
                   ),
                 );
               } else {
@@ -776,7 +775,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                 );
               }
             },
-            onLongPressed: (c, heroID) {
+            onLongPressed: (c) {
               setState(() {
                 if (!multiSelectMode) {
                   multiSelectMode = true;

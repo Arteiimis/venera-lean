@@ -1012,13 +1012,13 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             selections: selectedComics,
             badgeBuilder: (c) => _jxlBadge(c as LocalComic),
             badgeOnCover: true,
-            onLongPressed: (c, heroID) {
+            onLongPressed: (c) {
               setState(() {
                 multiSelectMode = true;
                 selectedComics[c as LocalComic] = true;
               });
             },
-            onTap: (c, heroID) {
+            onTap: (c) {
               if (multiSelectMode) {
                 setState(() {
                   if (selectedComics.containsKey(c as LocalComic)) {

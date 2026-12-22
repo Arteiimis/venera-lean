@@ -226,35 +226,32 @@ class NaviPaneState extends State<NaviPane>
   }
 
   Widget buildMainView() {
-    return HeroControllerScope(
-      controller: MaterialApp.createMaterialHeroController(),
-      child: PopScope(
-        canPop: _canPop,
-        onPopInvokedWithResult: (didPop, result) {
-          if (didPop) {
-            return;
+    return PopScope(
+      canPop: _canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) {
+          return;
+        }
+        widget.navigatorKey.currentState?.maybePop(result);
+      },
+      child: NotificationListener<NavigationNotification>(
+        onNotification: (NavigationNotification notification) {
+          final bool nextCanPop = !notification.canHandlePop;
+          if (nextCanPop != _canPop) {
+            setState(() {
+              _canPop = nextCanPop;
+            });
           }
-          widget.navigatorKey.currentState?.maybePop(result);
+          return false;
         },
-        child: NotificationListener<NavigationNotification>(
-          onNotification: (NavigationNotification notification) {
-            final bool nextCanPop = !notification.canHandlePop;
-            if (nextCanPop != _canPop) {
-              setState(() {
-                _canPop = nextCanPop;
-              });
-            }
-            return false;
-          },
-          child: Navigator(
-            observers: [widget.observer],
-            key: widget.navigatorKey,
-            onGenerateRoute: (settings) => AppPageRoute(
-              preventRebuild: false,
-              builder: (context) {
-                return _NaviMainView(state: this);
-              },
-            ),
+        child: Navigator(
+          observers: [widget.observer],
+          key: widget.navigatorKey,
+          onGenerateRoute: (settings) => AppPageRoute(
+            preventRebuild: false,
+            builder: (context) {
+              return _NaviMainView(state: this);
+            },
           ),
         ),
       ),

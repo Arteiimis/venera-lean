@@ -225,13 +225,15 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
           buildPageInfoText(),
         if (showStatusInfo && !isOnChapterCommentsPage) buildStatusInfo(),
         AnimatedPositioned(
-          duration: const Duration(milliseconds: 180),
+          duration: AppMotion.standard(context),
+          curve: AppMotion.standardCurve,
           right: 16,
           bottom: showFloatingButtonValue == 0 ? -58 : 36,
           child: buildEpChangeButton(),
         ),
         AnimatedPositioned(
-          duration: const Duration(milliseconds: 180),
+          duration: AppMotion.standard(context),
+          curve: AppMotion.standardCurve,
           top: _isOpen ? 0 : -(kTopBarHeight + context.padding.top),
           left: 0,
           right: 0,
@@ -239,7 +241,8 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
           child: buildTop(),
         ),
         AnimatedPositioned(
-          duration: const Duration(milliseconds: 180),
+          duration: AppMotion.standard(context),
+          curve: AppMotion.standardCurve,
           bottom: _isOpen
               ? 0
               : -(bottomBarHeight + MediaQuery.of(context).padding.bottom),
@@ -481,6 +484,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     final buttons = [
       if (context.reader.twoPageSpread)
         PopupMenuButton<String>(
+          popUpAnimationStyle: AppMotion.standardStyleFor(context),
           key: const Key('reader-spread-options'),
           tooltip: 'Spread layout'.tl,
           icon: const Icon(Icons.menu_book_outlined),

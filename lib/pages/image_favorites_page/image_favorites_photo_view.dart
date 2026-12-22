@@ -91,16 +91,16 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
                 return;
               }
               controller.nextPage(
-                duration: Duration(milliseconds: 180),
-                curve: Curves.ease,
+                duration: AppMotion.standard(context),
+                curve: AppMotion.standardCurve,
               );
             } else {
               if (controller.page! <= 0) {
                 return;
               }
               controller.previousPage(
-                duration: Duration(milliseconds: 180),
-                curve: Curves.ease,
+                duration: AppMotion.standard(context),
+                curve: AppMotion.standardCurve,
               );
             }
           }
@@ -144,7 +144,8 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
               top: isAppBarShow ? 0 : -(context.padding.top + 52),
               left: 0,
               right: 0,
-              duration: Duration(milliseconds: 180),
+              duration: AppMotion.standard(context),
+              curve: AppMotion.standardCurve,
               child: buildAppBar(),
             ),
           ],

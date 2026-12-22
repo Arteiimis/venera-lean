@@ -77,7 +77,7 @@ class _FavoritesPageState extends State<FavoritesPage>
     );
     _panel = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 250),
+      duration: AppMotion.standardDuration,
       value: 0,
     );
     LocalFavoritesManager().addListener(_normalize);
@@ -128,7 +128,7 @@ class _FavoritesPageState extends State<FavoritesPage>
       if (!mounted || _panelTarget != target) {
         return;
       }
-      if (MediaQuery.of(context).disableAnimations) {
+      if (MediaQuery.disableAnimationsOf(context)) {
         _panel.value = target;
         return;
       }
@@ -140,8 +140,10 @@ class _FavoritesPageState extends State<FavoritesPage>
       }
       _panel.animateTo(
         target,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
+        duration: AppMotion.standard(context),
+        curve: target > _panel.value
+            ? AppMotion.standardCurve
+            : AppMotion.reverseCurve,
       );
     });
   }
@@ -380,7 +382,7 @@ class _FavoritesStackViewState extends State<_FavoritesStackView>
   }) {
     final controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: AppMotion.pageDuration,
       value: animate ? 0 : 1,
     );
     final entry = _FavoritesStackEntry(
@@ -438,7 +440,7 @@ class _FavoritesStackViewState extends State<_FavoritesStackView>
         ]);
       return;
     }
-    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final hasNewEntry = nextKeys.any((key) => !oldByKey.containsKey(key));
     if (hasNewEntry) {
@@ -579,10 +581,16 @@ class _FavoritesStackEntryView extends StatelessWidget {
       animation: Listenable.merge(animations),
       child: child,
       builder: (context, child) {
-        final value = Curves.ease.transform(controller.value);
+        final value = AppMotion.directional(
+          controller,
+          curve: AppMotion.pageCurve,
+        ).value;
         final parallaxValue = parallax == null
             ? 0.0
-            : Curves.ease.transform(parallax!.value);
+            : AppMotion.directional(
+                parallax!,
+                curve: AppMotion.pageCurve,
+              ).value;
         final offset = (1 - value) - 0.4 * parallaxValue;
         return IgnorePointer(
           ignoring: !active,

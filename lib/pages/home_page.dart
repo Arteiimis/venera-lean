@@ -155,7 +155,7 @@ class _RandomComicAction extends StatelessWidget {
   Future<void> _pick(BuildContext context) async {
     final folders = LocalFavoritesManager().folderNames;
     var submitted = false;
-    final result = await showDialog<Comic?>(
+    final result = await showAppDialog<Comic?>(
       context: context,
       builder: (context) {
         var collection = 'favorites';
@@ -542,7 +542,8 @@ class _SyncDataWidgetState extends State<_SyncDataWidget>
       );
     }
     return SliverAnimatedPaintExtent(
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.standard(context),
+      curve: AppMotion.standardCurve,
       child: child,
     );
   }
@@ -698,7 +699,7 @@ class _LocalState extends State<_Local> {
   }
 
   void import() {
-    showDialog(
+    showAppDialog(
       barrierDismissible: false,
       context: App.rootContext,
       builder: (context) {
@@ -1076,8 +1077,8 @@ class _ImageFavoritesState extends State<ImageFavorites> {
         var scrollController = ScrollState.of(context).controller;
         scrollController.animateTo(
           scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.ease,
+          duration: AppMotion.standard(context),
+          curve: AppMotion.standardCurve,
         );
       },
       child: AnimatedContainer(
@@ -1093,7 +1094,8 @@ class _ImageFavoritesState extends State<ImageFavorites> {
           ),
           borderRadius: BorderRadius.circular(radius),
         ),
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.micro(context),
+        curve: AppMotion.microCurve,
         child: Center(child: Text(text, style: ts.s16)),
       ),
     );
@@ -1106,20 +1108,24 @@ class _ImageFavoritesState extends State<ImageFavorites> {
     var maxCount = data.map((e) => e.count).reduce((a, b) => a > b ? a : b);
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: 164),
-      child: SingleChildScrollView(
-        child: Column(
-          key: ValueKey(displayType),
-          children: data.map((e) {
-            return _ChartLine(
-              text: e.text,
-              count: e.count,
-              maxCount: maxCount,
-              enableTranslation: displayType != 2,
-              onTap: (text) {
-                context.to(() => ImageFavoritesPage(initialKeyword: text));
-              },
-            );
-          }).toList(),
+      child: SmoothScrollProvider(
+        builder: (context, controller, physics) => SingleChildScrollView(
+          controller: controller,
+          physics: physics,
+          child: Column(
+            key: ValueKey(displayType),
+            children: data.map((e) {
+              return _ChartLine(
+                text: e.text,
+                count: e.count,
+                maxCount: maxCount,
+                enableTranslation: displayType != 2,
+                onTap: (text) {
+                  context.to(() => ImageFavoritesPage(initialKeyword: text));
+                },
+              );
+            }).toList(),
+          ),
         ),
       ),
     );
@@ -1158,9 +1164,21 @@ class __ChartLineState extends State<_ChartLine>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 200),
+      duration: AppMotion.standardDuration,
       value: 0,
-    )..forward();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = AppMotion.standard(context);
+    _controller.duration = duration;
+    if (duration == Duration.zero) {
+      _controller.value = 1;
+    } else if (_controller.value == 0 && !_controller.isAnimating) {
+      _controller.forward();
+    }
   }
 
   @override
@@ -1202,7 +1220,9 @@ class __ChartLineState extends State<_ChartLine>
                 animation: _controller,
                 builder: (context, child) {
                   return Container(
-                    width: width * _controller.value,
+                    width:
+                        width *
+                        AppMotion.standardCurve.transform(_controller.value),
                     height: 18,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(2),

@@ -430,13 +430,17 @@ class _AppTabBarState extends State<AppTabBar> {
     );
     scrollController.animateTo(
       scrollOffset,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeInOut,
+      duration: AppMotion.standard(context),
+      curve: AppMotion.standardCurve,
     );
   }
 
   void onTabClicked(int i) {
-    _controller.animateTo(i);
+    _controller.animateTo(
+      i,
+      duration: AppMotion.standard(context),
+      curve: AppMotion.standardCurve,
+    );
   }
 
   Widget buildTab(int i) {

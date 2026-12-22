@@ -297,7 +297,7 @@ class _SearchResultPageState extends State<SearchResultPage> {
 
           var previousOptions = List<String>.from(options);
           var previousSourceKey = sourceKey;
-          await showDialog(
+          await showAppDialog(
             context: context,
             useRootNavigator: true,
             builder: (context) {

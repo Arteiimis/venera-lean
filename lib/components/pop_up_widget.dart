@@ -44,7 +44,7 @@ class PopUpWidget<T> extends PopupRoute<T> {
         child: ClipRect(
           child: Navigator(
             onGenerateRoute: (settings) =>
-                MaterialPageRoute(builder: (context) => widget),
+                AppPageRoute(builder: (context) => widget, settings: settings),
           ),
         ),
       ),
@@ -69,7 +69,10 @@ class PopUpWidget<T> extends PopupRoute<T> {
   }
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 350);
+  Duration get transitionDuration => AppMotion.route(AppMotion.pageDuration);
+
+  @override
+  Curve get barrierCurve => AppMotion.pageCurve;
 
   @override
   Widget buildTransitions(
@@ -79,9 +82,7 @@ class PopUpWidget<T> extends PopupRoute<T> {
     Widget child,
   ) {
     return FadeTransition(
-      opacity: animation.drive(
-        Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.ease)),
-      ),
+      opacity: AppMotion.directional(animation, curve: AppMotion.pageCurve),
       child: child,
     );
   }

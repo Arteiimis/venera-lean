@@ -116,7 +116,9 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           Expanded(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
+              duration: AppMotion.standard(context),
+              switchInCurve: AppMotion.standardCurve,
+              switchOutCurve: AppMotion.reverseCurve,
               transitionBuilder: (child, animation) {
                 return LayoutBuilder(
                   builder: (context, constrains) {
@@ -189,7 +191,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
       Widget content = AnimatedContainer(
         key: ValueKey(id),
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.micro(context),
+        curve: AppMotion.microCurve,
         width: double.infinity,
         height: 46,
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
@@ -230,10 +233,14 @@ class _SettingsPageState extends State<SettingsPage> {
       );
     }
 
-    return ListView.builder(
-      padding: EdgeInsets.zero,
-      itemCount: categories.length,
-      itemBuilder: (context, index) => buildItem(categories[index].tl, index),
+    return SmoothScrollProvider(
+      builder: (context, controller, physics) => ListView.builder(
+        controller: controller,
+        physics: physics,
+        padding: EdgeInsets.zero,
+        itemCount: categories.length,
+        itemBuilder: (context, index) => buildItem(categories[index].tl, index),
+      ),
     );
   }
 
@@ -248,6 +255,7 @@ class _SettingsPageState extends State<SettingsPage> {
             return _buildSettingsContent(currentPage);
           },
           transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
         );
       },
     );

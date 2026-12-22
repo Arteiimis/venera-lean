@@ -125,7 +125,8 @@ class _MenuRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 200);
+  Duration get transitionDuration =>
+      AppMotion.route(AppMotion.standardDuration);
 
   @override
   Widget buildTransitions(
@@ -135,9 +136,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
     Widget child,
   ) {
     return FadeTransition(
-      opacity: animation.drive(
-        Tween<double>(begin: 0, end: 1).chain(CurveTween(curve: Curves.ease)),
-      ),
+      opacity: AppMotion.directional(animation, curve: AppMotion.standardCurve),
       child: child,
     );
   }

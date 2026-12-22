@@ -133,7 +133,7 @@ class _ReadLaterPageState extends State<ReadLaterPage> {
                         icon: const Icon(Icons.search),
                         tooltip: 'Search'.tl,
                         onPressed: () async {
-                          final value = await showDialog<String>(
+                          final value = await showAppDialog<String>(
                             context: context,
                             builder: (context) =>
                                 _SearchDialog(initial: keyword),

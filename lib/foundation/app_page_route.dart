@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/motion.dart';
 
 const double _kBackGestureWidth = 20.0;
 const int _kMaxDroppedSwipePageForwardAnimationTime = 800;
@@ -56,7 +57,7 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
   Widget buildContent(BuildContext context);
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 300);
+  Duration get transitionDuration => AppMotion.route(AppMotion.pageDuration);
 
   @override
   Color? get barrierColor => null;
@@ -479,10 +480,10 @@ class SlidePageTransitionBuilder extends PageTransitionsBuilder {
   ) {
     final Animation<double> primaryAnimation = App.isIOS
         ? animation
-        : CurvedAnimation(parent: animation, curve: Curves.ease);
+        : AppMotion.directional(animation, curve: AppMotion.pageCurve);
     final Animation<double> secondaryCurve = App.isIOS
         ? secondaryAnimation
-        : CurvedAnimation(parent: secondaryAnimation, curve: Curves.ease);
+        : AppMotion.directional(secondaryAnimation, curve: AppMotion.pageCurve);
 
     return SlideTransition(
       position: Tween<Offset>(

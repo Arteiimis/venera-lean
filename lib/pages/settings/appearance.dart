@@ -9,7 +9,7 @@ class AppearanceSettings extends StatefulWidget {
 
 class _AppearanceSettingsState extends State<AppearanceSettings> {
   Future<void> editColor() async {
-    final color = await showDialog<Color>(
+    final color = await showAppDialog<Color>(
       context: context,
       builder: (_) => ThemeColorDialog(
         initialColor: resolveThemeColor(

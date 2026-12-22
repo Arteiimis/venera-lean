@@ -27,6 +27,22 @@ class SideBarRoute<T> extends PopupRoute<T> {
 
   bool _barrierSawPointerDown = false;
 
+  CurvedAnimation? _curveAnimation;
+
+  CurvedAnimation _curved(Animation<double> parent) {
+    return _curveAnimation ??= CurvedAnimation(
+      parent: parent,
+      curve: AppMotion.pageCurve,
+      reverseCurve: AppMotion.reverseCurve,
+    );
+  }
+
+  @override
+  void dispose() {
+    _curveAnimation?.dispose();
+    super.dispose();
+  }
+
   @override
   Color? get barrierColor => showBarrier ? Colors.black54 : Colors.transparent;
 
@@ -55,18 +71,24 @@ class SideBarRoute<T> extends PopupRoute<T> {
         }
         _barrierSawPointerDown = true;
       },
-      child: ModalBarrier(
-        dismissible: dismissible,
-        onDismiss: dismissible
-            ? () {
-                if (!_barrierSawPointerDown) {
-                  return;
-                }
-                navigator?.maybePop();
-              }
-            : null,
-        color: barrierColor,
-        semanticsLabel: barrierLabel,
+      child: AnimatedBuilder(
+        animation: _curved(animation!),
+        builder: (context, _) {
+          final color = barrierColor!;
+          return ModalBarrier(
+            dismissible: dismissible,
+            onDismiss: dismissible
+                ? () {
+                    if (!_barrierSawPointerDown) {
+                      return;
+                    }
+                    navigator?.maybePop();
+                  }
+                : null,
+            color: color.withValues(alpha: color.a * _curved(animation!).value),
+            semanticsLabel: barrierLabel,
+          );
+        },
       ),
     );
   }
@@ -151,7 +173,7 @@ class SideBarRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 300);
+  Duration get transitionDuration => AppMotion.route(AppMotion.pageDuration);
 
   @override
   Widget buildTransitions(
@@ -165,9 +187,7 @@ class SideBarRoute<T> extends PopupRoute<T> {
       end: const Offset(0, 0),
     );
     return SlideTransition(
-      position: offset.animate(
-        CurvedAnimation(parent: animation, curve: Curves.fastOutSlowIn),
-      ),
+      position: offset.animate(_curved(animation)),
       child: child,
     );
   }

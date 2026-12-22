@@ -41,7 +41,7 @@ class _SourceCheckTile extends StatelessWidget {
                       : Icons.error_outline,
                 ),
           trailing: TextButton(
-            onPressed: () => showDialog(
+            onPressed: () => showAppDialog(
               context: context,
               builder: (_) => _SourceCheckDialog(source: source),
             ),
@@ -91,56 +91,61 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
           title: Text('${'Check readability'.tl} · ${source.name}'),
           content: SizedBox(
             width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Checks a sample comic, its chapter and an image using your current source settings.'
-                        .tl,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _id,
-                    enabled: !checking,
-                    decoration: InputDecoration(
-                      labelText: 'Comic ID (optional)'.tl,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (checking) ...[
-                    const LinearProgressIndicator(),
-                    Text('Checking readability…'.tl),
-                    if (manager.stageFor(source.key) case final stage?)
-                      Text(_sourceCheckStageLabel(stage)),
-                  ] else if (result != null) ...[
+            child: SmoothScrollProvider(
+              builder: (context, controller, physics) => SingleChildScrollView(
+                controller: controller,
+                physics: physics,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      result.readable
-                          ? 'Readable'.tl
-                          : 'Check failed at @stage'.tlParams({
-                              'stage': _sourceCheckStageLabel(result.stage),
-                            }),
+                      'Checks a sample comic, its chapter and an image using your current source settings.'
+                          .tl,
                     ),
-                    if (result.comic != null) Text(result.comic!.title),
-                    if (result.error != null) SelectableText(result.error!),
-                    if (result.readable)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Image(
-                          height: 200,
-                          image: ReaderImageProvider(
-                            result.imageKey!,
-                            source.key,
-                            result.comic!.id,
-                            result.episode ?? '0',
-                            1,
-                          ),
-                          errorBuilder: (_, error, _) => Text(error.toString()),
-                        ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _id,
+                      enabled: !checking,
+                      decoration: InputDecoration(
+                        labelText: 'Comic ID (optional)'.tl,
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (checking) ...[
+                      const LinearProgressIndicator(),
+                      Text('Checking readability…'.tl),
+                      if (manager.stageFor(source.key) case final stage?)
+                        Text(_sourceCheckStageLabel(stage)),
+                    ] else if (result != null) ...[
+                      Text(
+                        result.readable
+                            ? 'Readable'.tl
+                            : 'Check failed at @stage'.tlParams({
+                                'stage': _sourceCheckStageLabel(result.stage),
+                              }),
+                      ),
+                      if (result.comic != null) Text(result.comic!.title),
+                      if (result.error != null) SelectableText(result.error!),
+                      if (result.readable)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Image(
+                            height: 200,
+                            image: ReaderImageProvider(
+                              result.imageKey!,
+                              source.key,
+                              result.comic!.id,
+                              result.episode ?? '0',
+                              1,
+                            ),
+                            errorBuilder: (_, error, _) =>
+                                Text(error.toString()),
+                          ),
+                        ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

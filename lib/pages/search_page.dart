@@ -81,7 +81,7 @@ class _SearchPageState extends State<SearchPage> {
     } else {
       final source = ComicSource.find(entry.sourceKey!);
       if (source?.searchPageData == null) {
-        final replacement = await showDialog<String>(
+        final replacement = await showAppDialog<String>(
           context: context,
           builder: (context) => SimpleDialog(
             title: Text(
@@ -258,7 +258,7 @@ class _SearchPageState extends State<SearchPage> {
   Widget build(BuildContext context) {
     if (searchSources.isEmpty) {
       return Scaffold(
-        body: CustomScrollView(
+        body: SmoothCustomScrollView(
           slivers: [
             SliverToBoxAdapter(
               child: SizedBox(
@@ -296,7 +296,8 @@ class _SearchPageState extends State<SearchPage> {
     } else {
       yield buildSearchTarget();
       yield SliverAnimatedPaintExtent(
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.standard(context),
+        curve: AppMotion.standardCurve,
         child: buildSearchOptions(),
       );
       yield _SearchHistory(openHistory);

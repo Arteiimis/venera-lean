@@ -62,7 +62,8 @@ class _AnimatedTapRegionState extends State<AnimatedTapRegion> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedPhysicalModel(
-          duration: _fastAnimationDuration,
+          duration: AppMotion.micro(context),
+          curve: AppMotion.microCurve,
           elevation: isHovered ? 3 : 1,
           color: context.colorScheme.surface,
           shadowColor: context.colorScheme.shadow,

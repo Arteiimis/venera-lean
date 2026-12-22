@@ -196,8 +196,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               onPressed: () {
                 scrollController.animateTo(
                   0,
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.ease,
+                  duration: AppMotion.standard(context),
+                  curve: AppMotion.standardCurve,
                 );
               },
               child: const Icon(Icons.arrow_upward),
@@ -312,7 +312,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     yield SliverAppbar(
       title: AnimatedOpacity(
         opacity: showAppbarTitle ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.micro(context),
+        curve: AppMotion.microCurve,
         child: Text(comic.title.displayText),
       ),
       actions: [
@@ -333,31 +334,34 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
           GestureDetector(
             onTap: () => _viewCover(context),
             onLongPress: () => _saveCover(context),
-            child: Hero(
-              tag: "cover${widget.heroID}",
-              child: Container(
-                decoration: BoxDecoration(
-                  color: context.colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.colorScheme.outlineVariant,
-                      blurRadius: 1,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-                height: 144,
-                width: 144 * 0.72,
-                clipBehavior: Clip.antiAlias,
-                child: AnimatedImage(
-                  image: CachedImageProvider(
-                    cover,
-                    sourceKey: comic.sourceKey,
-                    cid: comic.id,
+            child: HeroMode(
+              enabled: widget.heroID != null,
+              child: Hero(
+                tag: "cover${widget.heroID}",
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: context.colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: context.colorScheme.outlineVariant,
+                        blurRadius: 1,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
                   ),
-                  width: double.infinity,
-                  height: double.infinity,
+                  height: 144,
+                  width: 144 * 0.72,
+                  clipBehavior: Clip.antiAlias,
+                  child: AnimatedImage(
+                    image: CachedImageProvider(
+                      cover,
+                      sourceKey: comic.sourceKey,
+                      cid: comic.id,
+                    ),
+                    width: double.infinity,
+                    height: double.infinity,
+                  ),
                 ),
               ),
             ),
@@ -973,28 +977,33 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
               },
             ),
           Expanded(
-            child: ListView.builder(
-              padding: EdgeInsets.zero,
-              itemCount: widget.eps.length,
-              itemBuilder: (context, i) {
-                return CheckboxListTile(
-                  title: Text(widget.eps[i].displayText),
-                  value:
-                      selected.contains(i) ||
-                      (!widget.replace && widget.downloadedEps.contains(i)),
-                  onChanged: !widget.replace && widget.downloadedEps.contains(i)
-                      ? null
-                      : (v) {
-                          setState(() {
-                            if (selected.contains(i)) {
-                              selected.remove(i);
-                            } else {
-                              selected.add(i);
-                            }
-                          });
-                        },
-                );
-              },
+            child: SmoothScrollProvider(
+              builder: (context, controller, physics) => ListView.builder(
+                controller: controller,
+                physics: physics,
+                padding: EdgeInsets.zero,
+                itemCount: widget.eps.length,
+                itemBuilder: (context, i) {
+                  return CheckboxListTile(
+                    title: Text(widget.eps[i].displayText),
+                    value:
+                        selected.contains(i) ||
+                        (!widget.replace && widget.downloadedEps.contains(i)),
+                    onChanged:
+                        !widget.replace && widget.downloadedEps.contains(i)
+                        ? null
+                        : (v) {
+                            setState(() {
+                              if (selected.contains(i)) {
+                                selected.remove(i);
+                              } else {
+                                selected.add(i);
+                              }
+                            });
+                          },
+                  );
+                },
+              ),
             ),
           ),
           Container(
@@ -1083,52 +1092,55 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
       );
     }
 
-    return Shimmer(
-      color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
-      child: Column(
-        children: [
-          Appbar(title: Text(""), backgroundColor: context.colorScheme.surface),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(width: 16),
-              buildImage(context),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title != null)
-                      Text((title ?? "").displayText, style: ts.s18)
-                    else
-                      buildContainer(200, 25),
-                    const SizedBox(height: 8),
-                    buildContainer(80, 20),
-                  ],
-                ),
+    final content = Column(
+      children: [
+        Appbar(title: Text(""), backgroundColor: context.colorScheme.surface),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(width: 16),
+            buildImage(context),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null)
+                    Text((title ?? "").displayText, style: ts.s18)
+                  else
+                    buildContainer(200, 25),
+                  const SizedBox(height: 8),
+                  buildContainer(80, 20),
+                ],
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (context.width < changePoint)
+          Row(
+            children: [
+              Expanded(child: buildContainer(null, 36, radius: 18)),
+              const SizedBox(width: 16),
+              Expanded(child: buildContainer(null, 36, radius: 18)),
             ],
-          ),
-          const SizedBox(height: 8),
-          if (context.width < changePoint)
-            Row(
-              children: [
-                Expanded(child: buildContainer(null, 36, radius: 18)),
-                const SizedBox(width: 16),
-                Expanded(child: buildContainer(null, 36, radius: 18)),
-              ],
-            ).paddingHorizontal(16),
-          const Divider(),
-          const SizedBox(height: 8),
-          Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-            ).fixHeight(24).fixWidth(24),
-          ),
-        ],
-      ),
+          ).paddingHorizontal(16),
+        const Divider(),
+        const SizedBox(height: 8),
+        Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2.4,
+          ).fixHeight(24).fixWidth(24),
+        ),
+      ],
     );
+    return MediaQuery.disableAnimationsOf(context)
+        ? content
+        : Shimmer(
+            color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
+            child: content,
+          );
   }
 
   Widget buildImage(BuildContext context) {
@@ -1144,24 +1156,27 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
       child = const SizedBox();
     }
 
-    return Hero(
-      tag: "cover$heroID",
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: context.colorScheme.outlineVariant,
-              blurRadius: 1,
-              offset: const Offset(0, 1),
-            ),
-          ],
+    return HeroMode(
+      enabled: heroID != null,
+      child: Hero(
+        tag: "cover$heroID",
+        child: Container(
+          decoration: BoxDecoration(
+            color: context.colorScheme.primaryContainer,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: [
+              BoxShadow(
+                color: context.colorScheme.outlineVariant,
+                blurRadius: 1,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          height: 144,
+          width: 144 * 0.72,
+          clipBehavior: Clip.antiAlias,
+          child: child,
         ),
-        height: 144,
-        width: 144 * 0.72,
-        clipBehavior: Clip.antiAlias,
-        child: child,
       ),
     );
   }

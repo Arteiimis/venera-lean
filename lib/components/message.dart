@@ -7,26 +7,79 @@ void showToast({
   Widget? trailing,
   int? seconds,
 }) {
-  var newEntry = OverlayEntry(
-    builder: (context) =>
-        _ToastOverlay(message: message, icon: icon, trailing: trailing),
+  final state = context.findAncestorStateOfType<OverlayWidgetState>();
+  if (state == null) return;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (context) => _ToastOverlay(
+      message: message,
+      icon: icon,
+      trailing: trailing,
+      seconds: seconds ?? 2,
+      onDismissed: () => state.remove(entry),
+    ),
   );
-
-  var state = context.findAncestorStateOfType<OverlayWidgetState>();
-
-  state?.addOverlay(newEntry);
-
-  Timer(Duration(seconds: seconds ?? 2), () => state?.remove(newEntry));
+  state.addOverlay(entry);
 }
 
-class _ToastOverlay extends StatelessWidget {
-  const _ToastOverlay({required this.message, this.icon, this.trailing});
+class _ToastOverlay extends StatefulWidget {
+  const _ToastOverlay({
+    required this.message,
+    this.icon,
+    this.trailing,
+    required this.seconds,
+    required this.onDismissed,
+  });
 
   final String message;
 
   final Widget? icon;
 
   final Widget? trailing;
+
+  final int seconds;
+
+  final VoidCallback onDismissed;
+
+  @override
+  State<_ToastOverlay> createState() => _ToastOverlayState();
+}
+
+class _ToastOverlayState extends State<_ToastOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curve;
+  Timer? _dismissTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: AppMotion.route(AppMotion.microDuration),
+    );
+    _curve = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotion.microCurve,
+      reverseCurve: AppMotion.reverseCurve,
+    );
+    _controller.forward();
+    _dismissTimer = Timer(Duration(seconds: widget.seconds), _dismiss);
+  }
+
+  Future<void> _dismiss() async {
+    if (!mounted) return;
+    await _controller.reverse();
+    if (mounted) widget.onDismissed();
+  }
+
+  @override
+  void dispose() {
+    _dismissTimer?.cancel();
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,41 +89,51 @@ class _ToastOverlay extends StatelessWidget {
       right: 0,
       child: Align(
         alignment: Alignment.bottomCenter,
-        child: Material(
-          color: Theme.of(context).colorScheme.inverseSurface,
-          borderRadius: BorderRadius.circular(8),
-          elevation: 2,
-          textStyle: ts.withColor(
-            Theme.of(context).colorScheme.onInverseSurface,
-          ),
-          child: IconTheme(
-            data: IconThemeData(
-              color: Theme.of(context).colorScheme.onInverseSurface,
-            ),
-            child: IntrinsicWidth(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 6,
-                  horizontal: 16,
+        child: FadeTransition(
+          opacity: _curve,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.12),
+              end: Offset.zero,
+            ).animate(_curve),
+            child: Material(
+              color: Theme.of(context).colorScheme.inverseSurface,
+              borderRadius: BorderRadius.circular(8),
+              elevation: 2,
+              textStyle: ts.withColor(
+                Theme.of(context).colorScheme.onInverseSurface,
+              ),
+              child: IconTheme(
+                data: IconThemeData(
+                  color: Theme.of(context).colorScheme.onInverseSurface,
                 ),
-                constraints: BoxConstraints(maxWidth: context.width - 32),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) icon!.paddingRight(8),
-                    Expanded(
-                      child: Text(
-                        message,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                child: IntrinsicWidth(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 16,
                     ),
-                    if (trailing != null) trailing!.paddingLeft(8),
-                  ],
+                    constraints: BoxConstraints(maxWidth: context.width - 32),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.icon != null) widget.icon!.paddingRight(8),
+                        Expanded(
+                          child: Text(
+                            widget.message,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (widget.trailing != null)
+                          widget.trailing!.paddingLeft(8),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -118,7 +181,7 @@ class OverlayWidgetState extends State<OverlayWidget> {
 }
 
 void showDialogMessage(BuildContext context, String title, String message) {
-  showDialog(
+  showAppDialog(
     context: context,
     builder: (context) => ContentDialog(
       title: title,
@@ -128,13 +191,6 @@ void showDialogMessage(BuildContext context, String title, String message) {
   );
 }
 
-const _confirmDialogAnimation = AnimationStyle(
-  duration: Duration(milliseconds: 200),
-  reverseDuration: Duration(milliseconds: 220),
-  curve: Curves.easeOutCubic,
-  reverseCurve: Curves.easeInOut,
-);
-
 Future<void> showConfirmDialog({
   required BuildContext context,
   required String title,
@@ -143,9 +199,10 @@ Future<void> showConfirmDialog({
   String confirmText = "Confirm",
   Color? btnColor,
 }) async {
-  final confirmed = await showDialog<bool>(
+  final animationStyle = AppMotion.standardStyleFor(context);
+  final confirmed = await showAppDialog<bool>(
     context: context,
-    animationStyle: _confirmDialogAnimation,
+    animationStyle: animationStyle,
     builder: (context) => ContentDialog(
       title: title,
       content: Text(content).paddingHorizontal(16).paddingVertical(8),
@@ -159,7 +216,7 @@ Future<void> showConfirmDialog({
     ),
   );
   if (confirmed == true) {
-    await Future<void>.delayed(_confirmDialogAnimation.reverseDuration!);
+    await Future<void>.delayed(animationStyle.reverseDuration ?? Duration.zero);
     onConfirm();
   }
 }
@@ -295,6 +352,7 @@ LoadingDialogController showLoadingDialog(
   final navigator = Navigator.of(context, rootNavigator: true);
   final route = DialogRoute<void>(
     context: context,
+    animationStyle: AppMotion.standardStyleFor(context),
     barrierDismissible: barrierDismissible && canDismiss,
     builder: (context) => PopScope(
       canPop: canDismiss,
@@ -390,7 +448,8 @@ class ContentDialog extends StatelessWidget {
       shadowColor: context.colorScheme.shadow,
       backgroundColor: context.colorScheme.surface,
       child: AnimatedSize(
-        duration: const Duration(milliseconds: 200),
+        duration: AppMotion.standard(context),
+        curve: AppMotion.standardCurve,
         alignment: Alignment.topCenter,
         child: IntrinsicWidth(
           child: ConstrainedBox(
@@ -416,7 +475,16 @@ class ContentDialog extends StatelessWidget {
                       title: Text(title!),
                       backgroundColor: Colors.transparent,
                     ),
-                  Flexible(child: SingleChildScrollView(child: content)),
+                  Flexible(
+                    child: SmoothScrollProvider(
+                      builder: (context, controller, physics) =>
+                          SingleChildScrollView(
+                            controller: controller,
+                            physics: physics,
+                            child: content,
+                          ),
+                    ),
+                  ),
                   if (actions.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
@@ -459,7 +527,7 @@ Future<void> showInputDialog({
   bool isLoading = false;
   String? error;
 
-  return showDialog(
+  return showAppDialog(
     context: context,
     builder: (context) {
       return StatefulBuilder(
@@ -528,7 +596,7 @@ void showInfoDialog({
   required String content,
   String confirmText = "OK",
 }) {
-  showDialog(
+  showAppDialog(
     context: context,
     builder: (context) {
       return ContentDialog(
@@ -549,7 +617,7 @@ Future<int?> showSelectDialog({
 }) async {
   int? current = initialIndex;
 
-  await showDialog(
+  await showAppDialog(
     context: App.rootContext,
     builder: (context) {
       return StatefulBuilder(

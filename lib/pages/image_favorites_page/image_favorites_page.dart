@@ -320,7 +320,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   }
 
   void sort() {
-    showDialog(
+    showAppDialog(
       context: context,
       builder: (context) {
         return _ImageFavoritesDialog(

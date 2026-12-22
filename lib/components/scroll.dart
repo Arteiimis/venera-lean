@@ -53,11 +53,10 @@ class SmoothScrollProvider extends StatefulWidget {
 }
 
 class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
-  late final ScrollController _controller;
+  late ScrollController _controller;
+  late bool _ownsController;
 
   double? _futurePosition;
-
-  static bool _isMouseScroll = App.isDesktop;
 
   late int id;
 
@@ -69,10 +68,26 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
 
   @override
   void initState() {
+    _ownsController = widget.controller == null;
     _controller = widget.controller ?? ScrollController();
     super.initState();
     id = _id;
     _id++;
+  }
+
+  @override
+  void didUpdateWidget(covariant SmoothScrollProvider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      final old = _controller;
+      final disposeOld = _ownsController;
+      _ownsController = widget.controller == null;
+      _controller = widget.controller ?? ScrollController();
+      _futurePosition = null;
+      if (disposeOld) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      }
+    }
   }
 
   @override
@@ -84,6 +99,9 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
   @override
   void dispose() {
     parent?.onChildInactive(id);
+    if (_ownsController) {
+      _controller.dispose();
+    }
     super.dispose();
   }
 
@@ -97,77 +115,65 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
       );
     }
     var child = Listener(
-      onPointerDown: (event) {
-        _futurePosition = null;
-        if (_isMouseScroll) {
-          setState(() {
-            _isMouseScroll = false;
-          });
-        }
-      },
-      onPointerSignal: (pointerSignal) {
-        if (activeChildren.isNotEmpty) {
-          return;
-        }
-        if (pointerSignal is PointerScrollEvent) {
-          if (HardwareKeyboard.instance.isShiftPressed) {
+      onPointerDown: (_) => _futurePosition = null,
+      child: _PointerSignalInterceptor(
+        onPointerSignal: (pointerSignal) {
+          if (activeChildren.isNotEmpty) {
             return;
           }
-          if (pointerSignal.kind == PointerDeviceKind.mouse &&
-              !_isMouseScroll) {
-            setState(() {
-              _isMouseScroll = true;
-            });
-          }
-          if (!_isMouseScroll) return;
-          var currentLocation = _controller.position.pixels;
-          var old = _futurePosition;
-          _futurePosition ??= currentLocation;
-          double k = (_futurePosition! - currentLocation).abs() / 1600 + 1;
-          _futurePosition = _futurePosition! + pointerSignal.scrollDelta.dy * k;
-          var beforeOffset = (_futurePosition! - currentLocation).abs();
-          _futurePosition = _futurePosition!.clamp(
-            _controller.position.minScrollExtent,
-            _controller.position.maxScrollExtent,
-          );
-          var afterOffset = (_futurePosition! - currentLocation).abs();
-          if (_futurePosition == old) return;
-          var target = _futurePosition!;
-          var duration = _fastAnimationDuration;
-          if (afterOffset < beforeOffset) {
-            duration = duration * (afterOffset / beforeOffset);
-            if (duration < Duration(milliseconds: 10)) {
-              duration = Duration(milliseconds: 10);
+          if (pointerSignal is PointerScrollEvent) {
+            if (HardwareKeyboard.instance.isShiftPressed) {
+              return;
             }
+            var currentLocation = _controller.position.pixels;
+            var old = _futurePosition;
+            _futurePosition ??= currentLocation;
+            double k = (_futurePosition! - currentLocation).abs() / 1600 + 1;
+            _futurePosition =
+                _futurePosition! + pointerSignal.scrollDelta.dy * k;
+            var beforeOffset = (_futurePosition! - currentLocation).abs();
+            _futurePosition = _futurePosition!.clamp(
+              _controller.position.minScrollExtent,
+              _controller.position.maxScrollExtent,
+            );
+            var afterOffset = (_futurePosition! - currentLocation).abs();
+            if (_futurePosition == old) return;
+            var target = _futurePosition!;
+            var duration = const Duration(milliseconds: 160);
+            if (afterOffset < beforeOffset) {
+              duration = duration * (afterOffset / beforeOffset);
+              if (duration < Duration(milliseconds: 10)) {
+                duration = Duration(milliseconds: 10);
+              }
+            }
+            GestureBinding.instance.pointerSignalResolver.register(
+              pointerSignal,
+              (_) {
+                _controller
+                    .animateTo(target, duration: duration, curve: Curves.linear)
+                    .then((_) {
+                      var current = _controller.position.pixels;
+                      if (current == target && current == _futurePosition) {
+                        _futurePosition = null;
+                      }
+                    });
+              },
+            );
           }
-          _controller
-              .animateTo(
-                _futurePosition!,
-                duration: duration,
-                curve: Curves.linear,
-              )
-              .then((_) {
-                var current = _controller.position.pixels;
-                if (current == target && current == _futurePosition) {
-                  _futurePosition = null;
-                }
-              });
-        }
-      },
-      child: ScrollState._(
-        controller: _controller,
-        onChildActive: (id) {
-          activeChildren.add(id);
         },
-        onChildInactive: (id) {
-          activeChildren.remove(id);
-        },
-        child: widget.builder(
-          context,
-          _controller,
-          _isMouseScroll
-              ? const NeverScrollableScrollPhysics()
-              : const BouncingScrollPhysics(),
+        child: ScrollState._(
+          controller: _controller,
+          onChildActive: (id) {
+            activeChildren.add(id);
+          },
+          onChildInactive: (id) {
+            activeChildren.remove(id);
+          },
+          child: widget.builder(
+            context,
+            _controller,
+            const BouncingScrollPhysics(),
+          ),
         ),
       ),
     );
@@ -185,6 +191,52 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
     }
 
     return child;
+  }
+}
+
+class _PointerSignalInterceptor extends SingleChildRenderObjectWidget {
+  const _PointerSignalInterceptor({
+    required this.onPointerSignal,
+    required super.child,
+  });
+
+  final void Function(PointerSignalEvent) onPointerSignal;
+
+  @override
+  _RenderPointerSignalInterceptor createRenderObject(BuildContext context) {
+    return _RenderPointerSignalInterceptor(onPointerSignal);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderPointerSignalInterceptor renderObject,
+  ) {
+    renderObject.onPointerSignal = onPointerSignal;
+  }
+}
+
+class _RenderPointerSignalInterceptor extends RenderProxyBox {
+  _RenderPointerSignalInterceptor(this.onPointerSignal);
+
+  void Function(PointerSignalEvent) onPointerSignal;
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!size.contains(position)) {
+      return false;
+    }
+    result.add(BoxHitTestEntry(this, position));
+    hitTestChildren(result, position: position);
+    return true;
+  }
+
+  @override
+  void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
+    if (event is PointerSignalEvent) {
+      onPointerSignal(event);
+    }
+    super.handleEvent(event, entry);
   }
 }
 
@@ -415,7 +467,8 @@ class _AppScrollBarState extends State<AppScrollBar> {
                 right: 0,
                 child: AnimatedOpacity(
                   opacity: _isVisible ? 1.0 : 0.0,
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppMotion.micro(context),
+                  curve: AppMotion.microCurve,
                   child: MouseRegion(
                     cursor: SystemMouseCursors.click,
                     onEnter: (_) => _showScrollbar(),

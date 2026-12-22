@@ -137,16 +137,20 @@ class _FavoriteListState extends State<_FavoriteList> {
           )
         : null;
 
-    return ListView(
-      children: [
-        if (localFavoritesFirst) ...[
-          localSection,
-          if (widget.hasNetwork) ...[divider!, networkSection!],
-        ] else ...[
-          if (widget.hasNetwork) ...[networkSection!, divider!],
-          localSection,
+    return SmoothScrollProvider(
+      builder: (context, controller, physics) => ListView(
+        controller: controller,
+        physics: physics,
+        children: [
+          if (localFavoritesFirst) ...[
+            localSection,
+            if (widget.hasNetwork) ...[divider!, networkSection!],
+          ] else ...[
+            if (widget.hasNetwork) ...[networkSection!, divider!],
+            localSection,
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -234,6 +238,35 @@ class _NetworkSectionState extends State<_NetworkSection> {
   }
 
   Widget _buildLoadingSkeleton() {
+    final list = Column(
+      children: List.generate(3, (index) {
+        return ListTile(
+          title: Container(
+            height: 20,
+            width: double.infinity,
+            margin: const EdgeInsets.only(right: 16),
+            child: FractionallySizedBox(
+              widthFactor: _skeletonWidths[index],
+              alignment: Alignment.centerLeft,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: context.colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+          trailing: Container(
+            height: 28,
+            width: 60 + (index * 2),
+            decoration: BoxDecoration(
+              color: context.colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -247,37 +280,7 @@ class _NetworkSectionState extends State<_NetworkSection> {
             ),
           ),
         ),
-        Shimmer(
-          child: Column(
-            children: List.generate(3, (index) {
-              return ListTile(
-                title: Container(
-                  height: 20,
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(right: 16),
-                  child: FractionallySizedBox(
-                    widthFactor: _skeletonWidths[index],
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: context.colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                ),
-                trailing: Container(
-                  height: 28,
-                  width: 60 + (index * 2),
-                  decoration: BoxDecoration(
-                    color: context.colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
+        MediaQuery.disableAnimationsOf(context) ? list : Shimmer(child: list),
       ],
     );
   }
@@ -640,7 +643,8 @@ class _HoverButtonState extends State<_HoverButton> {
       child: GestureDetector(
         onTap: widget.enabled ? widget.onTap : null,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: AppMotion.micro(context),
+          curve: AppMotion.microCurve,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
             color: widget.enabled

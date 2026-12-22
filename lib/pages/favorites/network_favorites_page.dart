@@ -30,7 +30,7 @@ Future<bool> _deleteComic(
 
   var result = false;
 
-  await showDialog(
+  await showAppDialog(
     context: App.rootContext,
     builder: (context) {
       bool loading = false;
@@ -404,7 +404,7 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
                       ],
                     ),
                     onPressed: () {
-                      showDialog(
+                      showAppDialog(
                         context: context,
                         builder: (context) {
                           return _CreateFolderDialog(
@@ -486,7 +486,7 @@ class _FolderTile extends StatelessWidget {
   }
 
   void onDeleteFolder(BuildContext context) {
-    showDialog(
+    showAppDialog(
       context: context,
       builder: (context) {
         bool loading = false;

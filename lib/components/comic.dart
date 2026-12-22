@@ -485,7 +485,7 @@ class ComicTile extends StatelessWidget {
   }
 
   void block(BuildContext comicTileContext) {
-    showDialog(
+    showAppDialog(
       context: App.rootContext,
       builder: (context) {
         var words = <String>[];
@@ -503,29 +503,34 @@ class ComicTile extends StatelessWidget {
                 constraints: BoxConstraints(
                   maxHeight: math.min(400, context.height - 136),
                 ),
-                child: SingleChildScrollView(
-                  child: Wrap(
-                    runSpacing: 8,
-                    spacing: 8,
-                    children: [
-                      for (var word in all)
-                        OptionChip(
-                          text: (comic.tags?.contains(word) ?? false)
-                              ? word.translateTagIfNeed
-                              : word,
-                          isSelected: words.contains(word),
-                          onTap: () {
-                            setState(() {
-                              if (!words.contains(word)) {
-                                words.add(word);
-                              } else {
-                                words.remove(word);
-                              }
-                            });
-                          },
+                child: SmoothScrollProvider(
+                  builder: (context, controller, physics) =>
+                      SingleChildScrollView(
+                        controller: controller,
+                        physics: physics,
+                        child: Wrap(
+                          runSpacing: 8,
+                          spacing: 8,
+                          children: [
+                            for (var word in all)
+                              OptionChip(
+                                text: (comic.tags?.contains(word) ?? false)
+                                    ? word.translateTagIfNeed
+                                    : word,
+                                isSelected: words.contains(word),
+                                onTap: () {
+                                  setState(() {
+                                    if (!words.contains(word)) {
+                                      words.add(word);
+                                    } else {
+                                      words.remove(word);
+                                    }
+                                  });
+                                },
+                              ),
+                          ],
                         ),
-                    ],
-                  ),
+                      ),
                 ).paddingHorizontal(16),
               ),
               actions: [
@@ -1494,7 +1499,8 @@ class _SliverGridComics extends StatelessWidget {
         }
         final selectedTile = AnimatedContainer(
           key: ValueKey(comics[index].id),
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.micro(context),
+          curve: AppMotion.microCurve,
           decoration: BoxDecoration(
             color: isSelected
                 ? Theme.of(
@@ -1674,7 +1680,7 @@ class ComicListState extends State<ComicList> {
                 borderRadius: BorderRadius.circular(8),
                 onTap: () {
                   String value = '';
-                  showDialog(
+                  showAppDialog(
                     context: App.rootContext,
                     builder: (context) {
                       return ContentDialog(

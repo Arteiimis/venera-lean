@@ -131,7 +131,7 @@ class NaviPaneState extends State<NaviPane>
   @override
   void initState() {
     controller = AnimationController(
-      duration: const Duration(milliseconds: 250),
+      duration: AppMotion.pageDuration,
       lowerBound: 0,
       upperBound: 3,
       vsync: this,
@@ -171,7 +171,11 @@ class NaviPaneState extends State<NaviPane>
           controller.stop();
         }
       }
-      controller.animateTo(target);
+      controller.animateTo(
+        target,
+        duration: AppMotion.page(context),
+        curve: AppMotion.pageCurve,
+      );
       animationTarget = target;
     }
   }
@@ -389,7 +393,16 @@ class NaviPaneState extends State<NaviPane>
               mainAxisSize: needsScroll ? MainAxisSize.min : MainAxisSize.max,
               children: children,
             );
-            return needsScroll ? SingleChildScrollView(child: column) : column;
+            return needsScroll
+                ? SmoothScrollProvider(
+                    builder: (context, controller, physics) =>
+                        SingleChildScrollView(
+                          controller: controller,
+                          physics: physics,
+                          child: column,
+                        ),
+                  )
+                : column;
           },
         ),
       ),
@@ -422,7 +435,8 @@ class _SideNaviWidget extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: AppMotion.micro(context),
+        curve: AppMotion.microCurve,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         height: 48,
         decoration: BoxDecoration(
@@ -457,7 +471,8 @@ class _PaneActionWidget extends StatelessWidget {
       onTap: entry.onTap,
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: AppMotion.micro(context),
+        curve: AppMotion.microCurve,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         height: 48,
         child: showTitle
@@ -492,20 +507,34 @@ class _SingleBottomNaviWidget extends StatefulWidget {
 class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController controller;
+  late final CurvedAnimation _curve;
 
   bool isHovering = false;
 
   @override
   void dispose() {
+    _curve.dispose();
     controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = AppMotion.micro(context);
+    controller.duration = duration;
+    if (duration == Duration.zero) {
+      controller.value = widget.enabled ? 1 : 0;
+    }
   }
 
   @override
   void didUpdateWidget(covariant _SingleBottomNaviWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.enabled != widget.enabled) {
-      if (widget.enabled) {
+      if (controller.duration == Duration.zero) {
+        controller.value = widget.enabled ? 1 : 0;
+      } else if (widget.enabled) {
         controller.forward(from: 0);
       } else {
         controller.reverse(from: 1);
@@ -519,14 +548,15 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
     controller = AnimationController(
       value: widget.enabled ? 1 : 0,
       vsync: this,
-      duration: _fastAnimationDuration,
+      duration: AppMotion.microDuration,
     );
+    _curve = CurvedAnimation(parent: controller, curve: AppMotion.microCurve);
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: CurvedAnimation(parent: controller, curve: Curves.ease),
+      animation: _curve,
       builder: (context, child) {
         return MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -726,7 +756,9 @@ class _NaviMainViewState extends State<_NaviMainView> {
             context: context,
             removeTop: shouldShowAppBar,
             child: AnimatedSwitcher(
-              duration: _fastAnimationDuration,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
               child: state.buildMainViewContent(),
             ),
           ),

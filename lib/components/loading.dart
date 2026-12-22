@@ -374,7 +374,19 @@ class _FiveDotLoadingAnimationState extends State<FiveDotLoadingAnimation>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
       upperBound: 6,
-    )..repeat(min: 0, max: 5.2, period: const Duration(milliseconds: 1200));
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller
+        ..stop()
+        ..value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(min: 0, max: 5.2, period: const Duration(milliseconds: 1200));
+    }
   }
 
   @override

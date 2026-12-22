@@ -31,7 +31,10 @@ import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/network_favorite_status.dart';
 import 'package:venera/foundation/read_later.dart';
 import 'package:venera/foundation/log.dart';
+import 'package:venera/foundation/motion.dart';
 import 'package:venera/foundation/res.dart';
+
+export 'package:venera/foundation/motion.dart';
 import 'package:venera/network/cloudflare.dart';
 import 'package:venera/pages/comic_details_page/comic_page.dart';
 import 'package:venera/pages/favorites/favorites_page.dart';
@@ -46,7 +49,6 @@ import 'package:venera/utils/translations.dart';
 part 'image.dart';
 part 'appbar.dart';
 part 'button.dart';
-part 'consts.dart';
 part 'flyout.dart';
 part 'layout.dart';
 part 'loading.dart';

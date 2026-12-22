@@ -177,7 +177,7 @@ class _SettingTitleWithHelp extends StatelessWidget {
             size: 18,
             icon: const Icon(Icons.help_outline),
             onPressed: () {
-              showDialog(
+              showAppDialog(
                 context: context,
                 builder: (context) {
                   return ContentDialog(
@@ -259,6 +259,7 @@ class _DoubleLineSelectSettingsState extends State<_DoubleLineSelectSettings> {
               ? const Color(0xFFF6F6F6)
               : const Color(0xFF1E1E1E),
           context: context,
+          popUpAnimationStyle: AppMotion.standardStyleFor(context),
           position: RelativeRect.fromRect(
             rect,
             Offset.zero & MediaQuery.of(context).size,
@@ -479,6 +480,7 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
 
   @override
   void dispose() {
+    scrollController.dispose();
     super.dispose();
     Future.microtask(() {
       updateSetting();
@@ -517,14 +519,18 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
       },
       children: tiles,
       builder: (children) {
-        return GridView(
-          key: _key,
+        return SmoothScrollProvider(
           controller: scrollController,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 1,
-            mainAxisExtent: 48,
+          builder: (context, controller, physics) => GridView(
+            key: _key,
+            controller: controller,
+            physics: physics,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 1,
+              mainAxisExtent: 48,
+            ),
+            children: children,
           ),
-          children: children,
         );
       },
     );
@@ -574,7 +580,7 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
       }
     });
     var selected = <String>[];
-    showDialog(
+    showAppDialog(
       context: context,
       builder: (context) {
         return StatefulBuilder(

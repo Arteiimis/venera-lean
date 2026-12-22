@@ -585,7 +585,8 @@ class _ReaderState extends State<Reader>
                         child: AnimatedOpacity(
                           key: const ValueKey('auto-page-turn-indicator'),
                           opacity: _autoPageTurnIndicatorVisible ? 1 : 0,
-                          duration: const Duration(milliseconds: 150),
+                          duration: AppMotion.micro(context),
+                          curve: AppMotion.microCurve,
                           child: Container(
                             padding: const EdgeInsets.all(14),
                             decoration: const BoxDecoration(

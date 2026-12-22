@@ -290,6 +290,7 @@ class _OverviewLayoutAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Expanded(
       child: PopupMenuButton<int>(
+        popUpAnimationStyle: AppMotion.standardStyleFor(context),
         tooltip: "Layout".tl,
         initialValue: columns,
         onSelected: onSelected,

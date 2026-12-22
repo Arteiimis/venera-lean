@@ -100,13 +100,14 @@ class FlyoutState extends State<Flyout> {
     var rect = renderBox.localToGlobal(Offset.zero) & renderBox.size;
     var navigator =
         widget.navigator ?? Navigator.of(context, rootNavigator: true);
+    final duration = AppMotion.standard(context);
     navigator.push(
       PageRouteBuilder(
         fullscreenDialog: true,
         barrierDismissible: true,
         opaque: false,
-        transitionDuration: _fastAnimationDuration,
-        reverseTransitionDuration: _fastAnimationDuration,
+        transitionDuration: duration,
+        reverseTransitionDuration: duration,
         pageBuilder: (context, animation, secondaryAnimation) {
           var left = rect.left;
           var top = rect.bottom;
@@ -124,11 +125,15 @@ class FlyoutState extends State<Flyout> {
             Animation<double> secondaryAnimation,
             Widget flyout,
           ) {
+            final curved = AppMotion.directional(
+              animation,
+              curve: AppMotion.standardCurve,
+            );
             return SlideTransition(
               position: Tween<Offset>(
                 begin: const Offset(0, -0.05),
                 end: const Offset(0, 0),
-              ).animate(animation),
+              ).animate(curved),
               child: flyout,
             );
           }
@@ -143,7 +148,13 @@ class FlyoutState extends State<Flyout> {
                     animation: animation,
                     builder: (context, builder) {
                       return ColoredBox(
-                        color: Colors.black.toOpacity(0.3 * animation.value),
+                        color: Colors.black.toOpacity(
+                          0.3 *
+                              AppMotion.directional(
+                                animation,
+                                curve: AppMotion.standardCurve,
+                              ).value,
+                        ),
                       );
                     },
                   ),

@@ -164,7 +164,8 @@ class _ButtonState extends State<Button> {
           }
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: AppMotion.micro(context),
+          curve: AppMotion.microCurve,
           padding: padding,
           constraints: const BoxConstraints(minWidth: 76, minHeight: 32),
           decoration: BoxDecoration(
@@ -193,7 +194,8 @@ class _ButtonState extends State<Button> {
                 : null,
           ),
           child: AnimatedSize(
-            duration: const Duration(milliseconds: 160),
+            duration: AppMotion.micro(context),
+            curve: AppMotion.microCurve,
             child: SizedBox(
               width: width,
               height: height,

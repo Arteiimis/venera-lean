@@ -50,15 +50,19 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
           ),
         ),
       ),
-      child: ListView(
-        padding: EdgeInsets.only(top: context.padding.top),
-        children: [
-          buildLocalTitle(),
-          buildLocalFolder(_localAllFolderLabel),
-          for (final name in folders) buildLocalFolder(name),
-          buildNetworkTitle(),
-          for (final key in networkFolders) buildNetworkFolder(key),
-        ],
+      child: SmoothScrollProvider(
+        builder: (context, controller, physics) => ListView(
+          controller: controller,
+          physics: physics,
+          padding: EdgeInsets.only(top: context.padding.top),
+          children: [
+            buildLocalTitle(),
+            buildLocalFolder(_localAllFolderLabel),
+            for (final name in folders) buildLocalFolder(name),
+            buildNetworkTitle(),
+            for (final key in networkFolders) buildNetworkFolder(key),
+          ],
+        ),
       ),
     );
   }
@@ -197,7 +201,9 @@ class _SideBarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: AppMotion.micro(context),
+        curve: AppMotion.microCurve,
         height: 42,
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(

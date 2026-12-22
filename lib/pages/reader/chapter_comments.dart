@@ -127,6 +127,13 @@ class _EmbeddedChapterCommentsPageState
   String? _error;
   int _page = 1;
   int? maxPage;
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   void firstLoad() async {
     if (_loadingFirst) return;
@@ -297,45 +304,48 @@ class _EmbeddedChapterCommentsPageState
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
     final crossAxisCount = isLandscape ? 2 : 1;
-    final scrollController = ScrollController();
 
-    return Scrollbar(
-      controller: scrollController,
-      thumbVisibility: true,
-      thickness: 8,
-      child: MasonryGridView.count(
-        controller: scrollController,
-        crossAxisCount: crossAxisCount,
-        mainAxisSpacing: 0,
-        crossAxisSpacing: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        itemCount: _comments!.length + 1,
-        itemBuilder: (context, index) {
-          if (index == _comments!.length) {
-            if (_page < (maxPage ?? _page + 1)) {
-              loadMore();
-              return const ListLoadingIndicator();
-            } else {
-              return const SizedBox();
+    return SmoothScrollProvider(
+      controller: _scrollController,
+      builder: (context, controller, physics) => Scrollbar(
+        controller: controller,
+        thumbVisibility: true,
+        thickness: 8,
+        child: MasonryGridView.count(
+          controller: controller,
+          physics: physics,
+          crossAxisCount: crossAxisCount,
+          mainAxisSpacing: 0,
+          crossAxisSpacing: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          itemCount: _comments!.length + 1,
+          itemBuilder: (context, index) {
+            if (index == _comments!.length) {
+              if (_page < (maxPage ?? _page + 1)) {
+                loadMore();
+                return const ListLoadingIndicator();
+              } else {
+                return const SizedBox();
+              }
             }
-          }
-          final comment = _comments![index];
-          return CommentTile(
-            comment: comment,
-            source: widget.source,
-            comicId: widget.comicId,
-            subId: widget.epId,
-            showAvatar: showAvatar,
-            requireCommentIdForReply: true,
-            onReply: (context) => _openChapterReply(
-              context,
+            final comment = _comments![index];
+            return CommentTile(
               comment: comment,
-              comicId: widget.comicId,
-              epId: widget.epId,
               source: widget.source,
-            ),
-          );
-        },
+              comicId: widget.comicId,
+              subId: widget.epId,
+              showAvatar: showAvatar,
+              requireCommentIdForReply: true,
+              onReply: (context) => _openChapterReply(
+                context,
+                comment: comment,
+                comicId: widget.comicId,
+                epId: widget.epId,
+                source: widget.source,
+              ),
+            );
+          },
+        ),
       ),
     );
   }

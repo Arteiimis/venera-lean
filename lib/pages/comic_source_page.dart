@@ -590,7 +590,7 @@ class _BodyState extends State<_Body> {
 
   void _showReorderDialog(BuildContext context) {
     var keys = ComicSourceManager().all().map((source) => source.key).toList();
-    showDialog(
+    showAppDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
@@ -598,22 +598,27 @@ class _BodyState extends State<_Body> {
           content: SizedBox(
             width: 420,
             height: 420,
-            child: ReorderableListView.builder(
-              itemCount: keys.length,
-              onReorderItem: (oldIndex, newIndex) {
-                setState(() {
-                  final key = keys.removeAt(oldIndex);
-                  keys.insert(newIndex, key);
-                });
-              },
-              itemBuilder: (context, index) {
-                final source = ComicSource.find(keys[index]);
-                return ListTile(
-                  key: ValueKey(keys[index]),
-                  leading: const Icon(Icons.drag_handle),
-                  title: Text(source?.name ?? keys[index]),
-                );
-              },
+            child: SmoothScrollProvider(
+              builder: (context, controller, physics) =>
+                  ReorderableListView.builder(
+                    scrollController: controller,
+                    physics: physics,
+                    itemCount: keys.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      setState(() {
+                        final key = keys.removeAt(oldIndex);
+                        keys.insert(newIndex, key);
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      final source = ComicSource.find(keys[index]);
+                      return ListTile(
+                        key: ValueKey(keys[index]),
+                        leading: const Icon(Icons.drag_handle),
+                        title: Text(source?.name ?? keys[index]),
+                      );
+                    },
+                  ),
             ),
           ),
           actions: [
@@ -656,7 +661,7 @@ class _BodyState extends State<_Body> {
     if (App.isDesktop) {
       try {
         await Process.run("code", [source.filePath], runInShell: true);
-        await showDialog(
+        await showAppDialog(
           context: App.rootContext,
           builder: (context) => AlertDialog(
             title: const Text("Reload Configs"),
@@ -916,7 +921,7 @@ Future<void> _switchSourceLibrary({
   required ComicSourceLibrary library,
   required String url,
 }) async {
-  final confirmed = await showDialog<bool>(
+  final confirmed = await showAppDialog<bool>(
     context: App.rootContext,
     builder: (context) => AlertDialog(
       title: Text("Switch source library".tl),
@@ -992,7 +997,7 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
   void _editLibrary([ComicSourceLibrary? library]) {
     var name = library?.name ?? '';
     var url = library?.url ?? '';
-    showDialog(
+    showAppDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(library == null ? "Add library".tl : "Edit library".tl),
@@ -1079,66 +1084,86 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
       ),
       body: items.isEmpty
           ? Center(child: Text("No source libraries".tl))
-          : ReorderableListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: items.length,
-              onReorderItem: (oldIndex, newIndex) {
-                ComicSourceLibraryManager.reorder(oldIndex, newIndex);
-                setState(() {});
-              },
-              itemBuilder: (context, index) {
-                final library = items[index];
-                return ListTile(
-                  key: ValueKey(library.id),
-                  leading: ReorderableDragStartListener(
-                    index: index,
-                    child: const Icon(Icons.drag_handle),
-                  ),
-                  title: Text(library.name),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(library.url),
-                      Text(
-                        library.lastChecked == null
-                            ? "Never checked".tl
-                            : 'Last checked: @time'.tlParams({
-                                'time': DateTime.fromMillisecondsSinceEpoch(
-                                  library.lastChecked!,
-                                ).toLocal().toString().split('.').first,
-                              }),
-                      ),
-                    ],
-                  ),
-                  onTap: () =>
-                      context.to(() => _LibraryCatalogPage(library: library)),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'toggle') {
-                        ComicSourceLibraryManager.setEnabled(
-                          library.id,
-                          !library.enabled,
-                        );
-                        setState(() {});
-                      } else if (value == 'edit') {
-                        _editLibrary(library);
-                      } else if (value == 'delete') {
-                        _removeLibrary(library);
-                      }
+          : SmoothScrollProvider(
+              builder: (context, controller, physics) =>
+                  ReorderableListView.builder(
+                    scrollController: controller,
+                    physics: physics,
+                    padding: const EdgeInsets.all(12),
+                    itemCount: items.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      ComicSourceLibraryManager.reorder(oldIndex, newIndex);
+                      setState(() {});
                     },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'toggle',
-                        child: Text(
-                          library.enabled ? "Disable".tl : "Enable".tl,
+                    itemBuilder: (context, index) {
+                      final library = items[index];
+                      return ListTile(
+                        key: ValueKey(library.id),
+                        leading: ReorderableDragStartListener(
+                          index: index,
+                          child: const Icon(Icons.drag_handle),
                         ),
-                      ),
-                      PopupMenuItem(value: 'edit', child: Text("Edit".tl)),
-                      PopupMenuItem(value: 'delete', child: Text("Delete".tl)),
-                    ],
+                        title: Text(library.name),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(library.url),
+                            Text(
+                              library.lastChecked == null
+                                  ? "Never checked".tl
+                                  : 'Last checked: @time'.tlParams({
+                                      'time':
+                                          DateTime.fromMillisecondsSinceEpoch(
+                                                library.lastChecked!,
+                                              )
+                                              .toLocal()
+                                              .toString()
+                                              .split('.')
+                                              .first,
+                                    }),
+                            ),
+                          ],
+                        ),
+                        onTap: () => context.to(
+                          () => _LibraryCatalogPage(library: library),
+                        ),
+                        trailing: PopupMenuButton<String>(
+                          popUpAnimationStyle: AppMotion.standardStyleFor(
+                            context,
+                          ),
+                          onSelected: (value) {
+                            if (value == 'toggle') {
+                              ComicSourceLibraryManager.setEnabled(
+                                library.id,
+                                !library.enabled,
+                              );
+                              setState(() {});
+                            } else if (value == 'edit') {
+                              _editLibrary(library);
+                            } else if (value == 'delete') {
+                              _removeLibrary(library);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: 'toggle',
+                              child: Text(
+                                library.enabled ? "Disable".tl : "Enable".tl,
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Text("Edit".tl),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text("Delete".tl),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
             ),
     );
   }
@@ -1245,72 +1270,77 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
     final installed = ComicSource.all().map((source) => source.key).toSet();
     return Scaffold(
       appBar: AppBar(title: Text(widget.library.name)),
-      body: ListView.builder(
-        itemCount: entries!.length,
-        itemBuilder: (context, index) {
-          final entry = entries![index];
-          final key = entry['key']?.toString() ?? '';
-          final source = ComicSource.find(key);
-          final provenance = source == null
-              ? null
-              : ComicSourceManager().provenanceFor(key);
-          final url = resolveSourceDownloadUrl(
-            url: entry['url']?.toString(),
-            fileName: entry['fileName']?.toString(),
-            listUrl: widget.library.url,
-          );
-          final entryFileName = url == null
-              ? null
-              : Uri.tryParse(url)?.pathSegments.lastOrNull;
-          final currentFileName = source == null
-              ? null
-              : provenance?.sourceFileName ??
-                    io.File(source.filePath).uri.pathSegments.last;
-          final isCurrentVariant =
-              provenance?.originId == widget.library.id &&
-              entryFileName == currentFileName;
-          return ListTile(
-            title: Text(entry['name']?.toString() ?? key),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(entry['version']?.toString() ?? ''),
-                if (entry['description']?.toString().trim().isNotEmpty == true)
-                  Text(entry['description'].toString().trim()),
-              ],
-            ),
-            trailing: installed.contains(key)
-                ? isCurrentVariant
-                      ? const Icon(Icons.check)
-                      : IconButton(
-                          tooltip: "Switch source library".tl,
-                          icon: const Icon(Icons.swap_horiz),
-                          onPressed: source == null || url == null
-                              ? null
-                              : () async {
-                                  await _switchSourceLibrary(
-                                    source: source,
-                                    library: widget.library,
-                                    url: url,
-                                  );
-                                  if (mounted) setState(() {});
-                                },
-                        )
-                : IconButton(
-                    tooltip: "Add".tl,
-                    icon: const Icon(Icons.add),
-                    onPressed: url == null
-                        ? null
-                        : () async {
-                            await _installSourceFromLibrary(
-                              url,
-                              widget.library.id,
-                            );
-                            if (mounted) setState(() {});
-                          },
-                  ),
-          );
-        },
+      body: SmoothScrollProvider(
+        builder: (context, controller, physics) => ListView.builder(
+          controller: controller,
+          physics: physics,
+          itemCount: entries!.length,
+          itemBuilder: (context, index) {
+            final entry = entries![index];
+            final key = entry['key']?.toString() ?? '';
+            final source = ComicSource.find(key);
+            final provenance = source == null
+                ? null
+                : ComicSourceManager().provenanceFor(key);
+            final url = resolveSourceDownloadUrl(
+              url: entry['url']?.toString(),
+              fileName: entry['fileName']?.toString(),
+              listUrl: widget.library.url,
+            );
+            final entryFileName = url == null
+                ? null
+                : Uri.tryParse(url)?.pathSegments.lastOrNull;
+            final currentFileName = source == null
+                ? null
+                : provenance?.sourceFileName ??
+                      io.File(source.filePath).uri.pathSegments.last;
+            final isCurrentVariant =
+                provenance?.originId == widget.library.id &&
+                entryFileName == currentFileName;
+            return ListTile(
+              title: Text(entry['name']?.toString() ?? key),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(entry['version']?.toString() ?? ''),
+                  if (entry['description']?.toString().trim().isNotEmpty ==
+                      true)
+                    Text(entry['description'].toString().trim()),
+                ],
+              ),
+              trailing: installed.contains(key)
+                  ? isCurrentVariant
+                        ? const Icon(Icons.check)
+                        : IconButton(
+                            tooltip: "Switch source library".tl,
+                            icon: const Icon(Icons.swap_horiz),
+                            onPressed: source == null || url == null
+                                ? null
+                                : () async {
+                                    await _switchSourceLibrary(
+                                      source: source,
+                                      library: widget.library,
+                                      url: url,
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                          )
+                  : IconButton(
+                      tooltip: "Add".tl,
+                      icon: const Icon(Icons.add),
+                      onPressed: url == null
+                          ? null
+                          : () async {
+                              await _installSourceFromLibrary(
+                                url,
+                                widget.library.id,
+                              );
+                              if (mounted) setState(() {});
+                            },
+                    ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -1450,7 +1480,7 @@ void showSourceUpdateDialog([Map<String, String>? checkedUpdates]) {
             '${ComicSource.find(entry.key)?.name ?? entry.key}: ${entry.value}',
       )
       .join('\n');
-  showDialog<void>(
+  showAppDialog<void>(
     context: App.rootContext,
     builder: (context) => ContentDialog(
       title: "Updates".tl,

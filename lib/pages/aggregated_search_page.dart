@@ -205,28 +205,29 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
             SizedBox(
               height: _kComicHeight,
               width: double.infinity,
-              child: Shimmer(
-                child: LayoutBuilder(
-                  builder: (context, constrains) {
-                    var itemWidth = _comicWidth + _kLeftPadding;
-                    var items = (constrains.maxWidth / itemWidth).ceil();
-                    return Stack(
-                      children: [
-                        Positioned(
-                          left: 0,
-                          top: 0,
-                          bottom: 0,
-                          child: Row(
-                            children: List.generate(
-                              items,
-                              (index) => buildPlaceHolder(),
-                            ),
+              child: LayoutBuilder(
+                builder: (context, constrains) {
+                  var itemWidth = _comicWidth + _kLeftPadding;
+                  var items = (constrains.maxWidth / itemWidth).ceil();
+                  final content = Stack(
+                    children: [
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        child: Row(
+                          children: List.generate(
+                            items,
+                            (index) => buildPlaceHolder(),
                           ),
                         ),
-                      ],
-                    );
-                  },
-                ),
+                      ),
+                    ],
+                  );
+                  return MediaQuery.disableAnimationsOf(context)
+                      ? content
+                      : Shimmer(child: content);
+                },
               ),
             )
           else if (error != null || comics == null || comics!.isEmpty)

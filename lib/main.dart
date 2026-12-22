@@ -291,6 +291,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           title: "Venera Lean",
           home: home,
           debugShowCheckedModeBanner: false,
+          themeAnimationDuration: AppMotion.reduceMotion
+              ? Duration.zero
+              : AppMotion.standardDuration,
+          themeAnimationCurve: AppMotion.standardCurve,
           theme: getTheme(primary, secondary, tertiary, Brightness.light),
           navigatorKey: App.rootNavigatorKey,
           darkTheme: getTheme(primary, secondary, tertiary, Brightness.dark),

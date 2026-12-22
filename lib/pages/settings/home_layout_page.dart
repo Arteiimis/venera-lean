@@ -26,20 +26,24 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
         title: 'Add favorite folder'.tl,
         body: folders.isEmpty
             ? Center(child: Text('No favorite folders'.tl))
-            : ListView.separated(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                itemCount: folders.length,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final name = folders[index];
-                  return ListTile(
-                    leading: const Icon(Icons.folder_outlined),
-                    title: Text(name),
-                    trailing: const Icon(Icons.add),
-                    onTap: () =>
-                        Navigator.of(context, rootNavigator: true).pop(name),
-                  );
-                },
+            : SmoothScrollProvider(
+                builder: (context, controller, physics) => ListView.separated(
+                  controller: controller,
+                  physics: physics,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: folders.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    final name = folders[index];
+                    return ListTile(
+                      leading: const Icon(Icons.folder_outlined),
+                      title: Text(name),
+                      trailing: const Icon(Icons.add),
+                      onTap: () =>
+                          Navigator.of(context, rootNavigator: true).pop(name),
+                    );
+                  },
+                ),
               ),
       ),
     );
@@ -50,7 +54,7 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
   }
 
   void _settings() {
-    showDialog<void>(
+    showAppDialog<void>(
       context: context,
       builder: (context) => ContentDialog(
         title: 'Home settings'.tl,
@@ -106,61 +110,69 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
           ],
         ),
         body: SafeArea(
-          child: ReorderableListView.builder(
-            buildDefaultDragHandles: false,
-            itemCount: layout.order.length,
-            onReorderItem: (oldIndex, newIndex) {
-              layout.order.insert(newIndex, layout.order.removeAt(oldIndex));
-              _save(layout);
-            },
-            itemBuilder: (context, index) {
-              final id = layout.order[index];
-              return ListTile(
-                key: ValueKey(id),
-                leading: ReorderableDragStartListener(
-                  index: index,
-                  child: Tooltip(
-                    message: 'Reorder'.tl,
-                    child: const SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Icon(Icons.drag_handle),
-                    ),
-                  ),
-                ),
-                title: Text(
-                  layout.folders.containsKey(id)
-                      ? layout.title(id)
-                      : layout.title(id).tl,
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (layout.folders.containsKey(id))
-                      IconButton(
-                        tooltip: 'Delete'.tl,
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () {
-                          layout.removeFolder(id);
-                          _save(layout);
-                        },
+          child: SmoothScrollProvider(
+            builder: (context, controller, physics) =>
+                ReorderableListView.builder(
+                  scrollController: controller,
+                  physics: physics,
+                  buildDefaultDragHandles: false,
+                  itemCount: layout.order.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    layout.order.insert(
+                      newIndex,
+                      layout.order.removeAt(oldIndex),
+                    );
+                    _save(layout);
+                  },
+                  itemBuilder: (context, index) {
+                    final id = layout.order[index];
+                    return ListTile(
+                      key: ValueKey(id),
+                      leading: ReorderableDragStartListener(
+                        index: index,
+                        child: Tooltip(
+                          message: 'Reorder'.tl,
+                          child: const SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Icon(Icons.drag_handle),
+                          ),
+                        ),
                       ),
-                    Switch(
-                      key: ValueKey('toggle-$id'),
-                      value: !layout.hidden.contains(id),
-                      onChanged: (enabled) {
-                        if (enabled) {
-                          layout.hidden.remove(id);
-                        } else {
-                          layout.hidden.add(id);
-                        }
-                        _save(layout);
-                      },
-                    ),
-                  ],
+                      title: Text(
+                        layout.folders.containsKey(id)
+                            ? layout.title(id)
+                            : layout.title(id).tl,
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (layout.folders.containsKey(id))
+                            IconButton(
+                              tooltip: 'Delete'.tl,
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () {
+                                layout.removeFolder(id);
+                                _save(layout);
+                              },
+                            ),
+                          Switch(
+                            key: ValueKey('toggle-$id'),
+                            value: !layout.hidden.contains(id),
+                            onChanged: (enabled) {
+                              if (enabled) {
+                                layout.hidden.remove(id);
+                              } else {
+                                layout.hidden.add(id);
+                              }
+                              _save(layout);
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
           ),
         ),
       );

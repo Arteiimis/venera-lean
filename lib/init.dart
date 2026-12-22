@@ -452,7 +452,7 @@ Future<void> _initComicSources() async {
     }
     task.update(completed: 2);
     _checkOldConfigs();
-    App.local.restoreDownloadingTasks();
+    await App.local.restoreDownloadingTasksAsync();
     manager.notifyStateChange();
     task.update(completed: 3, message: '');
   });

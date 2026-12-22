@@ -401,7 +401,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
             }
             if (local == null &&
                 _createdDownloadDirectory &&
-                LocalManager().isManagedPath(downloadPath)) {
+                await LocalManager().isManagedPathAsync(downloadPath)) {
               try {
                 await Directory(downloadPath).delete(recursive: true);
               } catch (e, s) {
@@ -428,7 +428,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
                 );
                 try {
                   if (await dir.exists() &&
-                      LocalManager().isManagedPath(dir.path)) {
+                      await LocalManager().isManagedPathAsync(dir.path)) {
                     await dir.delete(recursive: true);
                   }
                 } catch (e, s) {
@@ -1033,7 +1033,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
       }
     }
 
-    if (path == null || !LocalManager().isManagedPath(path!)) {
+    if (path == null || !await LocalManager().isManagedPathAsync(path!)) {
       _setError("Error: Download path is outside local storage");
       return;
     }
@@ -1640,7 +1640,7 @@ class ArchiveDownloadTask extends DownloadTask {
   Future<void> _cleanupCreatedDirectory() async {
     final downloadPath = path;
     if (!_createdDownloadDirectory || downloadPath == null) return;
-    if (LocalManager().isManagedPath(downloadPath)) {
+    if (await LocalManager().isManagedPathAsync(downloadPath)) {
       await Directory(downloadPath).deleteIgnoreError(recursive: true);
     }
     path = null;
@@ -1667,10 +1667,12 @@ class ArchiveDownloadTask extends DownloadTask {
       }
       if (_createdDownloadDirectory &&
           path != null &&
-          LocalManager().isManagedPath(path!)) {
+          await LocalManager().isManagedPathAsync(path!)) {
         await Directory(path!).deleteIgnoreError(recursive: true);
       }
-      if (replace && path != null && LocalManager().isManagedPath(path!)) {
+      if (replace &&
+          path != null &&
+          await LocalManager().isManagedPathAsync(path!)) {
         await _recoverInterruptedSwap(path!, _taskKey);
       }
       await _archiveFile.deleteIgnoreError();
@@ -1856,7 +1858,7 @@ class ArchiveDownloadTask extends DownloadTask {
       _createdDownloadDirectory = !existed;
     }
 
-    if (path == null || !LocalManager().isManagedPath(path!)) {
+    if (path == null || !await LocalManager().isManagedPathAsync(path!)) {
       _setError("Error: Download path is outside local storage");
       return false;
     }
@@ -2025,7 +2027,7 @@ class ArchiveDownloadTask extends DownloadTask {
     ArchiveCancelToken? cancelToken,
     ArchiveProgressCallback? onProgress,
   }) async {
-    if (!LocalManager().isManagedPath(outDir)) {
+    if (!await LocalManager().isManagedPathAsync(outDir)) {
       throw const FileSystemException(
         'Refusing to publish archive outside local storage',
       );

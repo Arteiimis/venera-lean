@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:lodepng_flutter/lodepng_flutter.dart' as lodepng;
+import 'package:venera/foundation/js_engine.dart' as foundation_js;
 import 'package:venera/utils/image_codec.dart';
 import 'package:venera/utils/image_processing_worker.dart';
 
@@ -247,7 +248,7 @@ class JsEngine {
   factory JsEngine() => _instance;
 
   JsEngine._() {
-    _engine = FlutterQjs();
+    _engine = FlutterQjs(timeout: foundation_js.JsEngine.defaultTimeoutMs);
     _engine!.dispatch();
     var setGlobalFunc = _engine!.evaluate(
       "(key, value) => { this[key] = value; }",

@@ -38,10 +38,12 @@ class _CategoriesPageState extends State<CategoriesPage>
   void onSettingsChanged() {
     final updated = _readCategories();
     if (!updated.isEqualTo(categories)) {
+      final previous = controller;
       setState(() {
         categories = updated;
+        controller = TabController(length: updated.length, vsync: this);
       });
-      controller = TabController(length: updated.length, vsync: this);
+      previous.dispose();
     }
   }
 
@@ -59,9 +61,9 @@ class _CategoriesPageState extends State<CategoriesPage>
 
   @override
   void dispose() {
-    super.dispose();
-    controller.dispose();
     appdata.settings.removeListener(onSettingsChanged);
+    controller.dispose();
+    super.dispose();
   }
 
   @override
@@ -111,16 +113,36 @@ class _CategoriesPageState extends State<CategoriesPage>
   bool get wantKeepAlive => true;
 }
 
-class _CategoryPage extends StatelessWidget {
+class _CategoryPage extends StatefulWidget {
   const _CategoryPage(this.category);
 
   final String category;
 
-  CategoryData get data => getCategoryDataWithKey(category);
+  @override
+  State<_CategoryPage> createState() => _CategoryPageState();
+}
+
+class _CategoryPageState extends State<_CategoryPage> {
+  static const _categoriesPerChunk = 32;
+
+  CategoryData get data => getCategoryDataWithKey(widget.category);
+
+  final _categoryCache = <int, List<CategoryItem>>{};
+
+  List<CategoryItem> _categoriesOf(int index, BaseCategoryPart part) =>
+      _categoryCache.putIfAbsent(index, () => part.categories);
+
+  @override
+  void didUpdateWidget(covariant _CategoryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.category != widget.category) {
+      _categoryCache.clear();
+    }
+  }
 
   String findComicSourceKey() {
     for (var source in ComicSource.all()) {
-      if (source.categoryData?.key == category) {
+      if (source.categoryData?.key == widget.category) {
         return source.key;
       }
     }
@@ -129,11 +151,12 @@ class _CategoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var children = <Widget>[];
+    final blocks = <Widget Function(BuildContext)>[];
+    final data = this.data;
     if (data.enableRankingPage || data.buttons.isNotEmpty) {
-      children.add(buildTitle(data.title));
-      children.add(
-        Padding(
+      blocks.add((context) => buildTitle(data.title));
+      blocks.add(
+        (context) => Padding(
           padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
           child: Wrap(
             children: [
@@ -149,35 +172,56 @@ class _CategoryPage extends StatelessWidget {
       );
     }
 
-    for (var part in data.categories) {
+    for (var index = 0; index < data.categories.length; index++) {
+      final part = data.categories[index];
       if (part.enableRandom) {
-        children.add(
-          StatefulBuilder(
-            builder: (context, updater) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  buildTitleWithRefresh(part.title, () => updater(() {})),
-                  buildTags(part.categories),
-                ],
-              );
-            },
-          ),
+        blocks.add(
+          (context) => buildTitleWithRefresh(part.title, () {
+            setState(() {
+              _categoryCache.remove(index);
+            });
+          }),
         );
       } else {
-        children.add(buildTitle(part.title));
-        children.add(buildTags(part.categories));
+        blocks.add((context) => buildTitle(part.title));
+      }
+      final categories = _categoriesOf(index, part);
+      if (categories.isEmpty) {
+        blocks.add((context) => buildTagStrip(const []));
+        continue;
+      }
+      for (
+        var start = 0;
+        start < categories.length;
+        start += _categoriesPerChunk
+      ) {
+        final chunkStart = start;
+        final end = chunkStart + _categoriesPerChunk < categories.length
+            ? chunkStart + _categoriesPerChunk
+            : categories.length;
+        final isLast = end == categories.length;
+        blocks.add(
+          (context) => buildTagStrip(
+            categories,
+            start: chunkStart,
+            end: end,
+            bottomPadding: isLast ? 16 : 0,
+          ),
+        );
       }
     }
     return SmoothScrollProvider(
-      builder: (context, controller, physics) => SingleChildScrollView(
+      builder: (context, controller, physics) => CustomScrollView(
         controller: controller,
         physics: physics,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
-        ),
+        slivers: [
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => blocks[index](context),
+              childCount: blocks.length,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -208,14 +252,20 @@ class _CategoryPage extends StatelessWidget {
     );
   }
 
-  Widget buildTags(List<CategoryItem> categories) {
+  Widget buildTagStrip(
+    List<CategoryItem> categories, {
+    int start = 0,
+    int? end,
+    double bottomPadding = 16,
+  }) {
+    final stop = end ?? categories.length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+      padding: EdgeInsets.fromLTRB(10, 0, 10, bottomPadding),
       child: Wrap(
-        children: List<Widget>.generate(
-          categories.length,
-          (index) => buildCategory(categories[index]),
-        ),
+        children: [
+          for (var index = start; index < stop; index++)
+            buildCategory(categories[index]),
+        ],
       ),
     );
   }

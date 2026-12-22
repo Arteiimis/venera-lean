@@ -9,6 +9,7 @@ import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/image_provider/base_image_provider.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
 import 'package:venera/foundation/image_provider/image_favorites_provider.dart';
+import 'package:venera/foundation/image_provider/reader_image.dart';
 import 'package:venera/network/images.dart';
 
 const _png =
@@ -104,6 +105,80 @@ void main() {
     expect(
       target.width! * target.height!,
       lessThanOrEqualTo(ImageDecodeBudget.favoritesTile.maxPixels * 1.01),
+    );
+  });
+
+  test('reader resize caps extreme ratios while preserving strip width', () {
+    const continuous = ReaderImageProvider(
+      'https://example.com/page.jpg',
+      'source',
+      'comic',
+      'ep',
+      1,
+      enableResize: true,
+    );
+    expect(continuous.enableResize, isTrue);
+    expect(continuous.resizeExtremeRatios, isFalse);
+
+    final normal = continuous.getTargetSize(3000, 4000);
+    expect(normal.width! / normal.height!, closeTo(0.75, 0.01));
+    expect(
+      normal.width! * normal.height!,
+      lessThanOrEqualTo(BaseImageProvider.maxImagePixel * 1.01),
+    );
+
+    final strip = continuous.getTargetSize(1080, 20000);
+    expect(strip.width! / strip.height!, closeTo(1080 / 20000, 0.01));
+    expect(
+      strip.width! * strip.height!,
+      lessThanOrEqualTo(BaseImageProvider.maxExtremeRatioDecodedPixels * 1.01),
+    );
+    expect(strip.width!, greaterThan(600));
+    expect(strip.height!, lessThanOrEqualTo(BaseImageProvider.maxDecodedEdge));
+
+    final wide = continuous.getTargetSize(12000, 2000);
+    expect(wide.width! / wide.height!, closeTo(6, 0.01));
+    expect(
+      wide.width! * wide.height!,
+      lessThanOrEqualTo(BaseImageProvider.maxExtremeRatioDecodedPixels * 1.01),
+    );
+    expect(wide.width!, lessThanOrEqualTo(BaseImageProvider.maxDecodedEdge));
+
+    final moderateStrip = continuous.getTargetSize(1800, 3000);
+    expect(moderateStrip.width, greaterThan(0));
+    expect(
+      moderateStrip.width! * moderateStrip.height!,
+      lessThanOrEqualTo(BaseImageProvider.maxImagePixel * 1.01),
+    );
+
+    const gallery = ReaderImageProvider(
+      'https://example.com/page.jpg',
+      'source',
+      'comic',
+      'ep',
+      1,
+      enableResize: true,
+      maxDecodedPixels: BaseImageProvider.galleryReaderPixelBudget,
+    );
+    final galleryNormal = gallery.getTargetSize(3000, 4000);
+    expect((galleryNormal.width, galleryNormal.height), (3000, 4000));
+    final galleryStrip = gallery.getTargetSize(1080, 20000);
+    expect(galleryStrip.width!, greaterThan(strip.width!));
+    expect(
+      galleryStrip.width! * galleryStrip.height!,
+      lessThanOrEqualTo(BaseImageProvider.galleryReaderPixelBudget * 1.01),
+    );
+    expect(gallery.key, isNot(continuous.key));
+    expect(
+      const ReaderImageProvider(
+        'https://example.com/page.jpg',
+        'source',
+        'comic',
+        'ep',
+        1,
+        enableResize: false,
+      ).key,
+      isNot(continuous.key),
     );
   });
 

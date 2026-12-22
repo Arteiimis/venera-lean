@@ -1,4 +1,5 @@
 import 'package:venera/utils/search_options.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:venera/foundation/search_history.dart';
 
@@ -22,7 +23,24 @@ import 'comic_details_page/comic_page.dart';
 import 'source_empty_state.dart';
 
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({
+    super.key,
+    this.suggestionDebounceDuration = const Duration(milliseconds: 180),
+  });
+
+  final Duration suggestionDebounceDuration;
+
+  @visibleForTesting
+  static int debugBuildCount = 0;
+
+  @visibleForTesting
+  static int debugSuggestionComputeCount = 0;
+
+  @visibleForTesting
+  static void debugResetCounters() {
+    debugBuildCount = 0;
+    debugSuggestionComputeCount = 0;
+  }
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -116,6 +134,16 @@ class _SearchPageState extends State<SearchPage> {
 
   final suggestions = TagSuggestionController();
 
+  Timer? _suggestionDebounce;
+
+  String? _lastSuggestionText;
+
+  bool _suggestionsDirty = false;
+
+  bool _wasComposing = false;
+
+  bool _programmaticTextChange = false;
+
   bool canHandleUrl(String text) {
     if (!text.isURL) return false;
     for (var source in ComicSource.all()) {
@@ -129,33 +157,120 @@ class _SearchPageState extends State<SearchPage> {
     return false;
   }
 
-  void findSuggestions() {
+  List<Pair<String, TranslationType>> _buildSuggestionEntries(String text) {
+    SearchPage.debugSuggestionComputeCount++;
     final entries = <Pair<String, TranslationType>>[];
 
-    if (canHandleUrl(controller.text)) {
+    if (canHandleUrl(text)) {
       entries.add(Pair("**URL**", TranslationType.other));
     } else {
       for (var comicSource in ComicSource.all()) {
-        if (comicSource.idMatcher?.hasMatch(controller.text) ?? false) {
+        if (comicSource.idMatcher?.hasMatch(text) ?? false) {
           entries.add(Pair("**${comicSource.key}**", TranslationType.other));
         }
       }
     }
 
     if (ComicSource.find(searchTarget)?.enableTagsSuggestions == true) {
-      entries.addAll(findTagSuggestions(controller.text));
+      entries.addAll(findTagSuggestions(text));
     }
-    suggestions.setAll(entries);
-    update();
+    return entries;
+  }
+
+  void _applySuggestions(String text) {
+    final entries = _buildSuggestionEntries(text);
+    final wasEmpty = suggestions.isEmpty;
+    final queryChanged = text != _lastSuggestionText;
+    _lastSuggestionText = text;
+    suggestions.setAll(entries, forceNotify: queryChanged);
+    if (wasEmpty != suggestions.isEmpty) update();
+  }
+
+  void _scheduleSuggestionRefresh() {
+    _suggestionDebounce?.cancel();
+    _suggestionsDirty = true;
+    _suggestionDebounce = Timer(widget.suggestionDebounceDuration, () {
+      _suggestionDebounce = null;
+      if (!mounted) return;
+      if (controller.value.composing.isValid) {
+        _suggestionsDirty = true;
+        return;
+      }
+      _suggestionsDirty = false;
+      _applySuggestions(controller.text);
+    });
+  }
+
+  void _onSearchChanged(String text) {
+    if (controller.value.composing.isValid) {
+      _suggestionDebounce?.cancel();
+      _suggestionDebounce = null;
+      _suggestionsDirty = true;
+      return;
+    }
+    if (!_suggestionsDirty && text == _lastSuggestionText) return;
+    if (text.isEmpty) {
+      _suggestionDebounce?.cancel();
+      _suggestionDebounce = null;
+      _suggestionsDirty = false;
+      _applySuggestions(text);
+      return;
+    }
+    _scheduleSuggestionRefresh();
+  }
+
+  void _onControllerChanged() {
+    if (_programmaticTextChange) return;
+    final value = controller.value;
+    if (value.composing.isValid) {
+      _wasComposing = true;
+      _suggestionDebounce?.cancel();
+      _suggestionDebounce = null;
+      _suggestionsDirty = true;
+      return;
+    }
+    final pending = _suggestionsDirty || value.text != _lastSuggestionText;
+    if (!pending) return;
+    if (_wasComposing) {
+      _wasComposing = false;
+      _suggestionDebounce?.cancel();
+      _suggestionDebounce = null;
+      _suggestionsDirty = false;
+      _applySuggestions(value.text);
+      return;
+    }
+    if (_suggestionDebounce == null) {
+      _scheduleSuggestionRefresh();
+    }
+  }
+
+  bool _flushSuggestions() {
+    if (!_suggestionsDirty && _suggestionDebounce == null) return false;
+    if (controller.value.composing.isValid) return false;
+    _suggestionDebounce?.cancel();
+    _suggestionDebounce = null;
+    _suggestionsDirty = false;
+    _applySuggestions(controller.text);
+    return true;
   }
 
   void _selectTag(String tag, TranslationType? type) {
-    suggestions.selectTag(
-      controller,
-      tag: tag,
-      type: type,
-      source: ComicSource.find(searchTarget),
-    );
+    _programmaticTextChange = true;
+    try {
+      suggestions.selectTag(
+        controller,
+        tag: tag,
+        type: type,
+        source: ComicSource.find(searchTarget),
+      );
+    } finally {
+      _programmaticTextChange = false;
+    }
+    _suggestionDebounce?.cancel();
+    _suggestionDebounce = null;
+    _suggestionsDirty = false;
+    _wasComposing = false;
+    _lastSuggestionText = controller.text;
     suggestions.clear();
     update();
     focusNode.requestFocus();
@@ -179,6 +294,9 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   KeyEventResult _handleSuggestionKey(KeyEvent event) {
+    if (!controller.value.composing.isValid) {
+      _flushSuggestions();
+    }
     return suggestions.handleKeyEvent(
       event,
       onAccept: () {
@@ -191,6 +309,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void _submitSearch(String text) {
+    _flushSuggestions();
     final value = suggestions.active;
     if (value != null) {
       _activateSuggestion(value);
@@ -210,12 +329,15 @@ class _SearchPageState extends State<SearchPage> {
       searchTarget = defaultSearchTarget;
     }
     controller = SearchBarController(onSearch: search);
+    controller.addListener(_onControllerChanged);
     appdata.settings.addListener(updateSearchSourcesIfNeeded);
     super.initState();
   }
 
   @override
   void dispose() {
+    _suggestionDebounce?.cancel();
+    controller.removeListener(_onControllerChanged);
     focusNode.dispose();
     controller.dispose();
     suggestions.dispose();
@@ -256,6 +378,7 @@ class _SearchPageState extends State<SearchPage> {
 
   @override
   Widget build(BuildContext context) {
+    SearchPage.debugBuildCount++;
     if (searchSources.isEmpty) {
       return Scaffold(
         body: SmoothCustomScrollView(
@@ -284,24 +407,30 @@ class _SearchPageState extends State<SearchPage> {
   Iterable<Widget> buildSlivers() sync* {
     yield SliverSearchBar(
       controller: controller,
-      onChanged: (s) {
-        findSuggestions();
-      },
+      onChanged: _onSearchChanged,
       onSubmitted: _submitSearch,
       onKeyEvent: _handleSuggestionKey,
       focusNode: focusNode,
     );
-    if (suggestions.isNotEmpty) {
-      yield buildSuggestions(context);
-    } else {
-      yield buildSearchTarget();
-      yield SliverAnimatedPaintExtent(
-        duration: AppMotion.standard(context),
-        curve: AppMotion.standardCurve,
-        child: buildSearchOptions(),
-      );
-      yield _SearchHistory(openHistory);
-    }
+    final showSuggestions = suggestions.isNotEmpty;
+    yield SliverVisibility(
+      visible: showSuggestions,
+      sliver: buildSuggestions(context),
+    );
+    yield SliverVisibility(
+      visible: !showSuggestions,
+      sliver: MultiSliver(
+        children: [
+          buildSearchTarget(),
+          SliverAnimatedPaintExtent(
+            duration: AppMotion.standard(context),
+            curve: AppMotion.standardCurve,
+            child: buildSearchOptions(),
+          ),
+          _SearchHistory(openHistory),
+        ],
+      ),
+    );
   }
 
   Widget buildSearchTarget() {

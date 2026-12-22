@@ -329,19 +329,22 @@ class _EmbeddedChapterCommentsPageState
               }
             }
             final comment = _comments![index];
-            return CommentTile(
-              comment: comment,
-              source: widget.source,
-              comicId: widget.comicId,
-              subId: widget.epId,
-              showAvatar: showAvatar,
-              requireCommentIdForReply: true,
-              onReply: (context) => _openChapterReply(
-                context,
+            return RepaintBoundary(
+              key: commentItemKey(comment),
+              child: CommentTile(
                 comment: comment,
-                comicId: widget.comicId,
-                epId: widget.epId,
                 source: widget.source,
+                comicId: widget.comicId,
+                subId: widget.epId,
+                showAvatar: showAvatar,
+                requireCommentIdForReply: true,
+                onReply: (context) => _openChapterReply(
+                  context,
+                  comment: comment,
+                  comicId: widget.comicId,
+                  epId: widget.epId,
+                  source: widget.source,
+                ),
               ),
             );
           },

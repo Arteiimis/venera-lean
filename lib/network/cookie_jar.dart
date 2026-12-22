@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/db.dart';
 import 'package:venera/foundation/log.dart';
 
@@ -232,19 +233,31 @@ class CookieJarSql {
 
 class SingleInstanceCookieJar extends CookieJarSql {
   factory SingleInstanceCookieJar(String path) =>
-      instance ??= SingleInstanceCookieJar._create(path);
+      _instance ??= SingleInstanceCookieJar._create(path);
 
   SingleInstanceCookieJar._create(super.path);
 
-  static SingleInstanceCookieJar? instance;
+  static SingleInstanceCookieJar? _instance;
+
+  // AppDio checks this synchronously; create on first network use so startup
+  // does not open cookie.db before the first frame.
+  static SingleInstanceCookieJar? get instance {
+    if (_instance == null && App.isInitialized) {
+      _instance = SingleInstanceCookieJar('${App.dataPath}/cookie.db');
+    }
+    return _instance;
+  }
+
+  static set instance(SingleInstanceCookieJar? value) => _instance = value;
 
   static Future<SingleInstanceCookieJar> createInstance() async {
-    if (instance != null) {
-      return instance!;
+    if (_instance != null) {
+      return _instance!;
     }
-    var dataPath = (await getApplicationSupportDirectory()).path;
-    instance = SingleInstanceCookieJar("$dataPath/cookie.db");
-    return instance!;
+    var dataPath = App.isInitialized
+        ? App.dataPath
+        : (await getApplicationSupportDirectory()).path;
+    return _instance = SingleInstanceCookieJar("$dataPath/cookie.db");
   }
 }
 

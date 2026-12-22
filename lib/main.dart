@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:desktop_webview_window/desktop_webview_window.dart';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flex_seed_scheme/flex_seed_scheme.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:venera/foundation/log.dart';
@@ -31,8 +31,22 @@ void main(List<String> args) {
       () async {
         WidgetsFlutterBinding.ensureInitialized();
         if (App.isDesktop) currentWindow?.hide();
+        final dynamicColor = ValueNotifier<ColorScheme?>(null);
+        final dynamicColorReady = _prefetchDynamicColor(dynamicColor);
         final initializationFailure = await init();
-        runApp(MyApp(initializationFailure: initializationFailure));
+        if (initializationFailure == null &&
+            appdata.settings['color'] == 'system') {
+          await dynamicColorReady.timeout(
+            const Duration(milliseconds: 100),
+            onTimeout: () {},
+          );
+        }
+        runApp(
+          MyApp(
+            initializationFailure: initializationFailure,
+            dynamicColor: dynamicColor,
+          ),
+        );
         if (initializationFailure == null && App.isDesktop) {
           var window = currentWindow;
           if (window != null) {
@@ -43,6 +57,12 @@ void main(List<String> args) {
             }
             window.minimumSize = const Size(500, 600).toNative();
             var placement = await WindowPlacement.loadFromFile();
+            // A hidden window does not rasterize on every platform, so bound
+            // the wait rather than leaving the app invisible indefinitely.
+            await WidgetsBinding.instance.waitUntilFirstFrameRasterized.timeout(
+              const Duration(milliseconds: 500),
+              onTimeout: () {},
+            );
             if (App.isLinux) {
               window.show();
               placement.applyToWindow();
@@ -62,10 +82,31 @@ void main(List<String> args) {
   });
 }
 
+Future<void> _prefetchDynamicColor(ValueNotifier<ColorScheme?> out) async {
+  try {
+    final palette = await DynamicColorPlugin.getCorePalette();
+    if (palette != null) {
+      out.value = palette.toColorScheme();
+      return;
+    }
+  } catch (_) {
+    // ignore: empty_catches
+  }
+  try {
+    final accent = await DynamicColorPlugin.getAccentColor();
+    if (accent != null) {
+      out.value = ColorScheme.fromSeed(seedColor: accent);
+    }
+  } catch (_) {
+    // ignore: empty_catches
+  }
+}
+
 class MyApp extends StatefulWidget {
-  const MyApp({this.initializationFailure, super.key});
+  const MyApp({this.initializationFailure, this.dynamicColor, super.key});
 
   final InitializationFailure? initializationFailure;
+  final ValueNotifier<ColorScheme?>? dynamicColor;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -75,9 +116,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late InitializationFailure? _initializationFailure =
       widget.initializationFailure;
 
+  late final Listenable _themeSettings = appdata.settings.listenKeys(const [
+    'color',
+    'customThemeColor',
+    'theme_mode',
+  ]);
+  late final ValueListenable<Object?> _languageSetting = appdata.settings
+      .listen<Object?>('language');
+  bool _animateThemeChange = false;
+
   @override
   void initState() {
     App.registerForceRebuild(forceRebuild);
+    App.registerRebuildTree(rebuildTree);
+    _themeSettings.addListener(_onThemeSettingsChanged);
+    _languageSetting.addListener(_onLanguageChanged);
+    widget.dynamicColor?.addListener(_onDynamicColorChanged);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     WidgetsBinding.instance.addObserver(this);
     // Suspended update jobs report through the app's own toast instead of a
@@ -132,9 +186,21 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Timer? _sourceUpdateTimer;
 
   @override
+  void didUpdateWidget(covariant MyApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dynamicColor != widget.dynamicColor) {
+      oldWidget.dynamicColor?.removeListener(_onDynamicColorChanged);
+      widget.dynamicColor?.addListener(_onDynamicColorChanged);
+    }
+  }
+
+  @override
   void dispose() {
     setAppLinkNavigationReady(false);
     _sourceUpdateTimer?.cancel();
+    _themeSettings.removeListener(_onThemeSettingsChanged);
+    _languageSetting.removeListener(_onLanguageChanged);
+    widget.dynamicColor?.removeListener(_onDynamicColorChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -198,13 +264,48 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   void forceRebuild() {
+    if (mounted) setState(() {});
+  }
+
+  void rebuildTree() {
     void rebuild(Element el) {
       el.markNeedsBuild();
       el.visitChildren(rebuild);
     }
 
     (context as Element).visitChildren(rebuild);
-    setState(() {});
+    if (mounted) setState(() {});
+  }
+
+  void _onThemeSettingsChanged() {
+    if (!mounted) return;
+    setState(() => _animateThemeChange = true);
+  }
+
+  void _onDynamicColorChanged() {
+    if (!mounted || appdata.settings['color'] != 'system') return;
+    setState(() => _animateThemeChange = false);
+  }
+
+  late Locale? _locale = _readLocale();
+
+  Locale? _readLocale() {
+    var lang = appdata.settings['language'];
+    if (lang == 'system') {
+      return null;
+    }
+    return switch (lang) {
+      'zh-CN' => const Locale('zh', 'CN'),
+      'zh-TW' => const Locale('zh', 'TW'),
+      'en-US' => const Locale('en'),
+      _ => null,
+    };
+  }
+
+  void _onLanguageChanged() {
+    if (!mounted) return;
+    _locale = _readLocale();
+    rebuildTree();
   }
 
   Color translateColorSetting() => resolveThemeColor(
@@ -217,42 +318,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     Color? secondary,
     Color? tertiary,
     Brightness brightness,
-  ) {
-    String? font;
-    List<String>? fallback;
-    if (App.isLinux || App.isWindows) {
-      font = 'Noto Sans CJK';
-      fallback = [
-        'Segoe UI',
-        'Noto Sans SC',
-        'Noto Sans TC',
-        'Noto Sans',
-        'Microsoft YaHei',
-        'PingFang SC',
-        'Arial',
-        'sans-serif',
-      ];
-    }
-    final theme = ThemeData(
-      colorScheme: SeedColorScheme.fromSeeds(
-        primaryKey: primary,
-        secondaryKey: secondary,
-        tertiaryKey: tertiary,
-        brightness: brightness,
-        tones: FlexTones.vividBackground(brightness),
-      ),
-      fontFamily: font,
-      fontFamilyFallback: fallback,
-      tooltipTheme: const TooltipThemeData(waitDuration: AppMotion.tooltipWait),
-    );
-    return theme.copyWith(
-      listTileTheme: ListTileThemeData(
-        subtitleTextStyle: theme.textTheme.bodyMedium?.copyWith(
-          color: theme.colorScheme.textSecondary,
-        ),
-      ),
-    );
-  }
+  ) => buildAppTheme(primary, secondary, tertiary, brightness);
 
   @override
   Widget build(BuildContext context) {
@@ -281,119 +347,104 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     } else {
       home = const MainPage();
     }
-    return DynamicColorBuilder(
-      builder: (light, dark) {
-        Color? primary, secondary, tertiary;
-        if (appdata.settings['color'] != 'system' ||
-            light == null ||
-            dark == null) {
-          primary = translateColorSetting();
-        } else {
-          primary = light.primary;
-          secondary = light.secondary;
-          tertiary = light.tertiary;
-        }
-        return MaterialApp(
-          title: "Venera Lean",
-          home: home,
-          debugShowCheckedModeBanner: false,
-          themeAnimationDuration: AppMotion.reduceMotion
-              ? Duration.zero
-              : AppMotion.standardDuration,
-          themeAnimationCurve: AppMotion.standardCurve,
-          theme: getTheme(primary, secondary, tertiary, Brightness.light),
-          navigatorKey: App.rootNavigatorKey,
-          darkTheme: getTheme(primary, secondary, tertiary, Brightness.dark),
-          themeMode: switch (appdata.settings['theme_mode']) {
-            'light' => ThemeMode.light,
-            'dark' => ThemeMode.dark,
-            _ => ThemeMode.system,
-          },
-          color: Colors.transparent,
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          locale: () {
-            var lang = appdata.settings['language'];
-            if (lang == 'system') {
-              return null;
-            }
-            return switch (lang) {
-              'zh-CN' => const Locale('zh', 'CN'),
-              'zh-TW' => const Locale('zh', 'TW'),
-              'en-US' => const Locale('en'),
-              _ => null,
-            };
-          }(),
-          supportedLocales: const [
-            Locale('zh', 'CN'),
-            Locale('zh', 'TW'),
-            Locale('en'),
-          ],
-          builder: (context, widget) {
-            ErrorWidget.builder = (details) {
-              Log.error(
-                "Unhandled Exception",
-                "${details.exception}\n${details.stack}",
-              );
-              return Material(
-                child: Center(child: Text(details.exception.toString())),
-              );
-            };
-            if (widget != null) {
-              var isPaddingCheckError =
-                  MediaQuery.of(context).viewPadding.top <= 0 ||
-                  MediaQuery.of(context).viewPadding.top > 200;
+    final dynamicScheme = widget.dynamicColor?.value;
+    Color? primary, secondary, tertiary;
+    if (appdata.settings['color'] != 'system' || dynamicScheme == null) {
+      primary = translateColorSetting();
+    } else {
+      primary = dynamicScheme.primary;
+      secondary = dynamicScheme.secondary;
+      tertiary = dynamicScheme.tertiary;
+    }
+    return MaterialApp(
+      title: "Venera Lean",
+      home: home,
+      debugShowCheckedModeBanner: false,
+      themeAnimationDuration: AppMotion.reduceMotion
+          ? Duration.zero
+          : (_animateThemeChange ? AppMotion.standardDuration : Duration.zero),
+      themeAnimationCurve: AppMotion.standardCurve,
+      theme: getTheme(primary, secondary, tertiary, Brightness.light),
+      navigatorKey: App.rootNavigatorKey,
+      darkTheme: getTheme(primary, secondary, tertiary, Brightness.dark),
+      themeMode: switch (appdata.settings['theme_mode']) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      },
+      color: Colors.transparent,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      locale: _locale,
+      supportedLocales: const [
+        Locale('zh', 'CN'),
+        Locale('zh', 'TW'),
+        Locale('en'),
+      ],
+      builder: (context, widget) {
+        ErrorWidget.builder = (details) {
+          Log.error(
+            "Unhandled Exception",
+            "${details.exception}\n${details.stack}",
+          );
+          return Material(
+            child: Center(child: Text(details.exception.toString())),
+          );
+        };
+        if (widget != null) {
+          var isPaddingCheckError =
+              MediaQuery.of(context).viewPadding.top <= 0 ||
+              MediaQuery.of(context).viewPadding.top > 200;
 
-              widget = OverlayWidget(widget);
-              if (isPaddingCheckError && Platform.isAndroid) {
-                widget = MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    viewPadding: EdgeInsets.fromLTRB(
-                      MediaQuery.of(context).viewPadding.left,
-                      15,
-                      MediaQuery.of(context).viewPadding.right,
-                      15,
-                    ),
-                    padding: EdgeInsets.fromLTRB(
-                      MediaQuery.of(context).padding.left,
-                      15,
-                      MediaQuery.of(context).padding.right,
-                      15,
-                    ),
-                  ),
-                  child: widget,
-                );
-              }
-
-              if (App.isDesktop) {
-                widget = Shortcuts(
-                  shortcuts: {
-                    LogicalKeySet(LogicalKeyboardKey.escape):
-                        VoidCallbackIntent(App.pop),
-                  },
-                  child: MouseBackDetector(
-                    onTapDown: App.pop,
-                    child: WindowFrame(widget),
-                  ),
-                );
-              }
-              return _SystemUiProvider(
-                // Dependencies that still import package:flutter/material.dart
-                // (photo_view, mobile_scanner, flutter_inappwebview, ...) look
-                // up the legacy Theme; the bridge maps ours for them. It is
-                // itself deprecated because it is meant to disappear once
-                // those packages migrate.
-                // ignore: deprecated_member_use
-                MaterialUiCompatibilityBridge(
-                  child: Material(
-                    color: App.isLinux ? Colors.transparent : null,
-                    child: widget,
-                  ),
+          widget = OverlayWidget(widget);
+          if (isPaddingCheckError && Platform.isAndroid) {
+            widget = MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                viewPadding: EdgeInsets.fromLTRB(
+                  MediaQuery.of(context).viewPadding.left,
+                  15,
+                  MediaQuery.of(context).viewPadding.right,
+                  15,
                 ),
-              );
-            }
-            throw ('widget is null');
-          },
-        );
+                padding: EdgeInsets.fromLTRB(
+                  MediaQuery.of(context).padding.left,
+                  15,
+                  MediaQuery.of(context).padding.right,
+                  15,
+                ),
+              ),
+              child: widget,
+            );
+          }
+
+          if (App.isDesktop) {
+            widget = Shortcuts(
+              shortcuts: {
+                LogicalKeySet(LogicalKeyboardKey.escape): VoidCallbackIntent(
+                  App.pop,
+                ),
+              },
+              child: MouseBackDetector(
+                onTapDown: App.pop,
+                child: WindowFrame(widget),
+              ),
+            );
+          }
+          return _SystemUiProvider(
+            // Dependencies that still import package:flutter/material.dart
+            // (photo_view, mobile_scanner, flutter_inappwebview, ...) look
+            // up the legacy Theme; the bridge maps ours for them. It is
+            // itself deprecated because it is meant to disappear once
+            // those packages migrate.
+            // ignore: deprecated_member_use
+            MaterialUiCompatibilityBridge(
+              child: Material(
+                color: App.isLinux ? Colors.transparent : null,
+                child: widget,
+              ),
+            ),
+          );
+        }
+        throw ('widget is null');
       },
     );
   }

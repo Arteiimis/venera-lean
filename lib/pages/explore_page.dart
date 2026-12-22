@@ -20,6 +20,7 @@ class ExplorePage extends StatefulWidget {
 
 class _ExplorePageState extends State<ExplorePage>
     with TickerProviderStateMixin, AutomaticKeepAliveClientMixin<ExplorePage> {
+  late final Listenable _explorePagesSetting;
   late TabController controller;
 
   // Scroll notifications should only rebuild the refresh button, not every
@@ -85,7 +86,8 @@ class _ExplorePageState extends State<ExplorePage>
     pageDefinitions = readPageDefinitions();
     pages = pages.where(pageDefinitions.containsKey).toList();
     controller = TabController(length: pages.length, vsync: this);
-    appdata.settings.addListener(onSettingsChanged);
+    _explorePagesSetting = appdata.settings.listenKeys(const ['explore_pages']);
+    _explorePagesSetting.addListener(onSettingsChanged);
     // Sources initialize in the background after the initial page is mounted.
     // Their completion does not necessarily change the saved page settings.
     ComicSourceManager().addListener(onSettingsChanged);
@@ -103,7 +105,7 @@ class _ExplorePageState extends State<ExplorePage>
   void dispose() {
     controller.dispose();
     _showRefreshButton.dispose();
-    appdata.settings.removeListener(onSettingsChanged);
+    _explorePagesSetting.removeListener(onSettingsChanged);
     ComicSourceManager().removeListener(onSettingsChanged);
     naviPane?.removeNaviItemTapListener(onNaviItemTapped);
     super.dispose();
@@ -247,6 +249,10 @@ class _SingleExplorePageState extends AutomaticGlobalState<_SingleExplorePage>
 
   late final String comicSourceKey;
 
+  final Listenable _explorePagesSetting = appdata.settings.listenKeys(const [
+    'explore_pages',
+  ]);
+
   bool _wantKeepAlive = true;
 
   var scrollController = ScrollController();
@@ -273,13 +279,13 @@ class _SingleExplorePageState extends AutomaticGlobalState<_SingleExplorePage>
         }
       }
     }
-    appdata.settings.addListener(onSettingsChanged);
+    _explorePagesSetting.addListener(onSettingsChanged);
     throw "Explore Page ${widget.title} Not Found!";
   }
 
   @override
   void dispose() {
-    appdata.settings.removeListener(onSettingsChanged);
+    _explorePagesSetting.removeListener(onSettingsChanged);
     super.dispose();
   }
 

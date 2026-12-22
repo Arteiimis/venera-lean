@@ -66,7 +66,7 @@ class ComicSourcePage extends StatelessWidget {
           return updated;
         } finally {
           task.onCancel = null;
-          App.forceRebuild();
+          ComicSourceManager().notifyStateChange();
         }
       },
       cancellable: true,
@@ -513,7 +513,7 @@ class ComicSourcePage extends StatelessWidget {
         if (history.length > 20) history.removeRange(20, history.length);
         appdata.implicitData['comicSourceUpdateHistory'] = history;
         appdata.writeImplicitData();
-        App.forceRebuild();
+        ComicSourceManager().notifyStateChange();
       },
     );
   }
@@ -652,7 +652,7 @@ class _BodyState extends State<_Body> {
         NetworkFavoriteStatusManager().clearSource(source.key);
         SourceCheckManager.instance.clear(source.key);
         _validatePages();
-        App.forceRebuild();
+        ComicSourceManager().notifyStateChange();
       },
     );
   }
@@ -673,7 +673,7 @@ class _BodyState extends State<_Body> {
               TextButton(
                 onPressed: () async {
                   await ComicSourceManager().reload();
-                  App.forceRebuild();
+                  ComicSourceManager().notifyStateChange();
                 },
                 child: const Text("continue"),
               ),
@@ -866,7 +866,7 @@ class _BodyState extends State<_Body> {
     _addAllPagesWithComicSource(comicSource);
     unawaited(SourceCheckManager.instance.check(comicSource));
     await appdata.saveData();
-    App.forceRebuild();
+    ComicSourceManager().notifyStateChange();
   }
 }
 
@@ -906,7 +906,7 @@ Future<void> _installSourceFromLibrary(String url, String libraryId) async {
     _addAllPagesWithComicSource(source);
     unawaited(SourceCheckManager.instance.check(source));
     await appdata.saveData();
-    App.forceRebuild();
+    ComicSourceManager().notifyStateChange();
   } catch (e, s) {
     controller.fail(e);
     Log.error("Install comic source", "$e\n$s");
@@ -2136,13 +2136,20 @@ class _LoginPageState extends State<_LoginPage> {
   }
 
   void loginWithWebview() async {
+    AppWebview.prewarmEnvironment();
     var url = widget.config.loginWebsite!;
     var title = '';
     bool success = false;
+    bool validating = false;
 
-    void validate(InAppWebViewController c) async {
-      if (widget.config.checkLoginStatus != null &&
-          widget.config.checkLoginStatus!(url, title)) {
+    Future<void> validate(InAppWebViewController c) async {
+      try {
+        if (!mounted || success || widget.config.checkLoginStatus == null) {
+          return;
+        }
+        if (!widget.config.checkLoginStatus!(url, title)) {
+          return;
+        }
         var cookies = (await c.getCookies(url)) ?? [];
         var localStorageItems = await c.webStorage.localStorage.getItems();
         var mappedLocalStorage = <String, dynamic>{};
@@ -2160,7 +2167,18 @@ class _LoginPageState extends State<_LoginPage> {
         success = true;
         widget.config.onLoginWithWebviewSuccess?.call();
         App.mainNavigatorKey?.currentContext?.pop();
+      } finally {
+        validating = false;
       }
+    }
+
+    void scheduleValidate(InAppWebViewController c) {
+      if (validating || success) return;
+      validating = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(validate(c));
+      });
+      WidgetsBinding.instance.ensureVisualUpdate();
     }
 
     await context.to(
@@ -2168,12 +2186,12 @@ class _LoginPageState extends State<_LoginPage> {
         initialUrl: widget.config.loginWebsite!,
         onNavigation: (u, c) {
           url = u;
-          validate(c);
+          scheduleValidate(c);
           return false;
         },
         onTitleChange: (t, c) {
           title = t;
-          validate(c);
+          scheduleValidate(c);
         },
       ),
     );

@@ -228,7 +228,12 @@ class LocalFavoritesManager with ChangeNotifier {
 
   late Map<String, int> counts;
   Future<void>? _initializing;
+  Future<void>? _deferredInitializing;
   bool isInitialized = false;
+  bool _startupDeferred = false;
+  List<String> _pendingTranslatedTagFolders = const [];
+  int _dbGeneration = 0;
+  int _hashedIdsRevision = 0;
 
   var _hashedIds = <String, int>{};
 
@@ -250,13 +255,52 @@ class LocalFavoritesManager with ChangeNotifier {
     return counts[folder] ?? 0;
   }
 
-  Future<void> init() => _initializing ??= _initWithReset();
+  Future<void> init() {
+    if (_startupDeferred) return completeDeferredInitialization();
+    return _initializing ??= _initWithReset();
+  }
 
-  Future<void> _initWithReset() async {
+  Future<void> initForStartup() =>
+      _initializing ??= _initWithReset(deferHeavy: true);
+
+  Future<void> completeDeferredInitialization() {
+    if (!_startupDeferred) {
+      return _initializing ?? Future<void>.value();
+    }
+    return _deferredInitializing ??= _completeDeferredInitialization().then(
+      (_) {},
+      onError: (Object error, StackTrace stack) {
+        _deferredInitializing = null;
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+  }
+
+  Future<void> _completeDeferredInitialization() async {
+    final generation = _dbGeneration;
+    final pending = List<String>.from(_pendingTranslatedTagFolders);
+    _pendingTranslatedTagFolders = const [];
+    for (final folder in pending) {
+      if (generation != _dbGeneration) return;
+      await _backfillTranslatedTags(folder, generation);
+    }
+    if (generation != _dbGeneration) return;
+    final hashed = await _loadHashedIds();
+    if (hashed == null || generation != _dbGeneration) return;
+    _hashedIds = hashed;
+    _hashedIdsReady = true;
+    _startupDeferred = false;
+    notifyListeners();
+  }
+
+  Future<void> _initWithReset({bool deferHeavy = false}) async {
     try {
-      await _initInternal();
+      await _initInternal(deferHeavy: deferHeavy);
     } catch (_) {
       _initializing = null;
+      _deferredInitializing = null;
+      _startupDeferred = false;
+      _pendingTranslatedTagFolders = const [];
       isInitialized = false;
       counts = {};
       _hashedIds = {};
@@ -269,11 +313,18 @@ class LocalFavoritesManager with ChangeNotifier {
     }
   }
 
-  Future<void> _initInternal() async {
+  Future<void> _initInternal({required bool deferHeavy}) async {
     counts = {};
+    _hashedIds = {};
     _hashedIdsReady = false;
     _folderNamesCache = null;
+    _pendingTranslatedTagFolders = const [];
+    _startupDeferred = false;
+    _deferredInitializing = null;
+    _hashedIdsRevision = 0;
     _db = openAppDatabase("${App.dataPath}/local_favorite.db");
+    final generation = ++_dbGeneration;
+    isInitialized = true;
     _db.execute("""
       create table if not exists folder_order (
         folder_name text primary key,
@@ -288,6 +339,7 @@ class LocalFavoritesManager with ChangeNotifier {
       );
     """);
     var folderNames = _getFolderNamesWithDB();
+    final pendingTranslatedTags = <String>[];
     for (var folder in folderNames) {
       final table = _favoriteTable(folder);
       var columns = _db.select("""
@@ -298,55 +350,96 @@ class LocalFavoritesManager with ChangeNotifier {
           alter table $table
           add column translated_tags TEXT;
         """);
-        var comics = getFolderComics(folder);
-        for (var comic in comics) {
-          var translatedTags = _translateTags(comic.tags);
-          _db.execute(
-            """
-            update $table
-            set translated_tags = ?
-            where id == ? and type == ?;
-          """,
-            [translatedTags, comic.id, comic.type.value],
-          );
+        if (deferHeavy) {
+          pendingTranslatedTags.add(folder);
+        } else {
+          await _backfillTranslatedTags(folder, generation);
+          if (generation != _dbGeneration) return;
         }
       }
     }
+    _pendingTranslatedTagFolders = pendingTranslatedTags;
     await appdata.ensureInit();
+    if (deferHeavy) {
+      for (var folder in folderNames) {
+        counts[folder] = count(folder);
+      }
+      _startupDeferred = true;
+      return;
+    }
     await initCounts();
-    isInitialized = true;
+  }
+
+  Future<void> _backfillTranslatedTags(String folder, int generation) async {
+    final table = _favoriteTable(folder);
+    final rows = _db.select('select id, type, tags from $table;').toList();
+    for (var i = 0; i < rows.length; i++) {
+      if (generation != _dbGeneration) return;
+      final row = rows[i];
+      final tags = (row["tags"] as String).split(',')..remove('');
+      final translatedTags = _translateTags(tags);
+      _db.execute(
+        """
+        update $table
+        set translated_tags = ?
+        where id == ? and type == ?;
+      """,
+        [translatedTags, row["id"], row["type"]],
+      );
+      if (i % 128 == 127) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+  }
+
+  Future<Map<String, int>?> _loadHashedIds() async {
+    final generation = _dbGeneration;
+    while (true) {
+      final revision = _hashedIdsRevision;
+      final folders = List<String>.from(folderNames);
+      final hashed = await _initHashedIds(
+        folders,
+        "${App.dataPath}/local_favorite.db",
+      );
+      if (generation != _dbGeneration) return null;
+      if (revision == _hashedIdsRevision) return hashed;
+    }
   }
 
   Future<void> initCounts() async {
     for (var folder in folderNames) {
       counts[folder] = count(folder);
     }
-    _hashedIds = await _initHashedIds(
-      folderNames,
-      "${App.dataPath}/local_favorite.db",
-    );
+    final hashed = await _loadHashedIds();
+    if (hashed == null) return;
+    _hashedIds = hashed;
     _hashedIdsReady = true;
     notifyListeners();
   }
 
   void refreshHashedIds() {
-    _initHashedIds(folderNames, "${App.dataPath}/local_favorite.db").then(
-      (value) {
-        _hashedIds = value;
-        _hashedIdsReady = true;
-        notifyListeners();
-      },
-      onError: (Object error, StackTrace stack) {
+    _hashedIdsRevision++;
+    unawaited(
+      _reloadHashedIds().catchError((Object error, StackTrace stack) {
         Log.error(
           'Favorites',
           'Failed to refresh identity cache: $error',
           stack,
         );
-      },
+      }),
     );
   }
 
+  Future<void> _reloadHashedIds() async {
+    final hashed = await _loadHashedIds();
+    if (hashed == null) return;
+    _hashedIds = hashed;
+    _hashedIdsReady = true;
+    notifyListeners();
+  }
+
   void reduceHashedId(String id, int type) {
+    _hashedIdsRevision++;
     final identity = _identityKey(id, type);
     if (_hashedIds.containsKey(identity)) {
       if (_hashedIds[identity]! > 1) {
@@ -797,6 +890,7 @@ class LocalFavoritesManager with ChangeNotifier {
     }
     final identity = _identityKey(comic.id, comic.type.value);
     _hashedIds[identity] = (_hashedIds[identity] ?? 0) + 1;
+    _hashedIdsRevision++;
     notifyListeners();
     return true;
   }
@@ -863,6 +957,7 @@ class LocalFavoritesManager with ChangeNotifier {
       final identity = _identityKey(comic.id, comic.type.value);
       _hashedIds[identity] = (_hashedIds[identity] ?? 0) + 1;
     }
+    _hashedIdsRevision++;
     notifyListeners();
     return inserted.length;
   }
@@ -1436,12 +1531,16 @@ class LocalFavoritesManager with ChangeNotifier {
   void close() {
     if (!isInitialized) return;
     _db.close();
+    _dbGeneration++;
     isInitialized = false;
+    _startupDeferred = false;
+    _pendingTranslatedTagFolders = const [];
+    _deferredInitializing = null;
+    _initializing = null;
     counts = {};
     _hashedIds = {};
     _hashedIdsReady = false;
     _folderNamesCache = null;
-    _initializing = null;
   }
 
   void notifyChanges() {

@@ -53,6 +53,8 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
 
   var lastValue = 0;
 
+  final _floatingButtonRevision = ValueNotifier<int>(0);
+
   _ReaderGestureDetectorState? _gestureDetectorState;
 
   void setFloatingButton(int value) {
@@ -60,15 +62,15 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     if (value == 0) {
       if (showFloatingButtonValue != 0) {
         showFloatingButtonValue = 0;
-        update();
+        _floatingButtonRevision.value++;
       }
     }
     if (value == 1 && showFloatingButtonValue == 0) {
       showFloatingButtonValue = 1;
-      update();
+      _floatingButtonRevision.value++;
     } else if (value == -1 && showFloatingButtonValue == 0) {
       showFloatingButtonValue = -1;
-      update();
+      _floatingButtonRevision.value++;
     }
   }
 
@@ -147,6 +149,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   void dispose() {
     sliderFocus.dispose();
     _sliderPreviewPage.dispose();
+    _floatingButtonRevision.dispose();
     if (_restoreOrientationOnExit && _entryWasPortrait != null) {
       unawaited(
         ReaderOrientationSystem.restore(wasPortrait: _entryWasPortrait!),
@@ -173,7 +176,14 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   ReaderOrientationMode rotation = ReaderOrientationMode.automatic;
 
   void update() {
-    setState(() {});
+    if (!mounted) return;
+    context.reader.pageChangeNotifier.value++;
+    context.reader.chromeChangeNotifier.value++;
+  }
+
+  void notifyPageChanged() {
+    if (!mounted) return;
+    context.reader.pageChangeNotifier.value++;
   }
 
   void updateOrientationBehavior() {
@@ -203,15 +213,18 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     return Stack(
       children: [
         Positioned.fill(
-          child: AbsorbPointer(
-            absorbing: context.reader.isPageAnimating,
-            child: ColoredBox(
-              color: readerBackgroundColor(
-                context,
-                context.reader.cid,
-                context.reader.type.sourceKey,
+          child: ValueListenableBuilder<int>(
+            valueListenable: context.reader.pageAnimationNotifier,
+            builder: (context, _, _) => AbsorbPointer(
+              absorbing: context.reader.isPageAnimating,
+              child: ColoredBox(
+                color: readerBackgroundColor(
+                  context,
+                  context.reader.cid,
+                  context.reader.type.sourceKey,
+                ),
+                child: widget.child,
               ),
-              child: widget.child,
             ),
           ),
         ),
@@ -225,31 +238,44 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
             !isOnChapterCommentsPage)
           buildPageInfoText(),
         if (showStatusInfo && !isOnChapterCommentsPage) buildStatusInfo(),
-        AnimatedPositioned(
-          duration: AppMotion.standard(context),
-          curve: AppMotion.standardCurve,
-          right: 16,
-          bottom: showFloatingButtonValue == 0 ? -58 : 36,
-          child: buildEpChangeButton(),
+        ValueListenableBuilder<int>(
+          valueListenable: _floatingButtonRevision,
+          builder: (context, _, _) => AnimatedPositioned(
+            duration: AppMotion.standard(context),
+            curve: AppMotion.standardCurve,
+            right: 16,
+            bottom: showFloatingButtonValue == 0 ? -58 : 36,
+            child: buildEpChangeButton(),
+          ),
         ),
-        AnimatedPositioned(
-          duration: AppMotion.standard(context),
-          curve: AppMotion.standardCurve,
-          top: _isOpen ? 0 : -(kTopBarHeight + context.padding.top),
-          left: 0,
-          right: 0,
-          height: kTopBarHeight + context.padding.top,
-          child: buildTop(),
+        ValueListenableBuilder<int>(
+          valueListenable: context.reader.chromeChangeNotifier,
+          builder: (context, _, _) => AnimatedPositioned(
+            duration: AppMotion.standard(context),
+            curve: AppMotion.standardCurve,
+            top: _isOpen ? 0 : -(kTopBarHeight + context.padding.top),
+            left: 0,
+            right: 0,
+            height: kTopBarHeight + context.padding.top,
+            child: buildTop(),
+          ),
         ),
-        AnimatedPositioned(
-          duration: AppMotion.standard(context),
-          curve: AppMotion.standardCurve,
-          bottom: _isOpen
-              ? 0
-              : -(bottomBarHeight + MediaQuery.of(context).padding.bottom),
-          left: 0,
-          right: 0,
-          child: buildBottom(),
+        ListenableBuilder(
+          listenable: Listenable.merge([
+            context.reader.pageChangeNotifier,
+            context.reader.chromeChangeNotifier,
+            context.reader.pageAnimationNotifier,
+          ]),
+          builder: (context, _) => AnimatedPositioned(
+            duration: AppMotion.standard(context),
+            curve: AppMotion.standardCurve,
+            bottom: _isOpen
+                ? 0
+                : -(bottomBarHeight + MediaQuery.paddingOf(context).bottom),
+            left: 0,
+            right: 0,
+            child: buildBottom(),
+          ),
         ),
       ],
     );
@@ -791,19 +817,25 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     if (epName.length > 8) {
       epName = "${epName.substring(0, 8)}...";
     }
-    final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
     return Positioned(
       bottom: 13,
       left: 25,
-      child: ValueListenableBuilder<int?>(
-        valueListenable: _sliderPreviewPage,
-        builder: (context, preview, _) {
-          final page = preview ?? displayPage;
-          final text = context.reader.widget.chapters != null
-              ? "$epName : $page/${context.reader.maxPage}"
-              : "$page/${context.reader.maxPage}";
-          return StrokedText(text);
-        },
+      child: ValueListenableBuilder<int>(
+        valueListenable: context.reader.pageChangeNotifier,
+        builder: (context, _, _) => ValueListenableBuilder<int?>(
+          valueListenable: _sliderPreviewPage,
+          builder: (context, preview, _) {
+            final displayPage = context.reader.page.clamp(
+              1,
+              context.reader.maxPage,
+            );
+            final page = preview ?? displayPage;
+            final text = context.reader.widget.chapters != null
+                ? "$epName : $page/${context.reader.maxPage}"
+                : "$page/${context.reader.maxPage}";
+            return StrokedText(text);
+          },
+        ),
       ),
     );
   }
@@ -1131,20 +1163,26 @@ class _BatteryWidgetState extends State<_BatteryWidget> {
 
   void _checkBatteryAvailability() async {
     try {
-      _batteryLevel = await _battery.batteryLevel;
-      state = await _battery.batteryState;
+      final level = await _battery.batteryLevel;
+      final batteryState = await _battery.batteryState;
+      if (!mounted) return;
+      _batteryLevel = level;
+      state = batteryState;
       if (_batteryLevel > 0 && state != BatteryState.unknown) {
         setState(() {
           _hasBattery = true;
         });
-        _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        // Battery level changes on a scale of tens of seconds; polling the
+        // platform channel every second kept a channel wake-up running for the
+        // entire reading session even when nothing changed.
+        _timer = Timer.periodic(const Duration(seconds: 30), (timer) {
+          if (!mounted) return;
           _battery.batteryLevel.then((level) {
-            if (_batteryLevel != level) {
-              setState(() {
-                _batteryLevel = level;
-              });
-            }
-          });
+            if (!mounted || _batteryLevel == level) return;
+            setState(() {
+              _batteryLevel = level;
+            });
+          }, onError: (Object _) {});
         });
       }
     } catch (_) {
@@ -1224,19 +1262,30 @@ class _ClockWidget extends StatefulWidget {
 
 class _ClockWidgetState extends State<_ClockWidget> {
   late String _currentTime;
-  late Timer _timer;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
     _currentTime = _getCurrentTime();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    _scheduleMinuteTick();
+  }
+
+  void _scheduleMinuteTick() {
+    final now = DateTime.now();
+    final untilNextMinute = Duration(
+      seconds: 60 - now.second,
+      milliseconds: -now.millisecond,
+    );
+    _timer = Timer(untilNextMinute, () {
+      if (!mounted) return;
       final time = _getCurrentTime();
       if (_currentTime != time) {
         setState(() {
           _currentTime = time;
         });
       }
+      _scheduleMinuteTick();
     });
   }
 
@@ -1247,7 +1296,7 @@ class _ClockWidgetState extends State<_ClockWidget> {
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 

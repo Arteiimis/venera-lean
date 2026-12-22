@@ -13,9 +13,23 @@ class HomeLayoutPage extends StatefulWidget {
 }
 
 class _HomeLayoutPageState extends State<HomeLayoutPage> {
-  Future<void> _save(HomeLayout layout) async {
+  late final _saveScheduler = HomeLayoutSaveScheduler(
+    save: () => appdata.saveData(),
+  );
+
+  @override
+  void dispose() {
+    _saveScheduler.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save(HomeLayout layout, {bool coalesce = false}) async {
     appdata.settings['homeLayout'] = layout.toJson();
-    await appdata.saveData();
+    if (coalesce) {
+      _saveScheduler.schedule();
+    } else {
+      await _saveScheduler.saveNow();
+    }
   }
 
   Future<void> _addFolder() async {
@@ -122,7 +136,7 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
                       newIndex,
                       layout.order.removeAt(oldIndex),
                     );
-                    _save(layout);
+                    _save(layout, coalesce: true);
                   },
                   itemBuilder: (context, index) {
                     final id = layout.order[index];

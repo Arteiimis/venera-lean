@@ -82,9 +82,41 @@ class ComicImage extends StatefulWidget implements ImageStreamWidget {
 
 class _ComicImageState extends State<ComicImage>
     with WidgetsBindingObserver, ImageStreamLifecycle<ComicImage> {
-  static final Map<int, Size> _cache = {};
+  static final Map<String, Size> _cache = {};
 
   static void clear() => _cache.clear();
+
+  static ReaderImageProvider? _readerProvider(ImageProvider image) {
+    var original = image;
+    while (original is ResizeImage) {
+      original = original.imageProvider;
+    }
+    return original is ReaderImageProvider ? original : null;
+  }
+
+  static String _cacheKey(ImageProvider image) {
+    final reader = _readerProvider(image);
+    if (reader != null) return ReaderImageDimensions.keyFor(reader);
+    return '${image.runtimeType}@${image.hashCode}';
+  }
+
+  static void _storeSize(ImageProvider image, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final key = _cacheKey(image);
+    if (_readerProvider(image) != null) {
+      ReaderImageDimensions.put(key, size);
+    } else {
+      _cache[key] = size;
+    }
+  }
+
+  static Size? _knownSize(ImageProvider image) {
+    final key = _cacheKey(image);
+    if (_readerProvider(image) != null) {
+      return ReaderImageDimensions.get(key);
+    }
+    return _cache[key];
+  }
 
   Future<void> reload() async {
     final provider = widget.image;
@@ -128,10 +160,13 @@ class _ComicImageState extends State<ComicImage>
 
   @override
   void onImageFrame(ImageInfo imageInfo) {
-    widget.onImageReady?.call();
-    widget.onImageSize?.call(
-      Size(imageInfo.image.width.toDouble(), imageInfo.image.height.toDouble()),
+    final size = Size(
+      imageInfo.image.width.toDouble(),
+      imageInfo.image.height.toDouble(),
     );
+    _storeSize(widget.image, size);
+    widget.onImageReady?.call();
+    widget.onImageSize?.call(size);
   }
 
   bool containsPoint(Offset point) {
@@ -194,13 +229,16 @@ class _ComicImageState extends State<ComicImage>
         var height = widget.height;
 
         if (imageInfo != null) {
-          _cache[widget.image.hashCode] = Size(
-            imageInfo!.image.width.toDouble(),
-            imageInfo!.image.height.toDouble(),
+          _storeSize(
+            widget.image,
+            Size(
+              imageInfo!.image.width.toDouble(),
+              imageInfo!.image.height.toDouble(),
+            ),
           );
         }
 
-        Size? cacheSize = _cache[widget.image.hashCode];
+        Size? cacheSize = _knownSize(widget.image);
         if (cacheSize != null) {
           if (width == double.infinity) {
             width = constrains.maxWidth;

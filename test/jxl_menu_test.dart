@@ -15,6 +15,7 @@ import 'package:venera/pages/local_comics_page.dart';
 import 'support/reader_fixture.dart' as fixture;
 
 void main() {
+  tearDownAll(JxlTranscodeService.shutdownWorker);
   testWidgets('the local comic menu offers JPEG XL compression', (
     tester,
   ) async {

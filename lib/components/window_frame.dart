@@ -75,6 +75,7 @@ class _WindowFrameState extends State<WindowFrame> {
         return;
       }
     }
+    WindowPlacement.flushSync();
     exit(0);
   }
 
@@ -180,7 +181,7 @@ class _WindowButtons extends StatefulWidget {
 }
 
 class _WindowButtonsState extends State<_WindowButtons> {
-  bool isMaximized = false;
+  final ValueNotifier<bool> _isMaximized = ValueNotifier(false);
 
   Window? _window;
   ListenerId? _listener;
@@ -190,7 +191,7 @@ class _WindowButtonsState extends State<_WindowButtons> {
     var window = currentWindow;
     _window = window;
     if (window != null) {
-      isMaximized = window.isMaximized;
+      _isMaximized.value = window.isMaximized;
       _listener = window.addListener(_onWindowEvent);
     }
     super.initState();
@@ -198,6 +199,7 @@ class _WindowButtonsState extends State<_WindowButtons> {
 
   @override
   void dispose() {
+    _isMaximized.dispose();
     var listener = _listener;
     if (listener != null) _window?.removeListener(listener);
     super.dispose();
@@ -209,16 +211,9 @@ class _WindowButtonsState extends State<_WindowButtons> {
   void _onWindowEvent(WindowEvent event) {
     switch (event) {
       case WindowMaximizedEvent():
-        setState(() {
-          isMaximized = true;
-        });
+        _isMaximized.value = true;
       case WindowRestoredEvent():
-        var isMaximizedNow = _window?.isMaximized ?? false;
-        if (isMaximizedNow != isMaximized) {
-          setState(() {
-            isMaximized = isMaximizedNow;
-          });
-        }
+        _isMaximized.value = _window?.isMaximized ?? false;
       default:
         break;
     }
@@ -248,22 +243,24 @@ class _WindowButtonsState extends State<_WindowButtons> {
               }
             },
           ),
-          if (isMaximized)
-            WindowButton(
-              icon: RestoreIcon(color: color),
-              hoverColor: hoverColor,
-              onPressed: () {
-                currentWindow?.unmaximize();
-              },
-            )
-          else
-            WindowButton(
-              icon: MaximizeIcon(color: color),
-              hoverColor: hoverColor,
-              onPressed: () {
-                currentWindow?.maximize();
-              },
-            ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _isMaximized,
+            builder: (context, isMaximized, _) => isMaximized
+                ? WindowButton(
+                    icon: RestoreIcon(color: color),
+                    hoverColor: hoverColor,
+                    onPressed: () {
+                      currentWindow?.unmaximize();
+                    },
+                  )
+                : WindowButton(
+                    icon: MaximizeIcon(color: color),
+                    hoverColor: hoverColor,
+                    onPressed: () {
+                      currentWindow?.maximize();
+                    },
+                  ),
+          ),
           WindowButton(
             icon: CloseIcon(color: color),
             hoverIcon: CloseIcon(color: !dark ? Colors.white : Colors.black),
@@ -298,26 +295,31 @@ class WindowButton extends StatefulWidget {
 }
 
 class _WindowButtonState extends State<WindowButton> {
-  bool isHovering = false;
+  final ValueNotifier<bool> _isHovering = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _isHovering.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MouseRegion(
-      onEnter: (event) => setState(() {
-        isHovering = true;
-      }),
-      onExit: (event) => setState(() {
-        isHovering = false;
-      }),
+      onEnter: (event) => _isHovering.value = true,
+      onExit: (event) => _isHovering.value = false,
       child: GestureDetector(
         onTap: widget.onPressed,
-        child: Container(
-          width: 46,
-          height: double.infinity,
-          decoration: BoxDecoration(
-            color: isHovering ? widget.hoverColor : null,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _isHovering,
+          builder: (context, isHovering, _) => Container(
+            width: 46,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              color: isHovering ? widget.hoverColor : null,
+            ),
+            child: isHovering ? widget.hoverIcon ?? widget.icon : widget.icon,
           ),
-          child: isHovering ? widget.hoverIcon ?? widget.icon : widget.icon,
         ),
       ),
     );
@@ -501,8 +503,16 @@ class WindowPlacement {
 
   static Rect? lastValidRect;
 
+  @visibleForTesting
+  static Window? Function()? windowProvider;
+
+  @visibleForTesting
+  static Future<void> Function(WindowPlacement placement)? writeOverride;
+
+  static Window? get _window => windowProvider?.call() ?? currentWindow;
+
   static WindowPlacement get current {
-    var window = currentWindow;
+    var window = _window;
     var rect = window?.bounds.toRect() ?? defaultPlacement.rect;
     if (validate(rect)) {
       lastValidRect = rect;
@@ -519,17 +529,117 @@ class WindowPlacement {
 
   static WindowPlacement cache = defaultPlacement;
 
+  static const _writeDebounce = Duration(milliseconds: 250);
+
   static Timer? timer;
 
-  static void loop() async {
-    timer ??= Timer.periodic(const Duration(milliseconds: 100), (timer) async {
-      var placement = WindowPlacement.current;
-      if (placement.rect != cache.rect ||
-          placement.isMaximized != cache.isMaximized) {
-        cache = placement;
-        await placement.writeToFile();
-      }
+  static Window? _observedWindow;
+
+  static ListenerId? _listener;
+
+  static void loop() {
+    final window = _window;
+    if (window == null) return;
+    if (identical(window, _observedWindow) && _listener != null) return;
+    final oldWindow = _observedWindow;
+    final oldListener = _listener;
+    if (oldWindow != null && oldListener != null) {
+      oldWindow.removeListener(oldListener);
+    }
+    _observedWindow = window;
+    _listener = window.addListener(_onWindowEvent);
+    scheduleMicrotask(() {
+      if (identical(window, _observedWindow)) unawaited(_refresh());
     });
+  }
+
+  static void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowMovedEvent():
+      case WindowResizedEvent():
+      case WindowMaximizedEvent():
+      case WindowRestoredEvent():
+        _scheduleWrite();
+      case WindowCloseRequestedEvent():
+      case WindowClosedEvent():
+        // The debounce timer may still be pending when the native window goes
+        // away; write synchronously so the last position is not lost.
+        flushSync();
+      default:
+        break;
+    }
+  }
+
+  static void _scheduleWrite() {
+    timer?.cancel();
+    timer = Timer(_writeDebounce, () {
+      timer = null;
+      unawaited(_refresh());
+    });
+  }
+
+  static bool _changed(WindowPlacement placement) =>
+      placement.rect != cache.rect ||
+      placement.isMaximized != cache.isMaximized;
+
+  static Future<void> _persist(WindowPlacement placement) {
+    final override = writeOverride;
+    if (override != null) return override(placement);
+    return placement.writeToFile();
+  }
+
+  static Future<void> _refresh() async {
+    final placement = current;
+    if (!_changed(placement)) return;
+    cache = placement;
+    await _persist(placement);
+  }
+
+  static Future<void> flush() async {
+    timer?.cancel();
+    timer = null;
+    if (_observedWindow == null) return;
+    await _refresh();
+  }
+
+  static void flushSync() {
+    timer?.cancel();
+    timer = null;
+    if (_observedWindow == null) return;
+    final placement = current;
+    if (!_changed(placement)) return;
+    cache = placement;
+    final override = writeOverride;
+    if (override != null) {
+      unawaited(override(placement));
+      return;
+    }
+    try {
+      File("${App.dataPath}/window_placement").writeAsStringSync(
+        jsonEncode({
+          'width': placement.rect.width,
+          'height': placement.rect.height,
+          'x': placement.rect.topLeft.dx,
+          'y': placement.rect.topLeft.dy,
+          'isMaximized': placement.isMaximized,
+        }),
+      );
+    } catch (_) {
+      // ignore: empty_catches
+    }
+  }
+
+  @visibleForTesting
+  static void stop() {
+    timer?.cancel();
+    timer = null;
+    final window = _observedWindow;
+    final listener = _listener;
+    if (window != null && listener != null) {
+      window.removeListener(listener);
+    }
+    _observedWindow = null;
+    _listener = null;
   }
 
   static bool validate(Rect rect) {

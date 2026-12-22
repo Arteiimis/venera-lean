@@ -12,6 +12,7 @@ import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/res.dart';
+import 'package:venera/foundation/startup_trace.dart';
 import 'package:venera/pages/category_comics_page.dart';
 import 'package:venera/pages/search_result_page.dart';
 import 'package:venera/utils/data_sync.dart';
@@ -43,6 +44,40 @@ class ComicSourceManager with ChangeNotifier, Init {
 
   factory ComicSourceManager() => _instance ??= ComicSourceManager._create();
 
+  @visibleForTesting
+  static Future<void> parseComicSourceFiles({
+    required Directory directory,
+    required Future<ComicSource> Function(File file) parse,
+    required void Function(ComicSource source) add,
+    Future<void> Function()? yieldBetween,
+  }) async {
+    final files = <File>[];
+    await for (final entity in directory.list()) {
+      if (entity is File && entity.path.endsWith(".js")) {
+        files.add(entity);
+      }
+    }
+    final yieldTurn = yieldBetween ?? _yieldToEventLoop;
+    for (var i = 0; i < files.length; i++) {
+      final file = files[i];
+      try {
+        final source = await StartupTrace.trackAsync(
+          'source_parse',
+          () => parse(file),
+        );
+        add(source);
+      } catch (e, s) {
+        Log.error("ComicSource", "$e\n$s");
+      }
+      if (i + 1 < files.length) {
+        await yieldTurn();
+      }
+    }
+  }
+
+  static Future<void> _yieldToEventLoop() =>
+      Future<void>.delayed(Duration.zero);
+
   List<ComicSource> all() => List.from(_sources);
 
   ComicSource? find(String key) =>
@@ -61,19 +96,14 @@ class ComicSourceManager with ChangeNotifier, Init {
       return;
     }
     await JsEngine().ensureInit();
-    await for (var entity in Directory(path).list()) {
-      if (entity is File && entity.path.endsWith(".js")) {
-        try {
-          var source = await ComicSourceParser().parse(
-            await entity.readAsString(),
-            entity.absolute.path,
-          );
-          _sources.add(source);
-        } catch (e, s) {
-          Log.error("ComicSource", "$e\n$s");
-        }
-      }
-    }
+    await parseComicSourceFiles(
+      directory: Directory(path),
+      parse: (file) async => ComicSourceParser().parse(
+        await file.readAsString(),
+        file.absolute.path,
+      ),
+      add: _sources.add,
+    );
     _sortSourcesByPreference();
   }
 

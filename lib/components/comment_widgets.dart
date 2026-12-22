@@ -8,13 +8,46 @@ import 'package:venera/foundation/image_provider/cached_image.dart';
 import 'package:venera/foundation/res.dart';
 import 'package:venera/utils/translations.dart';
 
+Key commentItemKey(Comment comment) => ValueKey(
+  '${comment.id ?? ''}\u0000${comment.userName}\u0000${comment.time ?? ''}'
+  '\u0000${comment.content.hashCode}',
+);
+
+List<String>? _blockedWordsSnapshot;
+List<String> _blockedWords = const [];
+
+List<String> _blockedCommentWords() {
+  final configured = appdata.settings["blockedCommentWords"] as List;
+  final snapshot = _blockedWordsSnapshot;
+  if (snapshot != null && snapshot.length == configured.length) {
+    var same = true;
+    for (var i = 0; i < snapshot.length; i++) {
+      if (configured[i].toString() != snapshot[i]) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return _blockedWords;
+  }
+  final raw = <String>[];
+  final unique = <String>{};
+  for (final word in configured) {
+    final text = word.toString();
+    raw.add(text);
+    unique.add(text.toLowerCase());
+  }
+  _blockedWordsSnapshot = raw;
+  _blockedWords = unique.toList(growable: false);
+  return _blockedWords;
+}
+
 bool shouldBlockComment(Comment comment) {
-  var blockedWords = appdata.settings["blockedCommentWords"] as List;
+  final blockedWords = _blockedCommentWords();
   if (blockedWords.isEmpty) return false;
 
   var content = comment.content.toLowerCase();
   for (var word in blockedWords) {
-    if (content.contains(word.toString().toLowerCase())) {
+    if (content.contains(word)) {
       return true;
     }
   }
@@ -193,17 +226,23 @@ class _CommentPageBodyState extends State<CommentPageBody> {
                         final replyComment = widget.replyComment!;
                         return Column(
                           children: [
-                            CommentTile(
-                              comment: replyComment,
-                              source: widget.source,
-                              comicId: widget.comicId,
-                              subId: widget.subId,
-                              showAvatar: showAvatar,
-                              showActions: false,
-                              requireCommentIdForReply:
-                                  widget.requireCommentIdForReply,
-                              onReply: (context) =>
-                                  widget.onReply(context, replyComment),
+                            RepaintBoundary(
+                              key: ValueKey((
+                                'reply',
+                                commentItemKey(replyComment),
+                              )),
+                              child: CommentTile(
+                                comment: replyComment,
+                                source: widget.source,
+                                comicId: widget.comicId,
+                                subId: widget.subId,
+                                showAvatar: showAvatar,
+                                showActions: false,
+                                requireCommentIdForReply:
+                                    widget.requireCommentIdForReply,
+                                onReply: (context) =>
+                                    widget.onReply(context, replyComment),
+                              ),
                             ),
                             const SizedBox(height: 8),
                             const CommentRepliesHeader(),
@@ -225,14 +264,18 @@ class _CommentPageBodyState extends State<CommentPageBody> {
                     }
 
                     final comment = _comments![index];
-                    return CommentTile(
-                      comment: comment,
-                      source: widget.source,
-                      comicId: widget.comicId,
-                      subId: widget.subId,
-                      showAvatar: showAvatar,
-                      requireCommentIdForReply: widget.requireCommentIdForReply,
-                      onReply: (context) => widget.onReply(context, comment),
+                    return RepaintBoundary(
+                      key: commentItemKey(comment),
+                      child: CommentTile(
+                        comment: comment,
+                        source: widget.source,
+                        comicId: widget.comicId,
+                        subId: widget.subId,
+                        showAvatar: showAvatar,
+                        requireCommentIdForReply:
+                            widget.requireCommentIdForReply,
+                        onReply: (context) => widget.onReply(context, comment),
+                      ),
                     );
                   },
                 );

@@ -50,6 +50,25 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
 
   static const int briefCoverPixelBudget = 576 * 900;
 
+  /// Upper bound for either decoded edge. Android GPUs expose maximum texture
+  /// sizes of 8192 or 16384; a narrow webtoon strip scaled uniformly to 8192
+  /// would keep less than half of its readable width, so 16384 is used and the
+  /// total pixel budget below is the primary limit. A 16384 edge costs up to
+  /// 1024 MiB as RGBA if a square image ever reached it, which is why images
+  /// with normal aspect ratios are still bounded by the pixel budgets.
+  static const int maxDecodedEdge = 16384;
+
+  /// Fallback budget for extreme aspect ratios when resizing is enabled but
+  /// [resizeExtremeRatios] is off (continuous reader pages). A 1080x20000
+  /// strip would otherwise decode to ~82 MiB; 8 MiB keeps it near 670x12400
+  /// while a cover budget would shrink the width to a few hundred pixels.
+  static const int maxExtremeRatioDecodedPixels = 8 * 1024 * 1024;
+
+  /// Gallery pages are zoomable up to 10x, so they keep more detail than
+  /// continuously scrolled pages: 12 MiB allows a 3000x4000 page untouched
+  /// and keeps a 1080x20000 strip around 800x14900. RGBA cost is 48 MiB.
+  static const int galleryReaderPixelBudget = 12 * 1024 * 1024;
+
   ImageDecodeBudget get decodeBudget => ImageDecodeBudget.original;
 
   /// Whether images are scaled down to [maxDecodedPixel] while decoding.
@@ -60,10 +79,14 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
   int get maxDecodedPixel =>
       decodeBudget.isOriginal ? maxImagePixel : decodeBudget.maxPixels;
 
+  /// Extreme strips need a larger allowance than normal pages so readable
+  /// width is not lost to the page budget.
+  int get maxExtremeRatioPixelBudget => maxExtremeRatioDecodedPixels;
+
   /// Whether images with an extreme aspect ratio are scaled down by the budget
-  /// as well. Reader pages keep long strips at full resolution so they stay
-  /// sharp across the viewport, but a cover is only ever shown as a small tile,
-  /// so a banner- or strip-shaped cover must still respect the budget.
+  /// as well. A cover is only ever shown as a small tile, so a banner- or
+  /// strip-shaped cover must still respect the budget; reader pages instead
+  /// use [maxExtremeRatioPixelBudget] to keep strips readable.
   bool get resizeExtremeRatios => !decodeBudget.isOriginal;
 
   TargetImageSize getTargetSize(int width, int height) {
@@ -74,20 +97,37 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
     if (width <= 0 || height <= 0) {
       return TargetImageSize(width: width, height: height);
     }
-    // ignore too wide or too tall image
     final imageRatio = width / height;
-    if (!resizeExtremeRatios && (imageRatio > 2 || imageRatio < 0.5)) {
+    final extremeRatio = imageRatio > 2 || imageRatio < 0.5;
+    final limit = extremeRatio
+        ? (resizeExtremeRatios ? maxDecodedPixel : maxExtremeRatioPixelBudget)
+        : maxDecodedPixel;
+    final pixels = _fitWithinPixels(width, height, limit);
+    return _fitWithinEdge(pixels.width!, pixels.height!, maxDecodedEdge);
+  }
+
+  static TargetImageSize _fitWithinPixels(int width, int height, int limit) {
+    final pixels = width * height;
+    if (pixels <= limit) {
       return TargetImageSize(width: width, height: height);
     }
-    final limit = maxDecodedPixel;
-    if (width * height > limit) {
-      final ratio = sqrt(limit / (width * height));
-      return TargetImageSize(
-        width: (width * ratio).round(),
-        height: (height * ratio).round(),
-      );
+    final ratio = sqrt(limit / pixels);
+    return TargetImageSize(
+      width: max(1, (width * ratio).round()),
+      height: max(1, (height * ratio).round()),
+    );
+  }
+
+  static TargetImageSize _fitWithinEdge(int width, int height, int edge) {
+    final longest = max(width, height);
+    if (longest <= edge) {
+      return TargetImageSize(width: width, height: height);
     }
-    return TargetImageSize(width: width, height: height);
+    final ratio = edge / longest;
+    return TargetImageSize(
+      width: max(1, (width * ratio).round()),
+      height: max(1, (height * ratio).round()),
+    );
   }
 
   @override

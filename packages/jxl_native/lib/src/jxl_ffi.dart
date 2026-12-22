@@ -43,6 +43,18 @@ class JxlDecodedFrame {
   final Uint8List rgba;
 }
 
+/// A decoded frame that stays valid only until its decoder is disposed.
+///
+/// Its [rgba] view points into native memory; copy it before the decoder is
+/// disposed.
+class JxlFrameView {
+  const JxlFrameView(this.width, this.height, this.rgba);
+
+  final int width;
+  final int height;
+  final Uint8List rgba;
+}
+
 /// libjxl prints to stderr on malformed input and the decoder state is per
 /// handle, so keep the bindings free of shared mutable state: callers may run
 /// [decodeJxl] concurrently from different isolates.
@@ -785,8 +797,9 @@ class JxlFrameDecoder {
     _bufferSet = true;
   }
 
-  /// Decodes the first frame, or returns `null` when there is none.
-  JxlDecodedFrame? nextFrame() {
+  /// Decodes the first frame into the decoder's output buffer, or returns
+  /// `null` when there is none.
+  JxlFrameView? readFrame() {
     if (_disposed || _decoder == null) {
       throw StateError('JXL decoder has been disposed');
     }
@@ -803,9 +816,9 @@ class JxlFrameDecoder {
         continue;
       }
       if (status == _eventFullImage) {
-        final rgba = Uint8List.fromList(_output!.asTypedList(_size));
+        final view = JxlFrameView(_width, _height, _output!.asTypedList(_size));
         _bufferSet = false;
-        return JxlDecodedFrame(_width, _height, rgba);
+        return view;
       }
       if (status == _statusSuccess) return null;
       if (status == _statusNeedMoreInput) {
@@ -813,6 +826,17 @@ class JxlFrameDecoder {
       }
       throw JxlDecodeException('decoder status $status');
     }
+  }
+
+  /// Decodes the first frame, or returns `null` when there is none.
+  JxlDecodedFrame? nextFrame() {
+    final frame = readFrame();
+    if (frame == null) return null;
+    return JxlDecodedFrame(
+      frame.width,
+      frame.height,
+      Uint8List.fromList(frame.rgba),
+    );
   }
 
   void dispose() {

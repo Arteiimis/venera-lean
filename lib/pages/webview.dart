@@ -81,20 +81,37 @@ class AppWebview extends StatefulWidget {
 
   static WebViewEnvironment? webViewEnvironment;
 
-  @override
-  State<AppWebview> createState() => _AppWebviewState();
-}
+  static Future<bool>? _preparedEnvironment;
 
-class _AppWebviewState extends State<AppWebview> {
-  InAppWebViewController? controller;
+  // Only WebView2 builds an expensive shared environment; Android proxy
+  // overrides are applied per page in _createEnvironment.
+  static Future<bool> prewarmEnvironment() {
+    if (defaultTargetPlatform != TargetPlatform.windows) {
+      return Future<bool>.value(true);
+    }
+    final prepared = _preparedEnvironment;
+    if (prepared != null) return prepared;
+    final future = _createEnvironment();
+    _preparedEnvironment = future;
+    future.then(
+      (_) {},
+      onError: (_) {
+        if (identical(_preparedEnvironment, future)) {
+          _preparedEnvironment = null;
+        }
+      },
+    );
+    return future;
+  }
 
-  String title = "Webview";
+  static Future<bool> _takeEnvironment() {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      return _preparedEnvironment ?? _createEnvironment();
+    }
+    return _createEnvironment();
+  }
 
-  double _progress = 0;
-
-  late var future = _createWebviewEnvironment();
-
-  Future<bool> _createWebviewEnvironment() async {
+  static Future<bool> _createEnvironment() async {
     var proxy = appdata.settings['proxy']?.toString() ?? 'system';
     // WebViewFeature and ProxyController are Android-only plugin APIs.
     // WKWebView uses the platform network configuration on iOS/macOS.
@@ -121,12 +138,60 @@ class _AppWebviewState extends State<AppWebview> {
     if (defaultTargetPlatform != TargetPlatform.windows) {
       return true;
     }
-    AppWebview.webViewEnvironment = await WebViewEnvironment.create(
+    webViewEnvironment = await WebViewEnvironment.create(
       settings: WebViewEnvironmentSettings(
         userDataFolder: "${App.dataPath}\\webview",
       ),
     );
     return true;
+  }
+
+  @override
+  State<AppWebview> createState() => _AppWebviewState();
+}
+
+class _AppWebviewState extends State<AppWebview> {
+  InAppWebViewController? controller;
+
+  final ValueNotifier<String> _title = ValueNotifier("Webview");
+
+  final ValueNotifier<double> _progress = ValueNotifier(0);
+
+  late final Future<bool> future;
+
+  String? _pendingTitle;
+  bool _titleCallbackScheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    future = AppWebview._takeEnvironment();
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _progress.dispose();
+    super.dispose();
+  }
+
+  void _handleTitleChanged(String? title) {
+    final value = title ?? "Webview";
+    _title.value = value;
+    _pendingTitle = value;
+    if (_titleCallbackScheduled) return;
+    _titleCallbackScheduled = true;
+    // Login sources evaluate QuickJS in onTitleChange; run it after the frame
+    // that updates the title so that callback does not delay presentation.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _titleCallbackScheduled = false;
+      final pending = _pendingTitle;
+      final currentController = controller;
+      _pendingTitle = null;
+      if (!mounted || pending == null || currentController == null) return;
+      widget.onTitleChange?.call(pending, currentController);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -162,7 +227,7 @@ class _AppWebviewState extends State<AppWebview> {
       ),
     ];
 
-    Widget body = FutureBuilder(
+    Widget body = FutureBuilder<bool>(
       future: future,
       builder: (context, e) {
         if (e.error != null) {
@@ -178,16 +243,24 @@ class _AppWebviewState extends State<AppWebview> {
     body = Stack(
       children: [
         Positioned.fill(child: body),
-        if (_progress < 1.0)
-          const Positioned.fill(
-            child: Center(child: CircularProgressIndicator()),
-          ),
+        ValueListenableBuilder<double>(
+          valueListenable: _progress,
+          builder: (context, progress, _) => progress < 1.0
+              ? const Positioned.fill(
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
 
     return Scaffold(
       appBar: Appbar(
-        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: ValueListenableBuilder<String>(
+          valueListenable: _title,
+          builder: (context, title, _) =>
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
         actions: actions,
       ),
       body: body,
@@ -200,12 +273,7 @@ class _AppWebviewState extends State<AppWebview> {
       initialSettings: InAppWebViewSettings(isInspectable: true),
       initialUrlRequest: URLRequest(url: WebUri(widget.initialUrl)),
       onTitleChanged: (c, t) {
-        if (mounted) {
-          setState(() {
-            title = t ?? "Webview";
-          });
-        }
-        widget.onTitleChange?.call(title, controller!);
+        if (mounted) _handleTitleChanged(t);
       },
       shouldOverrideUrlLoading: (c, r) async {
         var res =
@@ -226,9 +294,7 @@ class _AppWebviewState extends State<AppWebview> {
       },
       onProgressChanged: (c, p) {
         if (mounted) {
-          setState(() {
-            _progress = p / 100;
-          });
+          _progress.value = p / 100;
         }
       },
     );

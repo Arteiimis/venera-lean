@@ -168,6 +168,26 @@ class AvifImageData {
   });
 }
 
+/// A decoded frame whose pixels live in native memory until [dispose].
+class AvifRawFrame {
+  AvifRawFrame._(Pointer<Uint8> pointer, this.width, this.height, this.duration)
+    : _pointer = pointer,
+      rgba = pointer.asTypedList(width * height * 4);
+
+  final Pointer<Uint8> _pointer;
+  final int width;
+  final int height;
+  final Duration duration;
+  final Uint8List rgba;
+  bool _disposed = false;
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _nativeFree(_pointer);
+  }
+}
+
 class AvifDecoder {
   AvifDecoder._(
     this._handle, {
@@ -243,7 +263,8 @@ class AvifDecoder {
     }
   }
 
-  AvifFrame getNextFrame() {
+  /// Decodes the next frame into a native buffer owned by the returned frame.
+  AvifRawFrame getNextFrameRaw() {
     _ensureOpen();
     if (_frameIndex >= frameCount) {
       throw StateError('no AVIF frames remaining; call reset()');
@@ -253,27 +274,41 @@ class AvifDecoder {
     final width = calloc<Int32>();
     final height = calloc<Int32>();
     final duration = calloc<Double>();
+    var handedOff = false;
     try {
       final result = _decoderNext(_handle, rgba, width, height, duration);
       if (result != 0) throw AvifDecodeException(_message(result));
       if (rgba.value == nullptr || width.value <= 0 || height.value <= 0) {
         throw AvifDecodeException('decoder returned an invalid frame');
       }
+      handedOff = true;
       ++_frameIndex;
-      return AvifFrame(
-        rgba: Uint8List.fromList(
-          rgba.value.asTypedList(width.value * height.value * 4),
-        ),
-        width: width.value,
-        height: height.value,
-        duration: _duration(duration.value),
+      return AvifRawFrame._(
+        rgba.value,
+        width.value,
+        height.value,
+        _duration(duration.value),
       );
     } finally {
-      if (rgba.value != nullptr) _nativeFree(rgba.value);
+      if (!handedOff && rgba.value != nullptr) _nativeFree(rgba.value);
       calloc.free(rgba);
       calloc.free(width);
       calloc.free(height);
       calloc.free(duration);
+    }
+  }
+
+  AvifFrame getNextFrame() {
+    final frame = getNextFrameRaw();
+    try {
+      return AvifFrame(
+        rgba: Uint8List.fromList(frame.rgba),
+        width: frame.width,
+        height: frame.height,
+        duration: frame.duration,
+      );
+    } finally {
+      frame.dispose();
     }
   }
 

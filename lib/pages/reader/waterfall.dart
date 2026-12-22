@@ -226,6 +226,7 @@ class _WaterfallModeState extends _ContinuousModeState {
             reader.resolveChapterNavigation();
           }
           reader.setPage(page);
+          _pagePrefetcher.updateWindow();
           context.readerScaffold.update();
         }
       }
@@ -255,7 +256,9 @@ class _WaterfallModeState extends _ContinuousModeState {
   @override
   bool get isAtChapterEnd => false;
   @override
-  void cacheImages(int current) {}
+  void cacheImages(int current) {
+    _pagePrefetcher.updateWindow();
+  }
 
   @override
   Future<Uint8List?> getImageByOffset(Offset offset) async {

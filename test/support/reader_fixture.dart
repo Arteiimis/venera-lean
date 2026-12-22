@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/window_frame.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
+import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
@@ -30,6 +31,9 @@ Future<dynamic> openReader(
   String mode, {
   Map<int, Size> imageSizes = const {},
   Map<String, dynamic> settings = const {},
+  ComicChapters? chapters,
+  int initialChapter = 1,
+  void Function(LocalFavoritesManager favorites)? prepareFavorites,
 }) async {
   tester.view.physicalSize = const Size(1000, 600);
   tester.view.devicePixelRatio = 1;
@@ -77,8 +81,12 @@ Future<dynamic> openReader(
   final local = LocalManager();
   late LocalComic comic;
   await tester.runAsync(() async {
-    final dir = Directory('${root.path}/local/comic')
-      ..createSync(recursive: true);
+    final firstChapter = chapters == null
+        ? null
+        : LocalManager.getChapterDirectoryName(chapters.ids.first);
+    final dir = Directory(
+      '${root.path}/local/comic${firstChapter == null ? '' : '/$firstChapter'}',
+    )..createSync(recursive: true);
     File('${root.path}/local_path').writeAsStringSync('${root.path}/local');
     final recorder = ui.PictureRecorder();
     Canvas(recorder).drawRect(
@@ -114,6 +122,7 @@ Future<dynamic> openReader(
     }
     await local.init();
     await LocalFavoritesManager().init();
+    prepareFavorites?.call(LocalFavoritesManager());
     await HistoryManager().init();
     await ReadLaterManager().init();
     comic = LocalComic(
@@ -122,7 +131,7 @@ Future<dynamic> openReader(
       subtitle: '',
       tags: [],
       directory: 'comic',
-      chapters: null,
+      chapters: chapters,
       cover: '1.png',
       comicType: ComicType.local,
       downloadedChapters: [],
@@ -154,8 +163,9 @@ Future<dynamic> openReader(
         type: ComicType.local,
         cid: comic.id,
         name: comic.title,
-        chapters: null,
+        chapters: chapters,
         initialPage: 10,
+        initialChapter: initialChapter,
         history: History.fromModel(model: comic, ep: 1, page: 10),
         author: '',
         tags: [],

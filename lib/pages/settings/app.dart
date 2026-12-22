@@ -233,6 +233,7 @@ class _AppSettingsState extends State<AppSettings> {
               await cacheFile.deleteIgnoreError();
               controller.close();
               App.forceRebuild();
+              if (mounted) setState(() {});
             }
             if (skippedSources.isNotEmpty) {
               await showAppDialog<void>(
@@ -291,6 +292,7 @@ class _AppSettingsState extends State<AppSettings> {
               await cacheFile.deleteIgnoreError();
               controller.close();
               App.forceRebuild();
+              if (mounted) setState(() {});
             }
           },
           actionTitle: 'Migrate'.tl,
@@ -327,14 +329,14 @@ class _AppSettingsState extends State<AppSettings> {
             "en-US": "English",
           },
           onChanged: () {
-            App.forceRebuild();
+            App.forceRebuildTree();
           },
         ).toSliver(),
         _SwitchSetting(
           title: "Convert Traditional Chinese to Simplified".tl,
           settingKey: "convertTraditionalToSimplified",
           onChanged: () {
-            App.forceRebuild();
+            App.forceRebuildTree();
           },
         ).toSliver(),
         if (!App.isLinux)

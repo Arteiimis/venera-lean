@@ -202,6 +202,32 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   final _unavailableSizes = <String>{};
 
+  Map<(String, int), ({int? folder, int position})>? _placementsCache;
+  List<({int id, String name})>? _foldersCache;
+
+  static const _sizeRebuildBatch = 16;
+  int _pendingSizeUpdates = 0;
+
+  Map<(String, int), ({int? folder, int position})> get _placements =>
+      _placementsCache ??= LocalManager().library.placements;
+
+  List<({int id, String name})> get _folders =>
+      _foldersCache ??= LocalManager().library.folders;
+
+  void _noteSizeUpdate() {
+    _pendingSizeUpdates++;
+    if (_pendingSizeUpdates >= _sizeRebuildBatch) {
+      _pendingSizeUpdates = 0;
+      if (mounted) _applyFilter();
+    }
+  }
+
+  void _flushSizeUpdates() {
+    if (_pendingSizeUpdates == 0) return;
+    _pendingSizeUpdates = 0;
+    if (mounted) _applyFilter();
+  }
+
   bool _drainingSizes = false;
   bool _sizeDrainScheduled = false;
   bool _routeReady = false;
@@ -226,6 +252,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   void update() {
     if (!mounted) return;
+    _placementsCache = null;
+    _foldersCache = null;
     _all = LocalManager().getComics(sortType);
     _searchIndex = null;
     // Forget only the measurements of comics whose row no longer carries a
@@ -318,6 +346,10 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         if (mounted) setState(() {});
         for (final comic in pending) {
           if (!mounted || !_sortsBySize || customOrder) return;
+          if (!_needsSize(comic)) {
+            _measuredCount++;
+            continue;
+          }
           try {
             final measure = _requestSize(comic);
             _measuredSizes[comic.baseDir] = await measure;
@@ -325,14 +357,21 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             failed.add(comic.baseDir);
           }
           _measuredCount++;
-          _applyFilter();
         }
       }
     } catch (error, stack) {
       Log.error('Local page', error, stack);
     } finally {
       _measuringSizes = false;
-      if (mounted) setState(() {});
+      final hasPending = _pendingSizeUpdates > 0;
+      _pendingSizeUpdates = 0;
+      if (mounted) {
+        if (hasPending) {
+          _applyFilter();
+        } else {
+          setState(() {});
+        }
+      }
     }
   }
 
@@ -421,7 +460,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             _measuredSizes[dir] = stats.bytes;
             _measuredStats[dir] = stats;
             _sizeRequests.remove(dir);
-            setState(() {});
+            _noteSizeUpdate();
           }
           if (!request.completer.isCompleted) {
             request.completer.complete(stats.bytes);
@@ -440,6 +479,9 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
       Log.error('Local page', error, stack);
     } finally {
       _drainingSizes = false;
+      if (!_measuringSizes) {
+        _flushSizeUpdates();
+      }
       if (mounted && _sizeRequests.isNotEmpty) {
         _scheduleSizeDrain();
       }
@@ -448,7 +490,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   void _applyFilter() {
     if (!mounted) return;
-    final placements = LocalManager().library.placements;
+    final placements = _placements;
     List<LocalComic> items;
     if (keyword.isEmpty) {
       items = List.of(_all);
@@ -501,7 +543,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
         children: [
           for (final target in [
             (id: null, name: 'Uncategorized'.tl),
-            ...LocalManager().library.folders,
+            ..._folders,
           ])
             SimpleDialogOption(
               child: Text(target.name),
@@ -564,9 +606,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   Future<void> _reorder({bool folders = false}) async {
     final entries = folders
-        ? LocalManager().library.folders
-              .map((f) => (key: f.id as Object, label: f.name))
-              .toList()
+        ? _folders.map((f) => (key: f.id as Object, label: f.name)).toList()
         : comics
               .map(
                 (c) =>
@@ -836,9 +876,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
               text: 'Rename folder'.tl,
               onClick: () => _folderName(
                 id: folder,
-                name: LocalManager().library.folders
-                    .firstWhere((f) => f.id == folder)
-                    .name,
+                name: _folders.firstWhere((f) => f.id == folder).name,
               ),
             ),
             MenuEntry(
@@ -950,7 +988,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                         _applyFilter();
                       },
                     ),
-                    for (final f in LocalManager().library.folders)
+                    for (final f in _folders)
                       ChoiceChip(
                         chipAnimationStyle: _chipAnimationStyle(context),
                         label: Text(f.name),

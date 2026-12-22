@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -41,6 +42,60 @@ class ImageFavoritesPage extends StatefulWidget {
 Key imageFavoritesItemKey(ImageFavoritesComic comic) =>
     ValueKey('${comic.sourceKey}\u0000${comic.id}');
 
+class _ImageFavoritesSelection {
+  final _selected = <ImageFavorite>{};
+  final _notifiers = <ImageFavorite, ValueNotifier<bool>>{};
+  final selectedCount = ValueNotifier<int>(0);
+
+  bool get isEmpty => _selected.isEmpty;
+
+  Iterable<ImageFavorite> get selected => _selected;
+
+  ValueListenable<bool> listenableOf(ImageFavorite image) {
+    return _notifiers.putIfAbsent(
+      image,
+      () => ValueNotifier<bool>(_selected.contains(image)),
+    );
+  }
+
+  void toggle(ImageFavorite image) {
+    final selected = !_selected.contains(image);
+    if (selected) {
+      _selected.add(image);
+    } else {
+      _selected.remove(image);
+    }
+    _notifiers[image]?.value = selected;
+    selectedCount.value = _selected.length;
+  }
+
+  void selectAll(Iterable<ImageFavorite> images) {
+    for (final image in images) {
+      if (_selected.add(image)) {
+        _notifiers[image]?.value = true;
+      }
+    }
+    selectedCount.value = _selected.length;
+  }
+
+  void clear() {
+    if (_selected.isEmpty) return;
+    for (final image in _selected) {
+      _notifiers[image]?.value = false;
+    }
+    _selected.clear();
+    selectedCount.value = 0;
+  }
+
+  void dispose() {
+    for (final notifier in _notifiers.values) {
+      notifier.dispose();
+    }
+    _notifiers.clear();
+    selectedCount.dispose();
+  }
+}
+
 class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   late ImageFavoriteSortType sortType;
   late TimeRange timeFilterSelect;
@@ -64,7 +119,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
 
   bool multiSelectMode = false;
 
-  Map<ImageFavorite, bool> selectedImageFavorites = {};
+  final selection = _ImageFavoritesSelection();
 
   void update() {
     if (mounted) {
@@ -178,13 +233,14 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
     controller.removeListener(_onControllerChanged);
     controller.dispose();
     scrollController.dispose();
+    selection.dispose();
     super.dispose();
   }
 
   void _exitMultiSelect() {
+    selection.clear();
     setState(() {
       multiSelectMode = false;
-      selectedImageFavorites.clear();
     });
   }
 
@@ -195,9 +251,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
           icon: Icons.delete_outline,
           text: "Delete".tl,
           onClick: () {
-            ImageFavoriteManager().deleteImageFavorite(
-              selectedImageFavorites.keys,
-            );
+            ImageFavoriteManager().deleteImageFavorite(selection.selected);
             _exitMultiSelect();
           },
         ),
@@ -208,32 +262,21 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   var scrollController = ScrollController();
 
   void selectAll() {
-    for (var c in comics) {
-      for (var i in c.images) {
-        selectedImageFavorites[i] = true;
-      }
-    }
-    update();
+    selection.selectAll([for (final comic in comics) ...comic.images]);
   }
 
   void deSelect() {
-    setState(() {
-      selectedImageFavorites.clear();
-    });
+    selection.clear();
   }
 
   void addSelected(ImageFavorite i) {
-    if (selectedImageFavorites[i] == null) {
-      selectedImageFavorites[i] = true;
-    } else {
-      selectedImageFavorites.remove(i);
+    selection.toggle(i);
+    final shouldMultiSelect = !selection.isEmpty;
+    if (multiSelectMode != shouldMultiSelect) {
+      setState(() {
+        multiSelectMode = shouldMultiSelect;
+      });
     }
-    if (selectedImageFavorites.isEmpty) {
-      multiSelectMode = false;
-    } else {
-      multiSelectMode = true;
-    }
-    update();
   }
 
   @override
@@ -305,7 +348,10 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
                 onPressed: _exitMultiSelect,
               ),
             ),
-            title: Text(selectedImageFavorites.length.toString()),
+            title: ValueListenableBuilder<int>(
+              valueListenable: selection.selectedCount,
+              builder: (context, count, _) => Text(count.toString()),
+            ),
             actions: selectActions,
           )
         else if (searchMode)
@@ -337,7 +383,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
               return _ImageFavoritesItem(
                 key: imageFavoritesItemKey(comic),
                 imageFavoritesComic: comic,
-                selectedImageFavorites: selectedImageFavorites,
+                selection: selection,
                 addSelected: addSelected,
                 multiSelectMode: multiSelectMode,
                 finalImageFavoritesComicList: comics,

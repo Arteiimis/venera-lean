@@ -1,5 +1,7 @@
 part of "components.dart";
 
+const int _kMaxToastCount = 3;
+
 void showToast({
   required String message,
   required BuildContext context,
@@ -9,17 +11,20 @@ void showToast({
 }) {
   final state = context.findAncestorStateOfType<OverlayWidgetState>();
   if (state == null) return;
-  late final OverlayEntry entry;
-  entry = OverlayEntry(
-    builder: (context) => _ToastOverlay(
-      message: message,
-      icon: icon,
-      trailing: trailing,
-      seconds: seconds ?? 2,
-      onDismissed: () => state.remove(entry),
-    ),
+  state.showToast(
+    message: message,
+    icon: icon,
+    trailing: trailing,
+    seconds: seconds ?? 2,
   );
-  state.addOverlay(entry);
+}
+
+class _ToastRecord {
+  const _ToastRecord(this.message, this.entry);
+
+  final String message;
+
+  final OverlayEntry entry;
 }
 
 class _ToastOverlay extends StatefulWidget {
@@ -84,7 +89,7 @@ class _ToastOverlayState extends State<_ToastOverlay>
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      bottom: 24 + MediaQuery.of(context).viewInsets.bottom,
+      bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       left: 0,
       right: 0,
       child: Align(
@@ -113,7 +118,9 @@ class _ToastOverlayState extends State<_ToastOverlay>
                       vertical: 6,
                       horizontal: 16,
                     ),
-                    constraints: BoxConstraints(maxWidth: context.width - 32),
+                    constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(context).width - 32,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -158,6 +165,8 @@ class OverlayWidgetState extends State<OverlayWidget> {
 
   var entries = <OverlayEntry>[];
 
+  final _toasts = <_ToastRecord>[];
+
   void addOverlay(OverlayEntry entry) {
     if (overlayKey.currentState != null) {
       overlayKey.currentState!.insert(entry);
@@ -169,6 +178,43 @@ class OverlayWidgetState extends State<OverlayWidget> {
     if (entries.remove(entry)) {
       entry.remove();
     }
+  }
+
+  void showToast({
+    required String message,
+    Widget? icon,
+    Widget? trailing,
+    required int seconds,
+  }) {
+    if (_toasts.any((toast) => toast.message == message)) return;
+    while (_toasts.length >= _kMaxToastCount) {
+      _toasts.removeAt(0).entry.remove();
+    }
+    late final _ToastRecord record;
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (context) => _ToastOverlay(
+        message: message,
+        icon: icon,
+        trailing: trailing,
+        seconds: seconds,
+        onDismissed: () {
+          if (_toasts.remove(record)) {
+            entry.remove();
+          }
+        },
+      ),
+    );
+    record = _ToastRecord(message, entry);
+    if (overlayKey.currentState == null) return;
+    overlayKey.currentState!.insert(entry);
+    _toasts.add(record);
+  }
+
+  @override
+  void dispose() {
+    _toasts.clear();
+    super.dispose();
   }
 
   @override
@@ -224,11 +270,15 @@ Future<void> showConfirmDialog({
 class LoadingDialogController extends ChangeNotifier {
   LoadingDialogController({String? message, bool withProgress = false})
     : _title = message,
-      _progress = withProgress ? 0 : null;
+      _progress = withProgress ? 0 : null,
+      progressListenable = ValueNotifier<double?>(withProgress ? 0 : null),
+      messageListenable = ValueNotifier<String?>(null);
 
   double? _progress;
   final String? _title;
   String? _detail;
+  final ValueNotifier<double?> progressListenable;
+  final ValueNotifier<String?> messageListenable;
   VoidCallback? _closeDialog;
   VoidCallback? _onCancel;
   BackgroundTask? task;
@@ -294,6 +344,7 @@ class LoadingDialogController extends ChangeNotifier {
   void setProgress(double? value, {String? progressLabel}) {
     if (closed) return;
     _progress = value?.clamp(0.0, 1.0);
+    progressListenable.value = _progress;
     final tracked = task;
     if (tracked != null) {
       if (_progress == null) {
@@ -313,8 +364,16 @@ class LoadingDialogController extends ChangeNotifier {
   void setMessage(String message) {
     if (closed) return;
     _detail = message;
+    messageListenable.value = message;
     task?.update(message: message);
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    progressListenable.dispose();
+    messageListenable.dispose();
+    super.dispose();
   }
 }
 
@@ -356,40 +415,47 @@ LoadingDialogController showLoadingDialog(
     barrierDismissible: barrierDismissible && canDismiss,
     builder: (context) => PopScope(
       canPop: canDismiss,
-      child: AnimatedBuilder(
-        animation: controller,
-        builder: (context, _) => ContentDialog(
-          title: controller.title ?? 'Loading'.tl,
-          dismissible: canDismiss,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (controller.message != null && controller.message!.isNotEmpty)
-                Padding(
+      child: ContentDialog(
+        title: controller.title ?? 'Loading'.tl,
+        dismissible: canDismiss,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ValueListenableBuilder<String?>(
+              valueListenable: controller.messageListenable,
+              builder: (context, message, _) {
+                if (message == null || message.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text(controller.message!.tl),
-                ),
-              LinearProgressIndicator(
-                value: controller.progress,
+                  child: Text(message.tl),
+                );
+              },
+            ),
+            ValueListenableBuilder<double?>(
+              valueListenable: controller.progressListenable,
+              builder: (context, progress, _) => LinearProgressIndicator(
+                value: progress,
                 backgroundColor: context.colorScheme.surfaceContainer,
               ).paddingHorizontal(16).paddingVertical(16),
-            ],
-          ),
-          actions: [
-            if (allowBackground)
-              TextButton(
-                key: const Key('loading-dialog-continue'),
-                onPressed: controller.minimize,
-                child: Text('Continue in background'.tl),
-              ),
-            if (canCancel)
-              FilledButton(
-                onPressed: controller.cancel,
-                child: Text(cancelButtonText.tl),
-              ),
+            ),
           ],
         ),
+        actions: [
+          if (allowBackground)
+            TextButton(
+              key: const Key('loading-dialog-continue'),
+              onPressed: controller.minimize,
+              child: Text('Continue in background'.tl),
+            ),
+          if (canCancel)
+            FilledButton(
+              onPressed: controller.cancel,
+              child: Text(cancelButtonText.tl),
+            ),
+        ],
       ),
     ),
   );
@@ -427,13 +493,67 @@ class ContentDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     // The dialog keeps 24px above and below on every screen; a long body
     // scrolls inside the card instead of pushing the actions off screen.
-    final maxHeight = math.max(
-      160.0,
-      media.size.height - media.padding.vertical - 48,
+    final maxHeight = math.max(160.0, size.height - padding.vertical - 48);
+    final inset = size.width < AppLayout.dialogCompactMax
+        ? const EdgeInsets.symmetric(horizontal: 4, vertical: 24)
+        : const EdgeInsets.symmetric(horizontal: 16, vertical: 24);
+    final dialogWidth = math.min(600.0, size.width - inset.horizontal);
+    Widget card = ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: dialogWidth,
+        maxWidth: dialogWidth,
+        maxHeight: maxHeight,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null)
+            Appbar(
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: dismissible ? context.pop : null,
+              ),
+              title: Text(title!),
+              backgroundColor: Colors.transparent,
+            ),
+          Flexible(
+            child: SmoothScrollProvider(
+              builder: (context, controller, physics) => SingleChildScrollView(
+                controller: controller,
+                physics: physics,
+                child: content,
+              ),
+            ),
+          ),
+          if (actions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: actions,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
+    if (padding.top > 0 || padding.bottom > 0) {
+      card = MediaQuery.removePadding(
+        removeTop: true,
+        removeBottom: true,
+        context: context,
+        child: card,
+      );
+    }
     return Dialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
@@ -441,75 +561,11 @@ class ContentDialog extends StatelessWidget {
             ? BorderSide(color: context.colorScheme.outlineVariant)
             : BorderSide.none,
       ),
-      insetPadding: context.width < AppLayout.dialogCompactMax
-          ? const EdgeInsets.symmetric(horizontal: 4, vertical: 24)
-          : const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: inset,
       elevation: 2,
       shadowColor: context.colorScheme.shadow,
       backgroundColor: context.colorScheme.surface,
-      child: AnimatedSize(
-        duration: AppMotion.standard(context),
-        curve: AppMotion.standardCurve,
-        alignment: Alignment.topCenter,
-        child: IntrinsicWidth(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 600,
-              maxHeight: maxHeight,
-              minWidth: math.min(
-                AppLayout.dialogCompactMax,
-                context.width - 16,
-              ),
-            ),
-            child: MediaQuery.removePadding(
-              removeTop: true,
-              removeBottom: true,
-              context: context,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (title != null)
-                    Appbar(
-                      leading: IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: dismissible ? context.pop : null,
-                      ),
-                      title: Text(title!),
-                      backgroundColor: Colors.transparent,
-                    ),
-                  Flexible(
-                    child: SmoothScrollProvider(
-                      builder: (context, controller, physics) =>
-                          SingleChildScrollView(
-                            controller: controller,
-                            physics: physics,
-                            child: content,
-                          ),
-                    ),
-                  ),
-                  if (actions.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-                      // Align spans the card so the buttons hug the trailing
-                      // edge, while keeping the intrinsic width finite for the
-                      // IntrinsicWidth around this column.
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: actions,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: card,
     );
   }
 }

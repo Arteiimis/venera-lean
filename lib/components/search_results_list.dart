@@ -42,6 +42,8 @@ class _SearchResultsListState extends State<SearchResultsList> {
   int _generation = 0;
   int? _reported;
   bool _reportScheduled = false;
+  List<int>? _sortedPages;
+  int _sortedPagesFirst = -1;
   bool get _continuous => appdata.settings['comicListDisplayMode'] != 'paging';
   int get _lastPage => _data.isEmpty ? 0 : _data.keys.reduce(math.max);
 
@@ -69,21 +71,82 @@ class _SearchResultsListState extends State<SearchResultsList> {
       if (!_continuous) {
         if (_data.containsKey(_page)) visible = _page;
       } else {
-        final pages = _grids.keys.toList()..sort();
-        for (final page in pages) {
-          final grid = _grids[page]!.currentContext?.findRenderObject();
-          if (grid is RenderSliverGrid &&
-              (grid.geometry?.paintExtent ?? 0) > 0) {
-            visible = page;
-            break;
-          }
-        }
+        visible = _visibleContinuousPage();
       }
       if (visible != null && visible != _reported) {
         _reported = visible;
         widget.onVisiblePage(visible);
       }
     });
+  }
+
+  List<int> _pagesForReport() {
+    final cached = _sortedPages;
+    if (cached != null &&
+        cached.length == _grids.length &&
+        _sortedPagesFirst == _firstPage) {
+      return cached;
+    }
+    _sortedPagesFirst = _firstPage;
+    return _sortedPages =
+        _grids.keys.where((page) => page >= _firstPage).toList()..sort();
+  }
+
+  bool _isGridVisible(int page) {
+    final grid = _grids[page]?.currentContext?.findRenderObject();
+    return grid is RenderSliverGrid && (grid.geometry?.paintExtent ?? 0) > 0;
+  }
+
+  int _pageIndex(List<int> pages, int page) {
+    var low = 0;
+    var high = pages.length - 1;
+    while (low <= high) {
+      final mid = (low + high) >> 1;
+      final value = pages[mid];
+      if (value == page) return mid;
+      if (value < page) {
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return -1;
+  }
+
+  int? _visibleContinuousPage() {
+    final pages = _pagesForReport();
+    if (pages.isEmpty) return null;
+    final reported = _reported;
+    if (reported != null) {
+      var index = _pageIndex(pages, reported);
+      if (index >= 0) {
+        while (index > 0 && _isGridVisible(pages[index - 1])) {
+          index--;
+        }
+        if (_isGridVisible(pages[index])) return pages[index];
+        for (var i = index + 1; i < pages.length; i++) {
+          if (_isGridVisible(pages[i])) {
+            while (i > 0 && _isGridVisible(pages[i - 1])) {
+              i--;
+            }
+            return pages[i];
+          }
+        }
+        for (var i = index - 1; i >= 0; i--) {
+          if (_isGridVisible(pages[i])) {
+            while (i > 0 && _isGridVisible(pages[i - 1])) {
+              i--;
+            }
+            return pages[i];
+          }
+        }
+        return null;
+      }
+    }
+    for (final page in pages) {
+      if (_isGridVisible(page)) return page;
+    }
+    return null;
   }
 
   Future<void> _load(int requested) async {

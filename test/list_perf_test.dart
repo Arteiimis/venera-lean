@@ -78,8 +78,13 @@ class _HistoryManager with ChangeNotifier implements HistoryManager {
 
   final List<History> records;
 
+  int allReads = 0;
+
   @override
-  List<History> getAll() => List.of(records);
+  List<History> getAll() {
+    allReads++;
+    return List.of(records);
+  }
 
   @override
   void remove(String id, ComicType type) {
@@ -97,6 +102,18 @@ class _HistoryManager with ChangeNotifier implements HistoryManager {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CountingHistoryManager extends HistoryManager {
+  _CountingHistoryManager() : super.create();
+
+  int allReads = 0;
+
+  @override
+  List<History> getAll() {
+    allReads++;
+    return super.getAll();
+  }
 }
 
 class _StateProbe extends StatefulWidget {
@@ -607,6 +624,334 @@ void main() {
     await tester.pump(ImageFavoritesPage.searchDebounce);
     expect(find.text('Alpha title'), findsOneWidget);
     expect(find.text('Beta title'), findsNothing);
+    await _drainImageRetries(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('hidden history page skips reloads until it is visible again', (
+    tester,
+  ) async {
+    final root = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('list-perf-history-hidden-'),
+    ))!;
+    App.dataPath = root.path;
+    await _initLocalImages(tester, root, const [
+      'first',
+      'second',
+      'third',
+      'updated',
+    ]);
+    final previousHistory = HistoryManager.cache;
+    final visible = ValueNotifier(true);
+    final fake = _HistoryManager([
+      _history(
+        'first',
+        type: ComicType.local.value,
+        title: 'First row',
+        time: DateTime(2026, 10, 2),
+        cover: '1.png',
+      ),
+      _history(
+        'second',
+        type: ComicType.local.value,
+        title: 'Second row',
+        time: DateTime(2026, 10, 1),
+        cover: '1.png',
+      ),
+    ]);
+    HistoryManager.cache = fake;
+    addTearDown(() async {
+      HistoryManager.cache = previousHistory;
+      visible.dispose();
+      await tester.runAsync(() async {
+        LocalManager().close();
+        await _removeTempDir(root);
+      });
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ValueListenableBuilder<bool>(
+          valueListenable: visible,
+          builder: (context, enabled, child) =>
+              TickerMode(enabled: enabled, child: child!),
+          child: const HistoryPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('First row'), findsOneWidget);
+    final reads = fake.allReads;
+
+    visible.value = false;
+    await tester.pump();
+    fake.records.removeAt(0);
+    fake.records.add(
+      _history(
+        'third',
+        type: ComicType.local.value,
+        title: 'Third row',
+        time: DateTime(2026, 10, 3),
+        cover: '1.png',
+      ),
+    );
+    fake.notifyListeners();
+    fake.notifyListeners();
+    await tester.pump();
+    expect(fake.allReads, reads);
+    expect(find.text('Third row'), findsNothing);
+
+    visible.value = true;
+    await tester.pumpAndSettle();
+    expect(fake.allReads, reads + 1);
+    expect(find.text('First row'), findsNothing);
+    expect(find.text('Third row'), findsOneWidget);
+    await _drainImageRetries(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('history page applies incremental events without rereading', (
+    tester,
+  ) async {
+    final root = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('list-perf-history-events-'),
+    ))!;
+    App.dataPath = root.path;
+    final previousHistory = HistoryManager.cache;
+    final manager = _CountingHistoryManager();
+    HistoryManager.cache = manager;
+    await tester.runAsync(() async {
+      await manager.init();
+    });
+    await _initLocalImages(tester, root, const ['seed', 'new', 'updated']);
+    final type = ComicType.local.value;
+    manager.addHistory(
+      _history(
+        'seed',
+        type: type,
+        title: 'Seed row',
+        time: DateTime(2026, 9, 1),
+        cover: '1.png',
+      ),
+    );
+    addTearDown(() async {
+      HistoryManager.cache = previousHistory;
+      await tester.runAsync(() async {
+        manager.close();
+        LocalManager().close();
+        await _removeTempDir(root);
+      });
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: HistoryPage()));
+    await tester.pumpAndSettle();
+    expect(manager.allReads, 1);
+    expect(find.text('Seed row'), findsOneWidget);
+
+    manager.addHistory(
+      _history(
+        'new',
+        type: type,
+        title: 'Fresh row',
+        time: DateTime(2026, 10, 1),
+        cover: '1.png',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(manager.allReads, 1);
+    expect(find.text('Fresh row'), findsOneWidget);
+
+    manager.addHistory(
+      _history(
+        'new',
+        type: type,
+        title: 'Updated row',
+        time: DateTime(2026, 10, 2),
+        cover: '1.png',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(manager.allReads, 1);
+    expect(find.text('Fresh row'), findsNothing);
+    expect(find.text('Updated row'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      manager.remove('new', ComicType.local);
+    });
+    await tester.pumpAndSettle();
+    expect(manager.allReads, 1);
+    expect(find.text('Updated row'), findsNothing);
+    expect(find.text('Seed row'), findsOneWidget);
+    await _drainImageRetries(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('grid does not listen to history while tile badges are off', (
+    tester,
+  ) async {
+    final previousHistory = HistoryManager.cache;
+    final fake = _HistoryManager([]);
+    HistoryManager.cache = fake;
+    var builds = 0;
+    final previous = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previous?.call(element, builtOnce);
+      final widget = element.widget;
+      if (widget is SliverGridComics || widget is _StateProbe) builds++;
+    };
+    addTearDown(() {
+      debugOnRebuildDirtyWidget = previous;
+      HistoryManager.cache = previousHistory;
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverGridComics(
+                comics: [_comic('a', 'Alpha')],
+                tileWrapper: (context, index, tile) =>
+                    const _StateProbe(id: 'a', child: SizedBox()),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    builds = 0;
+    fake.notifyListeners();
+    fake.notifyListeners();
+    await tester.pump();
+    expect(builds, 0);
+    await tester.pumpWidget(const SizedBox());
+    await _drainImageRetries(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tile history badge updates without rebuilding grid or tile', (
+    tester,
+  ) async {
+    await _initImageFavoritesDb(tester);
+    _useTallView(tester);
+    final type = ComicType('local'.hashCode);
+    var builds = 0;
+    final previous = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previous?.call(element, builtOnce);
+      final widget = element.widget;
+      if (widget is SliverGridComics || widget is ComicTile) builds++;
+    };
+    addTearDown(() {
+      debugOnRebuildDirtyWidget = previous;
+    });
+    appdata.settings['showHistoryStatusOnTile'] = true;
+    HistoryManager().addHistory(
+      _history(
+        'a',
+        type: type.value,
+        title: 'Alpha',
+        time: DateTime(2026, 9, 1),
+        cover: '1.png',
+      ),
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverGridComics(
+                comics: [
+                  Comic('Alpha', '', 'a', '1.png', [], '', 'local', null, null),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    dynamic badgePainter() {
+      for (final widget in tester.widgetList<CustomPaint>(
+        find.byType(CustomPaint),
+      )) {
+        final painter = widget.painter;
+        if (painter != null &&
+            painter.runtimeType.toString().contains('ReadingHistoryPainter')) {
+          return painter;
+        }
+      }
+      return null;
+    }
+
+    expect(badgePainter()?.page, 1);
+    builds = 0;
+    HistoryManager().addHistory(
+      _history(
+        'a',
+        type: type.value,
+        title: 'Alpha',
+        time: DateTime(2026, 9, 1),
+        cover: '1.png',
+      )..page = 7,
+    );
+    await tester.pump();
+    expect(builds, 0);
+    expect(badgePainter()?.page, 7);
+    expect(HistoryManager().badgeListenable('a', type).value?.page, 7);
+    await _drainImageRetries(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('image favorites selection only rebuilds the tapped thumbnail', (
+    tester,
+  ) async {
+    _useTallView(tester);
+    await _initImageFavoritesDb(tester);
+    final manager = ImageFavoriteManager();
+    manager.addOrUpdateOrDelete(
+      _imageComic('a', 'Alpha title', timeMillis: 300, pages: [2, 3]),
+      false,
+    );
+    manager.addOrUpdateOrDelete(
+      _imageComic('b', 'Beta title', timeMillis: 100, pages: [2]),
+      false,
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: ImageFavoritesPage())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.checklist));
+    await tester.pumpAndSettle();
+
+    var pageBuilds = 0;
+    var itemBuilds = 0;
+    final previous = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previous?.call(element, builtOnce);
+      final widget = element.widget;
+      if (widget is ImageFavoritesPage) pageBuilds++;
+      if (widget.runtimeType.toString() == '_ImageFavoritesItem') {
+        itemBuilds++;
+      }
+    };
+    addTearDown(() {
+      debugOnRebuildDirtyWidget = previous;
+    });
+
+    await tester.tap(find.byType(AnimatedImage).first);
+    await tester.pump();
+    expect(pageBuilds, 0);
+    expect(itemBuilds, 0);
+    expect(find.text('1'), findsOneWidget);
+
+    await tester.tap(find.byType(AnimatedImage).first);
+    await tester.pump();
+    expect(pageBuilds, greaterThan(0));
+    expect(find.text('1'), findsNothing);
     await _drainImageRetries(tester);
     expect(tester.takeException(), isNull);
   });

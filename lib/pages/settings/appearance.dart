@@ -24,7 +24,6 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
     await appdata.saveData();
     if (!mounted) return;
     setState(() {});
-    App.forceRebuild();
   }
 
   @override
@@ -45,9 +44,6 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
             "system": "System".tl,
             "light": "Light".tl,
             "dark": "Dark".tl,
-          },
-          onChanged: () async {
-            App.forceRebuild();
           },
         ).toSliver(),
         SelectSetting(
@@ -75,9 +71,8 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
             "blueGrey": "Blue grey".tl,
             "custom": "Custom".tl,
           },
-          onChanged: () async {
+          onChanged: () {
             setState(() {});
-            App.forceRebuild();
           },
         ).toSliver(),
         ListTile(

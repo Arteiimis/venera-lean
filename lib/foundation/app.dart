@@ -8,7 +8,6 @@ import 'package:venera/foundation/history.dart';
 import 'appdata.dart';
 import 'favorites.dart';
 import 'local.dart';
-import 'network_favorite_status.dart';
 import 'read_later.dart';
 import 'startup_trace.dart';
 
@@ -107,14 +106,9 @@ class _App {
     // race a retry while the other database handles are still opening.
     await StartupTrace.trackAsync('app.data', data.init);
     await StartupTrace.trackAsync('app.history', history.init);
-    await StartupTrace.trackAsync('app.favorites', favorites.init);
+    await StartupTrace.trackAsync('app.favorites', favorites.initForStartup);
     await StartupTrace.trackAsync('app.local', local.init);
     await StartupTrace.trackAsync('app.read_later', readLater.init);
-    StartupTrace.trackSync('app.network_favorite_status', () {
-      NetworkFavoriteStatusManager().init(
-        '${App.dataPath}/online_favorite_cache.json',
-      );
-    });
   }
 
   void closeComponents() {
@@ -124,14 +118,28 @@ class _App {
     history.close();
   }
 
-  Function? _forceRebuildHandler;
+  VoidCallback? _forceRebuildHandler;
+  VoidCallback? _rebuildTreeHandler;
 
-  void registerForceRebuild(Function handler) {
+  void registerForceRebuild(VoidCallback handler) {
     _forceRebuildHandler = handler;
   }
 
+  void registerRebuildTree(VoidCallback handler) {
+    _rebuildTreeHandler = handler;
+  }
+
+  // Theme and MaterialApp configuration reach descendants through inherited
+  // widgets, so a root-only rebuild no longer needs to dirty every element.
   void forceRebuild() {
     _forceRebuildHandler?.call();
+  }
+
+  // `.tl` reads the global App.locale and OpenCC reads settings directly, so
+  // widgets using them hold no inherited dependency; only these global toggles
+  // still need every element marked dirty.
+  void forceRebuildTree() {
+    (_rebuildTreeHandler ?? _forceRebuildHandler)?.call();
   }
 }
 

@@ -4,7 +4,7 @@ class _ImageFavoritesItem extends StatefulWidget {
   const _ImageFavoritesItem({
     super.key,
     required this.imageFavoritesComic,
-    required this.selectedImageFavorites,
+    required this.selection,
     required this.addSelected,
     required this.multiSelectMode,
     required this.finalImageFavoritesComicList,
@@ -12,7 +12,7 @@ class _ImageFavoritesItem extends StatefulWidget {
 
   final ImageFavoritesComic imageFavoritesComic;
   final Function(ImageFavorite) addSelected;
-  final Map<ImageFavorite, bool> selectedImageFavorites;
+  final _ImageFavoritesSelection selection;
   final List<ImageFavoritesComic> finalImageFavoritesComicList;
   final bool multiSelectMode;
 
@@ -193,7 +193,6 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
 
   Widget buildItem(BuildContext context, int index) {
     var image = imageFavorites[index];
-    bool isSelected = widget.selectedImageFavorites[image] ?? false;
     int curPage = image.page;
     String pageText = curPage == firstPage
         ? '@a Cover'.tlParams({"a": image.epName})
@@ -211,16 +210,22 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
         goPhotoView(image);
       },
       borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 98,
-        height: 128,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          color: isSelected
-              ? Theme.of(context).colorScheme.primaryContainer
-              : null,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: ValueListenableBuilder<bool>(
+        valueListenable: widget.selection.listenableOf(image),
+        builder: (context, isSelected, child) {
+          return Container(
+            width: 98,
+            height: 128,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primaryContainer
+                  : null,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: child,
+          );
+        },
         child: Column(
           children: [
             Container(

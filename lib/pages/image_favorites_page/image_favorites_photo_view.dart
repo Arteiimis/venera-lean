@@ -25,6 +25,19 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
 
   bool isAppBarShow = false;
 
+  late final ValueNotifier<int> _pageNotifier;
+
+  late final ValueNotifier<bool> _appBarNotifier;
+
+  final _prefetchScheduler = ReaderPrefetchScheduler(
+    maxConcurrentDownloads: 2,
+    maxConcurrentDecodes: 1,
+  );
+
+  final _completedPrefetch = <String>{};
+
+  bool _disposed = false;
+
   @override
   void initState() {
     var current = 0;
@@ -38,7 +51,122 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
     }
     currentPage = current;
     controller = PageController(initialPage: current);
+    _pageNotifier = ValueNotifier<int>(current);
+    _appBarNotifier = ValueNotifier<bool>(false);
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updatePrefetch();
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _prefetchScheduler.dispose();
+    _completedPrefetch.clear();
+    _pageNotifier.dispose();
+    _appBarNotifier.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  String _dimensionKey(ImageFavorite favorite) => ReaderImageDimensions.key(
+    imageKey: favorite.imageKey,
+    sourceKey: favorite.sourceKey,
+    cid: favorite.id,
+    eid: favorite.eid,
+    page: favorite.page,
+  );
+
+  void _updatePrefetch() {
+    if (_disposed || images.isEmpty) return;
+    final preload =
+        ((appdata.settings['preloadImageCount'] as num?)?.toInt() ?? 2).clamp(
+          1,
+          4,
+        );
+    final windowKeys = <String>{};
+    final requests = <ReaderPrefetchRequest>[];
+    final first = (currentPage - preload).clamp(0, images.length - 1);
+    final last = (currentPage + preload).clamp(0, images.length - 1);
+    for (var index = first; index <= last; index++) {
+      final provider = ImageFavoritesProvider(images[index]);
+      final key = provider.key;
+      windowKeys.add(key);
+      if (index == currentPage || _completedPrefetch.contains(key)) {
+        continue;
+      }
+      final distance = (index - currentPage).abs();
+      requests.add(
+        ReaderPrefetchRequest(
+          key: key,
+          priority: distance,
+          start: () => _startPrefetch(provider, images[index]),
+        ),
+      );
+    }
+    _completedPrefetch.removeWhere((key) => !windowKeys.contains(key));
+    _prefetchScheduler.update(decodes: requests);
+  }
+
+  ReaderPrefetchJob _startPrefetch(
+    ImageFavoritesProvider provider,
+    ImageFavorite favorite,
+  ) {
+    final completer = Completer<void>();
+    var finished = false;
+    var cancelled = false;
+    ImageStream? stream;
+    ImageStreamListener? listener;
+    void finish() {
+      if (finished) return;
+      finished = true;
+      if (!completer.isCompleted) completer.complete();
+    }
+
+    void release() {
+      final target = stream;
+      final current = listener;
+      if (target == null || current == null) return;
+      try {
+        target.removeListener(current);
+      } catch (_) {
+        // ignore: empty_catches
+      }
+    }
+
+    listener = ImageStreamListener(
+      (info, synchronous) {
+        if (cancelled) {
+          info.dispose();
+          return;
+        }
+        ReaderImageDimensions.put(
+          _dimensionKey(favorite),
+          Size(info.image.width.toDouble(), info.image.height.toDouble()),
+        );
+        if (!_disposed) _completedPrefetch.add(provider.key);
+        release();
+        WidgetsBinding.instance.addPostFrameCallback((_) => info.dispose());
+        finish();
+      },
+      onError: (Object error, StackTrace? stack) {
+        if (cancelled) return;
+        release();
+        finish();
+      },
+    );
+    stream = provider.resolve(createLocalImageConfiguration(context));
+    stream.addListener(listener);
+    return ReaderPrefetchJob(
+      done: completer.future,
+      cancel: () {
+        if (finished) return;
+        cancelled = true;
+        release();
+        finish();
+      },
+    );
   }
 
   void onPop() {
@@ -62,9 +190,8 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
       minScale: PhotoViewComputedScale.contained * 1.0,
       maxScale: PhotoViewComputedScale.covered * 10.0,
       onTapUp: (context, details, controllerValue) {
-        setState(() {
-          isAppBarShow = !isAppBarShow;
-        });
+        isAppBarShow = !isAppBarShow;
+        _appBarNotifier.value = isAppBarShow;
       },
     );
   }
@@ -130,20 +257,23 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
                 ),
                 pageController: controller,
                 onPageChanged: (index) {
-                  setState(() {
-                    currentPage = index;
-                  });
+                  currentPage = index;
+                  _pageNotifier.value = index;
+                  _updatePrefetch();
                 },
               ),
             ),
             buildPageInfo(),
-            AnimatedPositioned(
-              top: isAppBarShow ? 0 : -(context.padding.top + 52),
-              left: 0,
-              right: 0,
-              duration: AppMotion.standard(context),
-              curve: AppMotion.standardCurve,
-              child: buildAppBar(),
+            ValueListenableBuilder<bool>(
+              valueListenable: _appBarNotifier,
+              builder: (context, show, _) => AnimatedPositioned(
+                top: show ? 0 : -(context.padding.top + 52),
+                left: 0,
+                right: 0,
+                duration: AppMotion.standard(context),
+                curve: AppMotion.standardCurve,
+                child: buildAppBar(),
+              ),
             ),
           ],
         ),
@@ -152,13 +282,18 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
   }
 
   Widget buildPageInfo() {
-    var text = "${currentPage + 1}/${images.length}";
     return Positioned(
       height: 40,
       left: 0,
       right: 0,
       bottom: 0,
-      child: Center(child: StrokedText(text)),
+      child: Center(
+        child: ValueListenableBuilder<int>(
+          valueListenable: _pageNotifier,
+          builder: (context, page, _) =>
+              StrokedText("${page + 1}/${images.length}"),
+        ),
+      ),
     );
   }
 

@@ -24,7 +24,6 @@ class _ReaderImagesState extends State<_ReaderImages> {
   @override
   void dispose() {
     super.dispose();
-    ImageDownloader.cancelAllLoadingImages();
   }
 
   void _handleJumpToLastPage() {
@@ -151,7 +150,7 @@ class _ReaderImagesState extends State<_ReaderImages> {
             true;
         return _GalleryMode(
           key: Key(
-            '${reader.mode.key}_${reader.imagesPerPage}_${reader.twoPageSpread}_${reader.showSingleImageOnFirstPage()}_${reader.imageGroupingOffset}_${reader.imageGroupingAnchor}_${reader.spreadLayoutRevision}_${showComments}_$showCommentsAtEnd',
+            '${reader.mode.key}_${reader.imagesPerPage}_${reader.twoPageSpread}_${reader.showSingleImageOnFirstPage()}_${reader.imageGroupingOffset}_${reader.imageGroupingAnchor}_${showComments}_$showCommentsAtEnd',
           ),
         );
       } else {
@@ -174,14 +173,27 @@ class _GalleryModeState extends State<_GalleryMode>
     implements _ImageViewController {
   late PageController controller;
 
-  int get preCacheCount => appdata.settings["preloadImageCount"];
-
   var photoViewControllers = <int, PhotoViewController>{};
 
   final _pendingSpreadSizes = <int, Size>{};
   bool _spreadSizeUpdateScheduled = false;
   Timer? _spreadSizeRetry;
+  bool _isUserScrolling = false;
+  bool _flushDeferredForScroll = false;
   final _spreadMetadataStreams = <int, (ImageStream, ImageStreamListener)>{};
+
+  late final _ReaderPagePrefetcher _pagePrefetcher;
+
+  bool get _needsSpreadSizes =>
+      reader.imagesPerPage > 1 || reader.twoPageSpread;
+
+  List<int> _pageImageIndices(int page) {
+    if (page < 1 || page > totalPages || isChapterCommentsPage(page)) {
+      return const [];
+    }
+    final (start, end) = getPageImagesRange(page);
+    return [for (var i = start; i < end; i++) i];
+  }
 
   void _queueSpreadSize(int index, Size size) {
     if (!mounted) return;
@@ -196,6 +208,21 @@ class _GalleryModeState extends State<_GalleryMode>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _isUserScrolling = true;
+    } else if (notification is ScrollEndNotification) {
+      _isUserScrolling = false;
+      if (_flushDeferredForScroll) {
+        _flushDeferredForScroll = false;
+        _flushSpreadSizes();
+      }
+    }
+    return false;
+  }
+
   void _flushSpreadSizes() {
     if (!mounted) return;
     if (reader.isPageAnimating) {
@@ -206,6 +233,11 @@ class _GalleryModeState extends State<_GalleryMode>
       );
       return;
     }
+    if (_isUserScrolling) {
+      _flushDeferredForScroll = true;
+      return;
+    }
+    _flushDeferredForScroll = false;
     _spreadSizeUpdateScheduled = false;
     final sizes = Map<int, Size>.of(_pendingSpreadSizes);
     _pendingSpreadSizes.clear();
@@ -218,14 +250,23 @@ class _GalleryModeState extends State<_GalleryMode>
     }
   }
 
+  void _onLayoutChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     _spreadSizeRetry?.cancel();
     keyRepeatTimer?.cancel();
+    reader.layoutChangeNotifier.removeListener(_onLayoutChanged);
+    _pagePrefetcher.dispose();
     for (final (stream, listener) in _spreadMetadataStreams.values) {
       stream.removeListener(listener);
     }
     _spreadMetadataStreams.clear();
+    if (identical(reader._imageViewController, this)) {
+      reader._imageViewController = null;
+    }
     super.dispose();
   }
 
@@ -274,8 +315,18 @@ class _GalleryModeState extends State<_GalleryMode>
     reader = context.reader;
     controller = PageController(initialPage: reader.page);
     reader._imageViewController = this;
+    reader.layoutChangeNotifier.addListener(_onLayoutChanged);
+    _pagePrefetcher = _ReaderPagePrefetcher(
+      reader: reader,
+      context: context,
+      currentPage: () => reader.page,
+      maxPage: () => totalPages,
+      pageImageIndices: _pageImageIndices,
+    );
     Future.microtask(() {
+      if (!mounted) return;
       context.readerScaffold.setFloatingButton(0);
+      _pagePrefetcher.updateWindow(force: true);
     });
     super.initState();
   }
@@ -292,42 +343,12 @@ class _GalleryModeState extends State<_GalleryMode>
     return (startIndex, endIndex);
   }
 
-  void cache(int startPage) {
-    for (int i = startPage - 1; i <= startPage + preCacheCount; i++) {
-      if (i == startPage ||
-          i <= 0 ||
-          i > totalPages ||
-          isChapterCommentsPage(i)) {
-        continue;
-      }
-      _cachePage(i, i == startPage + 1 || i == startPage - 1);
-    }
-  }
-
-  void _cachePage(int page, bool shouldPreCache) {
-    if (isChapterCommentsPage(page)) return;
-    var (startIndex, endIndex) = getPageImagesRange(page);
-    final sharesScreen = endIndex - startIndex > 1;
-    for (int i = startIndex; i < endIndex; i++) {
-      if (shouldPreCache) {
-        // Images that share a screen are positioned by their aspect ratio, so
-        // resolve it while the page is still off screen: the first frame after
-        // a page turn is then already the final layout.
-        _resolveImageSize(i);
-        if (!sharesScreen) _precacheImage(i + 1, context);
-      } else {
-        _preDownloadImage(i + 1, context);
-      }
-    }
-  }
-
   void _resolveImageSize(int index) {
+    if (!_needsSpreadSizes) return;
     if (reader.spreadImageSizes.containsKey(index)) return;
     if (_spreadMetadataStreams.containsKey(index)) return;
-    final stream = _createImageProvider(
-      index + 1,
-      context,
-    ).resolve(createLocalImageConfiguration(context));
+    final provider = _createImageProvider(index + 1, context);
+    final stream = provider.resolve(createLocalImageConfiguration(context));
     late final ImageStreamListener listener;
     void release() {
       if (_spreadMetadataStreams[index]?.$2 != listener) return;
@@ -336,10 +357,14 @@ class _GalleryModeState extends State<_GalleryMode>
     }
 
     listener = ImageStreamListener((info, synchronous) {
-      _queueSpreadSize(
-        index,
-        Size(info.image.width.toDouble(), info.image.height.toDouble()),
+      final size = Size(
+        info.image.width.toDouble(),
+        info.image.height.toDouble(),
       );
+      if (provider is ReaderImageProvider) {
+        ReaderImageDimensions.put(ReaderImageDimensions.keyFor(provider), size);
+      }
+      _queueSpreadSize(index, size);
       SchedulerBinding.instance.addPostFrameCallback((_) {
         info.dispose();
         release();
@@ -389,139 +414,141 @@ class _GalleryModeState extends State<_GalleryMode>
               }
             }
           },
-          child: PhotoViewGallery.builder(
-            backgroundDecoration: BoxDecoration(
-              color: readerBackgroundColor(
-                context,
-                reader.cid,
-                reader.type.sourceKey,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onScrollNotification,
+            child: PhotoViewGallery.builder(
+              backgroundDecoration: BoxDecoration(
+                color: readerBackgroundColor(
+                  context,
+                  reader.cid,
+                  reader.type.sourceKey,
+                ),
               ),
-            ),
-            reverse: reader.mode == ReaderMode.galleryRightToLeft,
-            scrollDirection: reader.mode == ReaderMode.galleryTopToBottom
-                ? Axis.vertical
-                : Axis.horizontal,
-            itemCount: totalPages + 2,
-            builder: (BuildContext context, int index) {
-              if (index == 0 || index == totalPages + 1) {
-                return PhotoViewGalleryPageOptions.customChild(
-                  child: const SizedBox(),
-                );
-              } else if (isChapterCommentsPage(index)) {
-                return PhotoViewGalleryPageOptions.customChild(
-                  child: _buildChapterCommentsPage(),
-                );
-              } else {
-                var (startIndex, endIndex) = getPageImagesRange(index);
-                List<String> pageImages = reader.images!.sublist(
-                  startIndex,
-                  endIndex,
-                );
-
-                cache(index);
-                for (var i = startIndex; i < endIndex; i++) {
-                  _resolveImageSize(i);
-                }
-
-                photoViewControllers[index] ??= PhotoViewController();
-
-                if (pageImages.isEmpty) {
+              reverse: reader.mode == ReaderMode.galleryRightToLeft,
+              scrollDirection: reader.mode == ReaderMode.galleryTopToBottom
+                  ? Axis.vertical
+                  : Axis.horizontal,
+              itemCount: totalPages + 2,
+              builder: (BuildContext context, int index) {
+                if (index == 0 || index == totalPages + 1) {
                   return PhotoViewGalleryPageOptions.customChild(
                     child: const SizedBox(),
                   );
-                }
+                } else if (isChapterCommentsPage(index)) {
+                  return PhotoViewGalleryPageOptions.customChild(
+                    child: _buildChapterCommentsPage(),
+                  );
+                } else {
+                  var (startIndex, endIndex) = getPageImagesRange(index);
+                  List<String> pageImages = reader.images!.sublist(
+                    startIndex,
+                    endIndex,
+                  );
 
-                if (reader.imagesPerPage == 1 ||
-                    (pageImages.length == 1 && !reader.twoPageSpread)) {
-                  return PhotoViewGalleryPageOptions(
-                    filterQuality: FilterQuality.medium,
+                  if (_needsSpreadSizes) {
+                    for (var i = startIndex; i < endIndex; i++) {
+                      _resolveImageSize(i);
+                    }
+                    // The adjacent screen is the one a page turn lands on; its
+                    // aspect ratios must be known before it becomes current.
+                    if (index == reader.page) {
+                      for (final neighbor in [index + 1, index - 1]) {
+                        if (neighbor < 1 ||
+                            neighbor > totalPages ||
+                            isChapterCommentsPage(neighbor)) {
+                          continue;
+                        }
+                        final (start, end) = getPageImagesRange(neighbor);
+                        for (var i = start; i < end; i++) {
+                          _resolveImageSize(i);
+                        }
+                      }
+                    }
+                  }
+
+                  photoViewControllers[index] ??= PhotoViewController();
+
+                  if (pageImages.isEmpty) {
+                    return PhotoViewGalleryPageOptions.customChild(
+                      child: const SizedBox(),
+                    );
+                  }
+
+                  if (reader.imagesPerPage == 1 ||
+                      (pageImages.length == 1 && !reader.twoPageSpread)) {
+                    return PhotoViewGalleryPageOptions(
+                      filterQuality: FilterQuality.medium,
+                      controller: photoViewControllers[index],
+                      imageProvider: _createImageProviderFromKey(
+                        pageImages[0],
+                        context,
+                        startIndex + 1,
+                      ),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, error, s, retry) {
+                        return NetworkError(
+                          message: error.toString(),
+                          retry: retry,
+                        );
+                      },
+                    );
+                  }
+
+                  return PhotoViewGalleryPageOptions.customChild(
+                    childSize: viewportSize,
                     controller: photoViewControllers[index],
-                    imageProvider: _createImageProviderFromKey(
-                      pageImages[0],
-                      context,
-                      startIndex + 1,
+                    minScale: PhotoViewComputedScale.contained * 1.0,
+                    maxScale: PhotoViewComputedScale.covered * 10.0,
+                    child: buildPageImages(
+                      pageImages,
+                      startIndex,
+                      singleCover:
+                          index == 1 && reader.imageLayout.firstPageCount == 1,
                     ),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, error, s, retry) {
-                      return NetworkError(
-                        message: error.toString(),
-                        retry: retry,
-                      );
-                    },
                   );
                 }
-
-                return PhotoViewGalleryPageOptions.customChild(
-                  childSize: viewportSize,
-                  controller: photoViewControllers[index],
-                  minScale: PhotoViewComputedScale.contained * 1.0,
-                  maxScale: PhotoViewComputedScale.covered * 10.0,
-                  child: buildPageImages(
-                    pageImages,
-                    startIndex,
-                    singleCover:
-                        index == 1 && reader.imageLayout.firstPageCount == 1,
-                  ),
-                );
-              }
-            },
-            pageController: controller,
-            loadingBuilder: (context, event) {
-              return PhotoView.customChild(
-                childSize: viewportSize,
-                initialScale: PhotoViewComputedScale.contained,
-                minScale: PhotoViewComputedScale.contained * 1.0,
-                maxScale: PhotoViewComputedScale.covered * 10.0,
-                backgroundDecoration: BoxDecoration(
-                  color: readerBackgroundColor(
+              },
+              pageController: controller,
+              loadingBuilder: (context, event) {
+                return _GalleryLoadingPlaceholder(
+                  viewportSize: viewportSize,
+                  backgroundColor: readerBackgroundColor(
                     context,
                     reader.cid,
                     reader.type.sourceKey,
                   ),
-                ),
-                child: Center(
-                  child: SizedBox(
-                    width: 20.0,
-                    height: 20.0,
-                    child: CircularProgressIndicator(
-                      backgroundColor: readerBackgroundColor(
-                        context,
-                        reader.cid,
-                        reader.type.sourceKey,
-                      ),
-                      value: event == null || event.expectedTotalBytes == null
-                          ? null
-                          : event.cumulativeBytesLoaded /
-                                event.expectedTotalBytes!,
-                    ),
-                  ),
-                ),
-              );
-            },
-            onPageChanged: (i) {
-              if (i == 0) {
-                if (reader.isFirstChapterOfGroup ||
-                    !reader.toPrevChapter(toLastPage: true)) {
-                  controller.jumpToPage(1);
+                  progress: event == null || event.expectedTotalBytes == null
+                      ? null
+                      : event.cumulativeBytesLoaded / event.expectedTotalBytes!,
+                );
+              },
+              onPageChanged: (i) {
+                if (i == 0) {
+                  if (reader.isFirstChapterOfGroup ||
+                      !reader.toPrevChapter(toLastPage: true)) {
+                    controller.jumpToPage(1);
+                  }
+                } else if (i == totalPages + 1) {
+                  if (reader.isLastChapterOfGroup || !reader.toNextChapter()) {
+                    controller.jumpToPage(totalPages);
+                  }
+                } else {
+                  reader.setPage(i);
+                  context.readerScaffold.notifyPageChanged();
+                  if (isChapterCommentsPage(i) &&
+                      context.readerScaffold.isOpen) {
+                    context.readerScaffold.openOrClose();
+                  }
                 }
-              } else if (i == totalPages + 1) {
-                if (reader.isLastChapterOfGroup || !reader.toNextChapter()) {
-                  controller.jumpToPage(totalPages);
+                _pagePrefetcher.updateWindow();
+                var keys = photoViewControllers.keys.toList();
+                for (var key in keys) {
+                  if (key != i) {
+                    photoViewControllers.remove(key);
+                  }
                 }
-              } else {
-                reader.setPage(i);
-                context.readerScaffold.update();
-                if (isChapterCommentsPage(i) && context.readerScaffold.isOpen) {
-                  context.readerScaffold.openOrClose();
-                }
-              }
-              var keys = photoViewControllers.keys.toList();
-              for (var key in keys) {
-                if (key != i) {
-                  photoViewControllers.remove(key);
-                }
-              }
-            },
+              },
+            ),
           ),
         );
       },
@@ -916,10 +943,6 @@ class _ContinuousModeState extends State<_ContinuousMode>
   var fingers = 0;
   bool disableScroll = false;
 
-  late List<bool> cached;
-
-  int get preCacheCount => appdata.settings["preloadImageCount"];
-
   /// Whether the user was scrolling the page.
   /// The gesture detector has a delay to detect tap event.
   /// To handle the tap event, we need to know if the user was scrolling before the delay.
@@ -1027,6 +1050,8 @@ class _ContinuousModeState extends State<_ContinuousMode>
     });
   }
 
+  late final _ReaderPagePrefetcher _pagePrefetcher;
+
   @override
   void initState() {
     reader = context.reader;
@@ -1034,11 +1059,17 @@ class _ContinuousModeState extends State<_ContinuousMode>
     reader._alignContinuousChapterEnd = false;
     reader._imageViewController = this;
     itemPositionsListener.itemPositions.addListener(onPositionChanged);
-    cached = List.filled(reader.maxPage + 2, false);
-    Future.delayed(
-      const Duration(milliseconds: 100),
-      () => cacheImages(reader.page),
+    _pagePrefetcher = _ReaderPagePrefetcher(
+      reader: reader,
+      context: context,
+      currentPage: () => reader.page,
+      maxPage: () => reader.maxPage,
+      pageImageIndices: (page) =>
+          page >= 1 && page <= reader.maxPage ? [page - 1] : const [],
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _pagePrefetcher.updateWindow(force: true);
+    });
     super.initState();
   }
 
@@ -1065,6 +1096,11 @@ class _ContinuousModeState extends State<_ContinuousMode>
   @override
   void dispose() {
     itemPositionsListener.itemPositions.removeListener(onPositionChanged);
+    _scrollController?.removeListener(onScroll);
+    _pagePrefetcher.dispose();
+    if (identical(reader._imageViewController, this)) {
+      reader._imageViewController = null;
+    }
     super.dispose();
   }
 
@@ -1081,9 +1117,9 @@ class _ContinuousModeState extends State<_ContinuousMode>
     page = page.clamp(1, reader.maxPage);
     if (page != reader.page) {
       reader.setPage(page);
-      context.readerScaffold.update();
+      context.readerScaffold.notifyPageChanged();
+      cacheImages(page);
     }
-    cacheImages(page);
   }
 
   double? _futurePosition;
@@ -1162,12 +1198,7 @@ class _ContinuousModeState extends State<_ContinuousMode>
   }
 
   void cacheImages(int current) {
-    for (int i = current + 1; i <= current + preCacheCount; i++) {
-      if (i <= reader.maxPage && !cached[i]) {
-        _preDownloadImage(i, context);
-        cached[i] = true;
-      }
-    }
+    _pagePrefetcher.updateWindow();
   }
 
   void onScroll() {
@@ -1678,51 +1709,36 @@ Offset _longPressZoomOffset(_ReaderState reader, Offset location) {
   return Offset(size.width / 2 - location.dx, size.height / 2 - location.dy);
 }
 
-ImageProvider _createImageProviderFromKey(
+ReaderImageProvider _readerImageProvider(
+  _ReaderState reader,
   String imageKey,
-  BuildContext context,
   int page,
 ) {
-  var reader = context.reader;
   return ReaderImageProvider(
     imageKey,
     reader.type.comicSource?.key,
     reader.cid,
     reader.eid,
     page,
-    enableResize: reader.mode.isContinuous,
+    enableResize: true,
+    maxDecodedPixels: reader.mode.isGallery
+        ? BaseImageProvider.galleryReaderPixelBudget
+        : null,
   );
+}
+
+ImageProvider _createImageProviderFromKey(
+  String imageKey,
+  BuildContext context,
+  int page,
+) {
+  return _readerImageProvider(context.reader, imageKey, page);
 }
 
 ImageProvider _createImageProvider(int page, BuildContext context) {
   var reader = context.reader;
   var imageKey = reader.images![page - 1];
   return _createImageProviderFromKey(imageKey, context, page);
-}
-
-void _precacheImage(int page, BuildContext context) {
-  if (page <= 0 || page > context.reader.images!.length) {
-    return;
-  }
-  precacheImage(_createImageProvider(page, context), context);
-}
-
-void _preDownloadImage(int page, BuildContext context) {
-  if (page <= 0 || page > context.reader.images!.length) {
-    return;
-  }
-  var reader = context.reader;
-  var imageKey = reader.images![page - 1];
-  if (imageKey.startsWith("file://")) {
-    // Local pages are already on disk; decode them in the background instead
-    // of skipping the prefetch slot as there is no download to start.
-    _precacheImage(page, context);
-    return;
-  }
-  var cid = reader.cid;
-  var eid = reader.eid;
-  var sourceKey = reader.type.comicSource?.key;
-  ImageDownloader.loadComicImage(imageKey, sourceKey, cid, eid);
 }
 
 class _SwipeChangeChapterProgress extends StatefulWidget {
@@ -1860,4 +1876,78 @@ class _ProgressPainter extends CustomPainter {
         oldDelegate.backgroundColor != backgroundColor ||
         oldDelegate.color != color;
   }
+}
+
+class _GalleryLoadingPlaceholder extends StatefulWidget {
+  const _GalleryLoadingPlaceholder({
+    required this.viewportSize,
+    required this.backgroundColor,
+    required this.progress,
+  });
+
+  final Size viewportSize;
+
+  final Color backgroundColor;
+
+  final double? progress;
+
+  @override
+  State<_GalleryLoadingPlaceholder> createState() =>
+      _GalleryLoadingPlaceholderState();
+}
+
+class _GalleryLoadingPlaceholderState
+    extends State<_GalleryLoadingPlaceholder> {
+  late final ValueNotifier<double?> _progress;
+
+  late Widget _photoView;
+
+  @override
+  void initState() {
+    super.initState();
+    _progress = ValueNotifier<double?>(widget.progress);
+    _photoView = _buildPhotoView();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GalleryLoadingPlaceholder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _progress.value = widget.progress;
+    if (oldWidget.viewportSize != widget.viewportSize ||
+        oldWidget.backgroundColor != widget.backgroundColor) {
+      _photoView = _buildPhotoView();
+    }
+  }
+
+  Widget _buildPhotoView() {
+    return PhotoView.customChild(
+      childSize: widget.viewportSize,
+      initialScale: PhotoViewComputedScale.contained,
+      minScale: PhotoViewComputedScale.contained * 1.0,
+      maxScale: PhotoViewComputedScale.covered * 10.0,
+      backgroundDecoration: BoxDecoration(color: widget.backgroundColor),
+      child: Center(
+        child: SizedBox(
+          width: 20.0,
+          height: 20.0,
+          child: ValueListenableBuilder<double?>(
+            valueListenable: _progress,
+            builder: (context, value, _) => CircularProgressIndicator(
+              backgroundColor: widget.backgroundColor,
+              value: value,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _photoView;
 }

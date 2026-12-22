@@ -275,11 +275,11 @@ class LocalManager with ChangeNotifier {
 
   Directory get directory => Directory(path);
 
-  void _checkNoMedia() {
+  Future<void> _checkNoMedia() async {
     if (App.isAndroid) {
-      var file = File(FilePath.join(path, '.nomedia'));
-      if (!file.existsSync()) {
-        file.createSync();
+      final file = File(FilePath.join(path, '.nomedia'));
+      if (!await file.exists()) {
+        await file.create();
       }
     }
   }
@@ -363,8 +363,8 @@ class LocalManager with ChangeNotifier {
   Future<void> _checkPathValidation() async {
     var testFile = File(FilePath.join(path, 'venera_test'));
     try {
-      testFile.createSync();
-      testFile.deleteSync();
+      await testFile.create();
+      await testFile.delete();
     } catch (e) {
       if (path.startsWith('android://')) {
         Log.error("IO", "SAF storage unavailable; keeping configured path: $e");
@@ -477,11 +477,11 @@ class LocalManager with ChangeNotifier {
         'UPDATE comics SET size_bytes = NULL, size_checked_at = NULL;',
       );
     }
-    if (File(FilePath.join(App.dataPath, 'local_path')).existsSync()) {
-      final pathFile = File(FilePath.join(App.dataPath, 'local_path'));
-      path = pathFile.readAsStringSync().trim();
+    final pathFile = File(FilePath.join(App.dataPath, 'local_path'));
+    if (await pathFile.exists()) {
+      path = (await pathFile.readAsString()).trim();
       if (path.isEmpty ||
-          (!path.startsWith('android://') && !directory.existsSync())) {
+          (!path.startsWith('android://') && !await directory.exists())) {
         path = await findDefaultPath();
         await _persistPath();
       }
@@ -490,7 +490,7 @@ class LocalManager with ChangeNotifier {
       await _persistPath();
     }
     try {
-      if (!directory.existsSync()) {
+      if (!await directory.exists()) {
         await directory.create();
       }
     } catch (e, s) {
@@ -498,7 +498,7 @@ class LocalManager with ChangeNotifier {
     }
     await _checkPathValidation();
     try {
-      _checkNoMedia();
+      await _checkNoMedia();
     } catch (e, s) {
       Log.error("IO", "Failed to create .nomedia: $e", s);
     }

@@ -10,6 +10,7 @@ import 'package:venera/utils/image_extensions.dart';
 
 void main() {
   final fixture = File('test/fixtures/tiny.jxl').readAsBytesSync();
+  tearDownAll(shutdownImageCodecWorkers);
 
   test('recognises the JXL signatures', () {
     expect(detectFileType(fixture).mime, 'image/jxl');

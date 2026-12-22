@@ -158,15 +158,16 @@ class ComicTile extends StatelessWidget {
         ? _buildDetailedMode(context, badgeOnCover ? badge : null)
         : _buildBriefMode(context);
 
-    // Tile-sized summary instead of the full history row: the badge only needs
-    // page and maxPage, and this keeps the per-build work out of the database.
-    var historyBadge = appdata.settings['showHistoryStatusOnTile']
-        ? HistoryManager().badge(comic.id, ComicType(comic.sourceKey.hashCode))
-        : null;
-
-    if (historyBadge == null) {
+    if (appdata.settings['showHistoryStatusOnTile'] != true) {
       return child;
     }
+
+    // Tile-sized summary instead of the full history row: the badge only needs
+    // page and maxPage, and this keeps the per-build work out of the database.
+    final historyBadge = HistoryManager().badgeListenable(
+      comic.id,
+      ComicType(comic.sourceKey.hashCode),
+    );
 
     return Stack(
       children: [
@@ -174,22 +175,28 @@ class ComicTile extends StatelessWidget {
         Positioned(
           left: type == 'detailed' ? 16 : 6,
           top: 8,
-          child: Container(
-            height: 24,
-            constraints: const BoxConstraints(minWidth: 24),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: Colors.blue.toOpacity(0.9),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: CustomPaint(
-              painter: _ReadingHistoryPainter(
-                // Legacy rows may still store page 0.
-                historyBadge.page == 0 ? 1 : historyBadge.page,
-                historyBadge.maxPage,
-              ),
-            ),
+          child: ValueListenableBuilder<HistoryBadge?>(
+            valueListenable: historyBadge,
+            builder: (context, badge, _) {
+              if (badge == null) return const SizedBox.shrink();
+              return Container(
+                height: 24,
+                constraints: const BoxConstraints(minWidth: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: Colors.blue.toOpacity(0.9),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: CustomPaint(
+                  painter: _ReadingHistoryPainter(
+                    // Legacy rows may still store page 0.
+                    badge.page == 0 ? 1 : badge.page,
+                    badge.maxPage,
+                  ),
+                ),
+              );
+            },
           ),
         ),
       ],
@@ -1363,18 +1370,11 @@ class _SliverGridComicsState extends State<SliverGridComics> {
   @override
   void initState() {
     _updateComics();
-    HistoryManager().addListener(update);
     super.initState();
   }
 
-  @override
-  void dispose() {
-    HistoryManager().removeListener(update);
-    super.dispose();
-  }
-
   void update() {
-    setState(_updateComics);
+    if (mounted) setState(_updateComics);
   }
 
   @override

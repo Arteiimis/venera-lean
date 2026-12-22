@@ -80,14 +80,15 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   @override
   History? history;
 
-  bool showAppbarTitle = false;
+  final ValueNotifier<bool> _showAppbarTitle = ValueNotifier(false);
 
   var scrollController = ScrollController();
 
   bool isDownloaded = false;
 
-  bool showFAB = false;
+  final ValueNotifier<bool> _showFAB = ValueNotifier(false);
   bool _openedLinkPage = false;
+  bool _favoriteFoldersRequested = false;
 
   @override
   void onReadEnd() {
@@ -143,6 +144,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   @override
   void dispose() {
     scrollController.removeListener(onScroll);
+    _showFAB.dispose();
+    _showAppbarTitle.dispose();
     super.dispose();
   }
 
@@ -157,28 +160,12 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   String get cover => comic.cover;
 
   void onScroll() {
+    if (!scrollController.hasClients) return;
     var offset =
         scrollController.position.pixels -
         scrollController.position.minScrollExtent;
-    var showFAB = offset > 0;
-    if (showFAB != this.showFAB) {
-      setState(() {
-        this.showFAB = showFAB;
-      });
-    }
-    if (offset > 100) {
-      if (!showAppbarTitle) {
-        setState(() {
-          showAppbarTitle = true;
-        });
-      }
-    } else {
-      if (showAppbarTitle) {
-        setState(() {
-          showAppbarTitle = false;
-        });
-      }
-    }
+    _showFAB.value = offset > 0;
+    _showAppbarTitle.value = offset > 100;
   }
 
   var isFirst = true;
@@ -186,18 +173,21 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   @override
   Widget buildContent(BuildContext context, ComicDetails data) {
     return Scaffold(
-      floatingActionButton: showFAB
-          ? FloatingActionButton(
-              onPressed: () {
-                scrollController.animateTo(
-                  0,
-                  duration: AppMotion.standard(context),
-                  curve: AppMotion.standardCurve,
-                );
-              },
-              child: const Icon(Icons.arrow_upward),
-            )
-          : null,
+      floatingActionButton: ValueListenableBuilder<bool>(
+        valueListenable: _showFAB,
+        builder: (context, show, _) => show
+            ? FloatingActionButton(
+                onPressed: () {
+                  scrollController.animateTo(
+                    0,
+                    duration: AppMotion.standard(context),
+                    curve: AppMotion.standardCurve,
+                  );
+                },
+                child: const Icon(Icons.arrow_upward),
+              )
+            : const SizedBox.shrink(),
+      ),
       body: SmoothCustomScrollView(
         controller: scrollController,
         slivers: [
@@ -269,26 +259,24 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   Future<void> onDataLoaded() async {
     isLiked = comic.isLiked ?? false;
     isFavorite = comic.isFavorite ?? false;
-    void cacheFavorite(bool favorite) => NetworkFavoriteStatusManager()
-        .setFavorite(widget.sourceKey, comic.id, favorite);
-    if (comic.isFavorite == true) cacheFavorite(true);
-    if (comic.isFavorite == null &&
+    if (comic.isFavorite == true) {
+      NetworkFavoriteStatusManager().setFavorite(
+        widget.sourceKey,
+        comic.id,
+        true,
+      );
+    } else if (comic.isFavorite == null &&
         comicSource.favoriteData?.loadFolders != null &&
         comicSource.isLogged) {
-      var res = await comicSource.favoriteData!.loadFolders!(comic.id);
-      if (!mounted) return;
-      if (!res.error && res.subData is List) {
-        final favorited = List<String>.from(res.subData as List);
-        isFavorite = favorited.isNotEmpty;
-        _loadedFolders = res.data;
-        _loadedFavorited = favorited;
-        cacheFavorite(isFavorite);
-        update();
-      }
+      _loadFavoriteFoldersAfterFrame();
     } else if (comic.isFavorite == false &&
         comicSource.favoriteData != null &&
         comicSource.isLogged) {
-      cacheFavorite(false);
+      NetworkFavoriteStatusManager().setFavorite(
+        widget.sourceKey,
+        comic.id,
+        false,
+      );
     }
     if (comic.chapters == null) {
       isDownloaded = LocalManager().isDownloaded(comic.id, comic.comicType, 0);
@@ -303,12 +291,42 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     }
   }
 
+  // loadFolders runs source JS/network; awaiting it here keeps the skeleton up
+  // past the first content frame, so collect favorite folders afterwards.
+  void _loadFavoriteFoldersAfterFrame() {
+    if (_favoriteFoldersRequested) return;
+    _favoriteFoldersRequested = true;
+    final loadFolders = comicSource.favoriteData!.loadFolders!;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      var res = await loadFolders(comic.id);
+      if (!mounted) return;
+      if (!res.error && res.subData is List) {
+        final favorited = List<String>.from(res.subData as List);
+        isFavorite = favorited.isNotEmpty;
+        _loadedFolders = res.data;
+        _loadedFavorited = favorited;
+        NetworkFavoriteStatusManager().setFavorite(
+          widget.sourceKey,
+          comic.id,
+          isFavorite,
+        );
+        update();
+      }
+    });
+  }
+
   Iterable<Widget> buildTitle() sync* {
+    final titleDuration = AppMotion.micro(context);
     yield SliverAppbar(
-      title: AnimatedOpacity(
-        opacity: showAppbarTitle ? 1.0 : 0.0,
-        duration: AppMotion.micro(context),
-        curve: AppMotion.microCurve,
+      title: ValueListenableBuilder<bool>(
+        valueListenable: _showAppbarTitle,
+        builder: (context, show, child) => AnimatedOpacity(
+          opacity: show ? 1.0 : 0.0,
+          duration: titleDuration,
+          curve: AppMotion.microCurve,
+          child: child,
+        ),
         child: Text(comic.title.displayText),
       ),
       actions: [

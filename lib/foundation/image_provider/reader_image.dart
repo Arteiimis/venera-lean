@@ -19,6 +19,7 @@ class ReaderImageProvider
     this.eid,
     this.page, {
     this.enableResize = false,
+    this.maxDecodedPixels,
   });
 
   final String imageKey;
@@ -33,6 +34,18 @@ class ReaderImageProvider
 
   @override
   final bool enableResize;
+
+  /// Gallery pages stay sharp under zoom with
+  /// [BaseImageProvider.galleryReaderPixelBudget]; continuous pages keep the
+  /// default page and extreme-ratio budgets.
+  final int? maxDecodedPixels;
+
+  @override
+  int get maxDecodedPixel => maxDecodedPixels ?? super.maxDecodedPixel;
+
+  @override
+  int get maxExtremeRatioPixelBudget =>
+      maxDecodedPixels ?? super.maxExtremeRatioPixelBudget;
 
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
@@ -154,5 +167,6 @@ class ReaderImageProvider
   String get diskCacheKey => "$imageKey@$sourceKey@$cid@$eid";
 
   @override
-  String get key => "$imageKey@$sourceKey@$cid@$eid@$page@$enableResize";
+  String get key =>
+      "$imageKey@$sourceKey@$cid@$eid@$page@$enableResize@${maxDecodedPixels ?? 0}";
 }

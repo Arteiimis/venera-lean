@@ -99,9 +99,18 @@ class _HomeSectionCard extends StatelessWidget {
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
+  static final Listenable _settings = appdata.settings.listenKeys(const [
+    'homeLayout',
+    'comicDisplayMode',
+    'comicTileScale',
+    'showHistoryStatusOnTile',
+    'showFavoriteStatusOnTile',
+    'showOnlineFavoriteStatusOnTile',
+  ]);
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: appdata.settings,
+    listenable: _settings,
     builder: (context, _) =>
         ContentLayout(builder: (context, size) => _buildHome(context, size)),
   );

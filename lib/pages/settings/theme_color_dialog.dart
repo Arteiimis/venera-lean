@@ -13,6 +13,10 @@ class ThemeColorDialog extends StatefulWidget {
 
 class _ThemeColorDialogState extends State<ThemeColorDialog> {
   late Color color = widget.initialColor;
+  late Color previewColor = widget.initialColor;
+  Color? _previewSeed;
+  Brightness? _previewBrightness;
+  ColorScheme? _previewScheme;
   late final text = TextEditingController(text: themeColorHex(color));
   bool valid = true;
 
@@ -20,6 +24,20 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
   void dispose() {
     text.dispose();
     super.dispose();
+  }
+
+  ColorScheme _preview(Brightness brightness) {
+    if (_previewScheme != null &&
+        _previewSeed == previewColor &&
+        _previewBrightness == brightness) {
+      return _previewScheme!;
+    }
+    _previewSeed = previewColor;
+    _previewBrightness = brightness;
+    return _previewScheme = ColorScheme.fromSeed(
+      seedColor: previewColor,
+      brightness: brightness,
+    );
   }
 
   void setChannel(int shift, double value) {
@@ -34,10 +52,7 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = ColorScheme.fromSeed(
-      seedColor: color,
-      brightness: Theme.of(context).brightness,
-    );
+    final preview = _preview(Theme.of(context).brightness);
     return AlertDialog(
       title: Text('Custom theme color'.tl),
       content: SizedBox(
@@ -85,7 +100,10 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
                   onChanged: (value) => setState(() {
                     final parsed = parseThemeHex(value);
                     valid = parsed != null;
-                    if (parsed != null) color = parsed;
+                    if (parsed != null) {
+                      color = parsed;
+                      previewColor = parsed;
+                    }
                   }),
                 ),
                 const SizedBox(height: 8),
@@ -101,6 +119,8 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
                           divisions: 255,
                           label: '${(color.toARGB32() >> channel.$2) & 255}',
                           onChanged: (value) => setChannel(channel.$2, value),
+                          onChangeEnd: (_) =>
+                              setState(() => previewColor = color),
                         ),
                       ),
                       SizedBox(

@@ -20,6 +20,8 @@ class AggregatedSearchPage extends StatefulWidget {
 }
 
 class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
+  static const _keepAliveSourceLimit = 8;
+
   late final List<ComicSource> sources;
 
   late final SearchBarController controller;
@@ -81,6 +83,7 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
               key: ValueKey(source.key),
               source: source,
               keyword: _keyword,
+              keepAlive: index < _keepAliveSourceLimit,
             );
           }, childCount: sources.length),
         ),
@@ -93,12 +96,15 @@ class _SliverSearchResult extends StatefulWidget {
   const _SliverSearchResult({
     required this.source,
     required this.keyword,
+    required this.keepAlive,
     super.key,
   });
 
   final ComicSource source;
 
   final String keyword;
+
+  final bool keepAlive;
 
   @override
   State<_SliverSearchResult> createState() => _SliverSearchResultState();
@@ -255,9 +261,11 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
           else
             SizedBox(
               height: _kComicHeight,
-              child: ListView(
+              child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                children: [for (var c in comics!) buildComic(c)],
+                scrollCacheExtent: ScrollCacheExtent.pixels(_comicWidth * 2),
+                itemCount: comics!.length,
+                itemBuilder: (context, index) => buildComic(comics![index]),
               ),
             ),
         ],
@@ -266,5 +274,5 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
   }
 
   @override
-  bool get wantKeepAlive => true;
+  bool get wantKeepAlive => widget.keepAlive;
 }

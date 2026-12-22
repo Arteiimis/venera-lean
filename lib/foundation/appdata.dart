@@ -577,10 +577,30 @@ final appdata = Appdata._create();
 class Settings with ChangeNotifier {
   Settings._create();
 
+  final Map<String, _SettingsKeyNotifier> _keyNotifiers = {};
+
+  _SettingsKeyNotifier _keyNotifier(String key) =>
+      _keyNotifiers.putIfAbsent(key, _SettingsKeyNotifier.new);
+
+  ValueListenable<T> listen<T>(String key) => _KeyListenable<T>(this, key);
+
+  Listenable listenKeys(Iterable<String> keys) =>
+      Listenable.merge([for (final key in keys.toSet()) _keyNotifier(key)]);
+
+  void _notifyKeyChanged(String key) {
+    _keyNotifiers[key]?.notifyListeners();
+  }
+
   void _restoreSnapshot(Map<String, dynamic> snapshot) {
+    final previous = Map<String, dynamic>.from(_data);
     _data
       ..clear()
       ..addAll(snapshot);
+    for (final key in {...previous.keys, ...snapshot.keys}) {
+      if (!_settingsValueEquals(previous[key], snapshot[key])) {
+        _notifyKeyChanged(key);
+      }
+    }
     notifyListeners();
   }
 
@@ -681,14 +701,21 @@ class Settings with ChangeNotifier {
   }
 
   operator []=(String key, dynamic value) {
+    final previous = _data[key];
     _data[key] = value;
     if (key != "dataVersion") {
+      if (!_settingsValueEquals(previous, value)) {
+        _notifyKeyChanged(key);
+      }
       notifyListeners();
     }
   }
 
   void remove(String key) {
-    if (_data.remove(key) != null) notifyListeners();
+    if (_data.remove(key) != null) {
+      _notifyKeyChanged(key);
+      notifyListeners();
+    }
   }
 
   void setEnabledComicSpecificSettings(
@@ -788,6 +815,50 @@ class Settings with ChangeNotifier {
   String toString() {
     return _data.toString();
   }
+}
+
+class _SettingsKeyNotifier extends ChangeNotifier {}
+
+class _KeyListenable<T> implements ValueListenable<T> {
+  _KeyListenable(this._settings, this._key);
+
+  final Settings _settings;
+  final String _key;
+
+  @override
+  T get value => _settings[_key] as T;
+
+  @override
+  void addListener(VoidCallback listener) {
+    _settings._keyNotifier(_key).addListener(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    _settings._keyNotifier(_key).removeListener(listener);
+  }
+}
+
+bool _settingsValueEquals(Object? a, Object? b) {
+  if (identical(a, b)) return a is! Map && a is! List;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (!b.containsKey(entry.key) ||
+          !_settingsValueEquals(entry.value, b[entry.key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_settingsValueEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
 }
 
 const defaultCustomImageProcessing = '''

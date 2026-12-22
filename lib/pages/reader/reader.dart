@@ -1,8 +1,10 @@
 library;
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -25,6 +27,7 @@ import 'package:venera/foundation/consts.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/global_state.dart';
 import 'package:venera/foundation/history.dart';
+import 'package:venera/foundation/image_provider/base_image_provider.dart';
 import 'package:venera/foundation/image_provider/reader_image.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/read_later.dart';
@@ -69,6 +72,10 @@ part 'loading.dart';
 part 'chapters.dart';
 
 part 'chapter_comments.dart';
+
+part 'image_dimensions.dart';
+
+part 'image_prefetch.dart';
 
 extension _ReaderContext on BuildContext {
   _ReaderState get reader => findAncestorStateOfType<_ReaderState>()!;
@@ -119,8 +126,30 @@ class Reader extends StatefulWidget {
 class _ReaderState extends State<Reader>
     with _ReaderLocation, _ReaderWindow, _VolumeListener, _ImagePerPageHandler {
   @override
+  final ValueNotifier<int> pageChangeNotifier = ValueNotifier(0);
+
+  @override
+  final ValueNotifier<int> pageAnimationNotifier = ValueNotifier(0);
+
+  @override
+  final ValueNotifier<int> chromeChangeNotifier = ValueNotifier(0);
+
+  @override
+  final ValueNotifier<int> layoutChangeNotifier = ValueNotifier(0);
+
+  final ValueNotifier<int> whiteRefreshOverlayNotifier = ValueNotifier(0);
+
+  final ValueNotifier<int> autoPageTurnIndicatorNotifier = ValueNotifier(0);
+
+  OverlayEntry? _overlayEntry;
+
+  /// Page turns and animation start/end must not rebuild this overlay entry;
+  /// only chapter, mode, and settings changes mark it dirty.
+  @override
   void update() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    _checkImagesPerPageChange();
+    _overlayEntry?.markNeedsBuild();
   }
 
   bool get waterfallEnabled =>
@@ -237,6 +266,7 @@ class _ReaderState extends State<Reader>
         _navigationId++;
         _animationCount = 0;
         _pendingPage = null;
+        pageAnimationNotifier.value++;
       }
       if (shiftImage(forward ? 1 : -1)) return true;
     }
@@ -345,14 +375,13 @@ class _ReaderState extends State<Reader>
     final wasComments = isOnChapterCommentsPage;
     final image = imageLayout.range(page).$1 + 1;
     spreadImageSizes.addAll(sizes);
-    if (setEquals(oldStandalone, standaloneSpreadImages)) return false;
-    spreadLayoutRevision++;
-    _page = wasComments ? maxPage + 1 : imageLayout.pageForImage(image);
-    _navigationId++;
-    _animationCount = 0;
-    _pendingPage = null;
-    update();
-    return true;
+    final standaloneChanged = !setEquals(oldStandalone, standaloneSpreadImages);
+    if (standaloneChanged) {
+      spreadLayoutRevision++;
+      _page = wasComments ? maxPage + 1 : imageLayout.pageForImage(image);
+    }
+    layoutChangeNotifier.value++;
+    return standaloneChanged;
   }
 
   void setSpreadOverride(String? kind, {int? imageIndex}) {
@@ -406,7 +435,7 @@ class _ReaderState extends State<Reader>
 
   @override
   bool get isPortrait =>
-      MediaQuery.of(context).orientation == Orientation.portrait;
+      MediaQuery.orientationOf(context) == Orientation.portrait;
 
   History? history;
 
@@ -465,7 +494,11 @@ class _ReaderState extends State<Reader>
     }
     setImageCacheSize();
     Future.delayed(const Duration(milliseconds: 200), () {
-      LocalFavoritesManager().onRead(cid, type);
+      if (!mounted) return;
+      final favorites = LocalFavoritesManager();
+      if (favorites.isExist(cid, type)) {
+        favorites.onRead(cid, type);
+      }
     });
   }
 
@@ -508,8 +541,18 @@ class _ReaderState extends State<Reader>
       fullscreen();
     }
     autoPageTurningTimer?.cancel();
+    autoPageTurningTimer = null;
     _autoPageTurnIndicatorTimer?.cancel();
+    _autoPageTurnIndicatorTimer = null;
     _whiteRefreshOverlayTimer?.cancel();
+    _whiteRefreshOverlayTimer = null;
+    if (_updateHistoryTimer?.isActive ?? false) {
+      _updateHistoryTimer!.cancel();
+      _updateHistoryTimer = null;
+      if (history != null) {
+        HistoryManager().addHistoryAsync(history!);
+      }
+    }
     focusNode.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     stopVolumeEvent();
@@ -517,6 +560,12 @@ class _ReaderState extends State<Reader>
       DataSync().onDataChanged();
     });
     disposeReaderWindow();
+    pageChangeNotifier.dispose();
+    pageAnimationNotifier.dispose();
+    chromeChangeNotifier.dispose();
+    layoutChangeNotifier.dispose();
+    whiteRefreshOverlayNotifier.dispose();
+    autoPageTurnIndicatorNotifier.dispose();
     super.dispose();
   }
 
@@ -542,69 +591,72 @@ class _ReaderState extends State<Reader>
   @override
   Widget build(BuildContext context) {
     _checkImagesPerPageChange();
+    _overlayEntry ??= OverlayEntry(builder: _buildReaderOverlay);
     return KeyboardListener(
       focusNode: focusNode,
       autofocus: true,
       onKeyEvent: onKeyEvent,
-      child: Overlay(
-        initialEntries: [
-          OverlayEntry(
-            builder: (context) {
-              return Stack(
-                children: [
-                  _ReaderScaffold(
-                    child: _ReaderGestureDetector(
-                      child: _ReaderImages(
-                        key: Key(
-                          waterfallEnabled
-                              ? 'waterfall-$_chapterSession'
-                              : chapter.toString(),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: AnimatedOpacity(
-                        opacity: _showWhiteRefreshOverlay ? 1 : 0,
-                        duration: const Duration(milliseconds: 40),
-                        curve: Curves.linear,
-                        child: const ColoredBox(color: Colors.white),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Center(
-                        child: AnimatedOpacity(
-                          key: const ValueKey('auto-page-turn-indicator'),
-                          opacity: _autoPageTurnIndicatorVisible ? 1 : 0,
-                          duration: AppMotion.micro(context),
-                          curve: AppMotion.microCurve,
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: const BoxDecoration(
-                              color: Colors.black54,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              autoPageTurningTimer == null
-                                  ? Icons.play_arrow
-                                  : Icons.pause,
-                              size: 40,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+      child: Overlay(initialEntries: [_overlayEntry!]),
+    );
+  }
+
+  Widget _buildReaderOverlay(BuildContext context) {
+    return Stack(
+      children: [
+        _ReaderScaffold(
+          child: _ReaderGestureDetector(
+            child: _ReaderImages(
+              key: Key(
+                waterfallEnabled
+                    ? 'waterfall-$_chapterSession'
+                    : chapter.toString(),
+              ),
+            ),
           ),
-        ],
-      ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ValueListenableBuilder<int>(
+              valueListenable: whiteRefreshOverlayNotifier,
+              builder: (context, _, _) => AnimatedOpacity(
+                opacity: _showWhiteRefreshOverlay ? 1 : 0,
+                duration: const Duration(milliseconds: 40),
+                curve: Curves.linear,
+                child: const ColoredBox(color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Center(
+              child: ValueListenableBuilder<int>(
+                valueListenable: autoPageTurnIndicatorNotifier,
+                builder: (context, _, _) => AnimatedOpacity(
+                  key: const ValueKey('auto-page-turn-indicator'),
+                  opacity: _autoPageTurnIndicatorVisible ? 1 : 0,
+                  duration: AppMotion.micro(context),
+                  curve: AppMotion.microCurve,
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: const BoxDecoration(
+                      color: Colors.black54,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      autoPageTurningTimer == null
+                          ? Icons.play_arrow
+                          : Icons.pause,
+                      size: 40,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -624,12 +676,13 @@ class _ReaderState extends State<Reader>
     autoPageTurning(cid, type);
     _autoPageTurnIndicatorTimer?.cancel();
     _autoPageTurnIndicatorVisible = true;
+    autoPageTurnIndicatorNotifier.value++;
+    chromeChangeNotifier.value++;
     _autoPageTurnIndicatorTimer = Timer(const Duration(milliseconds: 900), () {
       if (!mounted) return;
       _autoPageTurnIndicatorVisible = false;
-      update();
+      autoPageTurnIndicatorNotifier.value++;
     });
-    update();
   }
 
   @override
@@ -659,17 +712,15 @@ class _ReaderState extends State<Reader>
     }
     _whiteRefreshOverlayTimer?.cancel();
     if (!_showWhiteRefreshOverlay) {
-      setState(() {
-        _showWhiteRefreshOverlay = true;
-      });
+      _showWhiteRefreshOverlay = true;
+      whiteRefreshOverlayNotifier.value++;
     }
     _whiteRefreshOverlayTimer = Timer(const Duration(milliseconds: 90), () {
       if (!mounted) {
         return;
       }
-      setState(() {
-        _showWhiteRefreshOverlay = false;
-      });
+      _showWhiteRefreshOverlay = false;
+      whiteRefreshOverlayNotifier.value++;
     });
   }
 
@@ -1032,6 +1083,14 @@ abstract mixin class _ReaderLocation {
 
   void update();
 
+  ValueNotifier<int> get pageChangeNotifier;
+
+  ValueNotifier<int> get pageAnimationNotifier;
+
+  ValueNotifier<int> get chromeChangeNotifier;
+
+  ValueNotifier<int> get layoutChangeNotifier;
+
   bool enablePageAnimation(String cid, ComicType type) => appdata.settings
       .getReaderSetting(cid, type.sourceKey, 'enablePageAnimation');
 
@@ -1075,12 +1134,12 @@ abstract mixin class _ReaderLocation {
       if (hasAnimation) {
         _pendingPage = page;
         _animationCount = 1;
-        update();
+        pageAnimationNotifier.value++;
         void finishAnimation() {
           if (navigationId != _navigationId) return;
           _animationCount = 0;
           _pendingPage = null;
-          update();
+          pageAnimationNotifier.value++;
         }
 
         _imageViewController!
@@ -1098,7 +1157,8 @@ abstract mixin class _ReaderLocation {
         _animationCount = 0;
         _pendingPage = null;
         this.page = page;
-        update();
+        pageChangeNotifier.value++;
+        pageAnimationNotifier.value++;
         _imageViewController!.toPage(page);
       }
       return true;
@@ -1149,7 +1209,7 @@ abstract mixin class _ReaderLocation {
         if (page == maxPage) {
           autoPageTurningTimer!.cancel();
           autoPageTurningTimer = null;
-          update();
+          chromeChangeNotifier.value++;
         }
         toNextPage();
       });

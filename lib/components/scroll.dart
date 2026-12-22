@@ -291,6 +291,8 @@ class AppScrollBar extends StatefulWidget {
   State<AppScrollBar> createState() => _AppScrollBarState();
 }
 
+typedef _ScrollMetrics = ({double min, double max, double position});
+
 class _AppScrollBarState extends State<AppScrollBar> {
   late final ScrollController _scrollController;
 
@@ -304,7 +306,10 @@ class _AppScrollBarState extends State<AppScrollBar> {
 
   late final VerticalDragGestureRecognizer _dragGestureRecognizer;
 
-  bool _isVisible = false;
+  final _metrics = ValueNotifier<_ScrollMetrics?>(null);
+  final _isVisible = ValueNotifier(false);
+  final _dragLabel = ValueNotifier<String?>(null);
+
   bool _isDragging = false;
   Timer? _hideTimer;
   static const _hideDuration = Duration(seconds: 2);
@@ -318,8 +323,9 @@ class _AppScrollBarState extends State<AppScrollBar> {
     _dragGestureRecognizer = VerticalDragGestureRecognizer()
       ..onUpdate = onUpdate
       ..onStart = (_) {
-        setState(() => _isDragging = true);
+        _isDragging = true;
         _showScrollbar();
+        _populateDragLabel();
       }
       ..onCancel = _endDrag
       ..onEnd = (_) => _endDrag();
@@ -330,20 +336,22 @@ class _AppScrollBarState extends State<AppScrollBar> {
     _hideTimer?.cancel();
     _scrollController.removeListener(onChanged);
     _dragGestureRecognizer.dispose();
+    _metrics.dispose();
+    _isVisible.dispose();
+    _dragLabel.dispose();
     super.dispose();
   }
 
   void _endDrag() {
-    if (mounted) setState(() => _isDragging = false);
+    _isDragging = false;
+    if (mounted) {
+      _dragLabel.value = null;
+    }
     _scheduleHide();
   }
 
   void _showScrollbar() {
-    if (!_isVisible && mounted) {
-      setState(() {
-        _isVisible = true;
-      });
-    }
+    if (!_isVisible.value) _isVisible.value = true;
     _hideTimer?.cancel();
   }
 
@@ -351,11 +359,7 @@ class _AppScrollBarState extends State<AppScrollBar> {
     _hideTimer?.cancel();
     if (_isDragging) return;
     _hideTimer = Timer(_hideDuration, () {
-      if (mounted && _isVisible) {
-        setState(() {
-          _isVisible = false;
-        });
-      }
+      if (mounted) _isVisible.value = false;
     });
   }
 
@@ -381,50 +385,109 @@ class _AppScrollBarState extends State<AppScrollBar> {
     }
     var position = _scrollController.position;
 
-    bool hasChanged = false;
-    if (position.minScrollExtent != minExtent ||
-        position.maxScrollExtent != maxExtent ||
-        position.pixels != this.position) {
-      hasChanged = true;
-      minExtent = position.minScrollExtent;
-      maxExtent = position.maxScrollExtent;
-      this.position = position.pixels;
+    if (position.minScrollExtent == minExtent &&
+        position.maxScrollExtent == maxExtent &&
+        position.pixels == this.position) {
+      return;
     }
+    minExtent = position.minScrollExtent;
+    maxExtent = position.maxScrollExtent;
+    this.position = position.pixels;
+    _metrics.value = (min: minExtent, max: maxExtent, position: this.position);
+    _showScrollbar();
+    _scheduleHide();
+    // The visible grid has not laid out the new offset until after this frame,
+    // so the drag label is recomputed once layout has caught up.
+    if (_isDragging && widget.dragLabelBuilder != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isDragging) _populateDragLabel();
+      });
+    }
+  }
 
-    if (hasChanged) {
-      _showScrollbar();
-      _scheduleHide();
-    }
+  void _populateDragLabel() {
+    final label = widget.dragLabelBuilder?.call();
+    if (_dragLabel.value != label) _dragLabel.value = label;
+  }
 
-    if (hasChanged && mounted) {
-      // Labels may depend on the visible items after layout. Without a label,
-      // the immediate update is sufficient to move the thumb.
-      if (_isDragging && widget.dragLabelBuilder != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _isDragging) setState(() {});
-        });
-      }
-      setState(() {});
-    }
+  double? _thumbTop(_ScrollMetrics? metrics, double height) {
+    if (metrics == null) return null;
+    final scrollHeight = metrics.max - metrics.min;
+    if (scrollHeight <= 0 || height <= _scrollIndicatorSize) return null;
+    final track = height - _scrollIndicatorSize;
+    final top = (metrics.position - metrics.min) / scrollHeight * track;
+    return top.clamp(0.0, track);
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constrains) {
-        var scrollHeight = (maxExtent - minExtent);
         var height = constrains.maxHeight - widget.topPadding;
         viewHeight = height;
-        var top = scrollHeight == 0
-            ? 0.0
-            : (position - minExtent) /
-                  scrollHeight *
-                  (height - _scrollIndicatorSize);
-        top = top.clamp(
-          0.0,
-          (height - _scrollIndicatorSize).clamp(0.0, double.infinity),
+        final colors = context.colorScheme;
+        final thumb = ValueListenableBuilder<bool>(
+          valueListenable: _isVisible,
+          builder: (context, visible, child) {
+            return AnimatedOpacity(
+              opacity: visible ? 1.0 : 0.0,
+              duration: AppMotion.micro(context),
+              curve: AppMotion.microCurve,
+              child: child,
+            );
+          },
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => _showScrollbar(),
+            onExit: (_) => _scheduleHide(),
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) {
+                _dragGestureRecognizer.addPointer(event);
+              },
+              child: SizedBox(
+                width: _scrollIndicatorSize / 2,
+                height: _scrollIndicatorSize,
+                child: CustomPaint(
+                  painter: _ScrollIndicatorPainter(
+                    backgroundColor: colors.surface,
+                    shadowColor: colors.shadow,
+                  ),
+                  child: Column(
+                    children: [
+                      const Spacer(),
+                      Icon(Icons.arrow_drop_up, size: 18),
+                      Icon(Icons.arrow_drop_down, size: 18),
+                      const Spacer(),
+                    ],
+                  ).paddingLeft(4),
+                ),
+              ),
+            ),
+          ),
         );
-        final label = _isDragging ? widget.dragLabelBuilder?.call() : null;
+        final label = widget.dragLabelBuilder == null
+            ? null
+            : ValueListenableBuilder<String?>(
+                valueListenable: _dragLabel,
+                builder: (context, text, _) {
+                  if (text == null) return const SizedBox.shrink();
+                  return Material(
+                    color: colors.inverseSurface,
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Text(
+                        text,
+                        style: TextStyle(color: colors.onInverseSurface),
+                      ),
+                    ),
+                  );
+                },
+              );
         return Stack(
           children: [
             Positioned.fill(
@@ -438,68 +501,30 @@ class _AppScrollBarState extends State<AppScrollBar> {
                 child: widget.child,
               ),
             ),
-            if (label != null)
-              Positioned(
-                top: top + widget.topPadding,
-                right: _scrollIndicatorSize / 2 + 8,
-                child: IgnorePointer(
-                  child: Material(
-                    color: context.colorScheme.inverseSurface,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: context.colorScheme.onInverseSurface,
+            ValueListenableBuilder<_ScrollMetrics?>(
+              valueListenable: _metrics,
+              builder: (context, metrics, _) {
+                final top = _thumbTop(metrics, height);
+                return Positioned.fill(
+                  child: Stack(
+                    children: [
+                      if (label != null)
+                        Positioned(
+                          top: (top ?? 0) + widget.topPadding,
+                          right: _scrollIndicatorSize / 2 + 8,
+                          child: IgnorePointer(child: label),
                         ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (scrollHeight > 0 && height > _scrollIndicatorSize)
-              Positioned(
-                top: top + widget.topPadding,
-                right: 0,
-                child: AnimatedOpacity(
-                  opacity: _isVisible ? 1.0 : 0.0,
-                  duration: AppMotion.micro(context),
-                  curve: AppMotion.microCurve,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    onEnter: (_) => _showScrollbar(),
-                    onExit: (_) => _scheduleHide(),
-                    child: Listener(
-                      behavior: HitTestBehavior.translucent,
-                      onPointerDown: (event) {
-                        _dragGestureRecognizer.addPointer(event);
-                      },
-                      child: SizedBox(
-                        width: _scrollIndicatorSize / 2,
-                        height: _scrollIndicatorSize,
-                        child: CustomPaint(
-                          painter: _ScrollIndicatorPainter(
-                            backgroundColor: context.colorScheme.surface,
-                            shadowColor: context.colorScheme.shadow,
-                          ),
-                          child: Column(
-                            children: [
-                              const Spacer(),
-                              Icon(Icons.arrow_drop_up, size: 18),
-                              Icon(Icons.arrow_drop_down, size: 18),
-                              const Spacer(),
-                            ],
-                          ).paddingLeft(4),
+                      if (top != null)
+                        Positioned(
+                          top: top + widget.topPadding,
+                          right: 0,
+                          child: RepaintBoundary(child: thumb),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
-                ),
-              ),
+                );
+              },
+            ),
           ],
         );
       },

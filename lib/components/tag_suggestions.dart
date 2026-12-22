@@ -45,39 +45,189 @@ List<Pair<String, TranslationType>> _findTagMatches(
   String text,
   int limit,
 ) {
-  final result = <Pair<String, TranslationType>>[];
-  final seen = <String>{};
+  return _TagSuggestionIndex.current.query(namespace, text, limit);
+}
 
-  void find(Map<String, String> tags, TranslationType type) {
-    if (namespace != null && namespace != type.name) {
-      return;
-    }
-    for (final entry in tags.entries) {
-      if (result.length >= limit) {
-        return;
+class _TagRecord {
+  const _TagRecord(this.tag, this.translation, this.type, this.lastWord);
+
+  final String tag;
+  final String translation;
+  final TranslationType type;
+  final String? lastWord;
+}
+
+class _TagSuggestionIndex {
+  _TagSuggestionIndex._(this._tables, this._records) {
+    _tagOrder = List<int>.generate(_records.length, (i) => i)
+      ..sort((a, b) {
+        final byTag = _records[a].tag.compareTo(_records[b].tag);
+        return byTag != 0 ? byTag : a.compareTo(b);
+      });
+    _lastWordOrder =
+        [
+          for (var i = 0; i < _records.length; i++)
+            if (_records[i].lastWord != null) i,
+        ]..sort((a, b) {
+          final byWord = _records[a].lastWord!.compareTo(_records[b].lastWord!);
+          return byWord != 0 ? byWord : a.compareTo(b);
+        });
+    for (var i = 0; i < _records.length; i++) {
+      final seenUnits = <int>{};
+      for (final unit in _records[i].translation.codeUnits) {
+        if (seenUnits.add(unit)) {
+          (_translationPostings[unit] ??= <int>[]).add(i);
+        }
       }
-      if (seen.contains(entry.key) ||
-          !_tagSuggestionMatches(text, entry.key, entry.value)) {
-        continue;
-      }
-      seen.add(entry.key);
-      result.add(Pair(entry.key, type));
     }
   }
 
-  find(TagsTranslation.femaleTags, TranslationType.female);
-  find(TagsTranslation.maleTags, TranslationType.male);
-  find(TagsTranslation.parodyTags, TranslationType.parody);
-  find(TagsTranslation.characterTranslations, TranslationType.character);
-  find(TagsTranslation.otherTags, TranslationType.other);
-  find(TagsTranslation.mixedTags, TranslationType.mixed);
-  find(TagsTranslation.locationTags, TranslationType.location);
-  find(TagsTranslation.languageTranslations, TranslationType.language);
-  find(TagsTranslation.artistTags, TranslationType.artist);
-  find(TagsTranslation.groupTags, TranslationType.group);
-  find(TagsTranslation.cosplayerTags, TranslationType.cosplayer);
-  find(TagsTranslation.reclassTags, TranslationType.reclass);
-  return result;
+  static const _types = [
+    TranslationType.female,
+    TranslationType.male,
+    TranslationType.parody,
+    TranslationType.character,
+    TranslationType.other,
+    TranslationType.mixed,
+    TranslationType.location,
+    TranslationType.language,
+    TranslationType.artist,
+    TranslationType.group,
+    TranslationType.cosplayer,
+    TranslationType.reclass,
+  ];
+
+  static _TagSuggestionIndex? _cached;
+
+  static _TagSuggestionIndex get current {
+    final tables = [
+      TagsTranslation.femaleTags,
+      TagsTranslation.maleTags,
+      TagsTranslation.parodyTags,
+      TagsTranslation.characterTranslations,
+      TagsTranslation.otherTags,
+      TagsTranslation.mixedTags,
+      TagsTranslation.locationTags,
+      TagsTranslation.languageTranslations,
+      TagsTranslation.artistTags,
+      TagsTranslation.groupTags,
+      TagsTranslation.cosplayerTags,
+      TagsTranslation.reclassTags,
+    ];
+    final cached = _cached;
+    if (cached != null && _sameTables(cached._tables, tables)) {
+      return cached;
+    }
+    return _cached = _build(tables);
+  }
+
+  static bool _sameTables(
+    List<Map<String, String>> a,
+    List<Map<String, String>> b,
+  ) {
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i]) || a[i].length != b[i].length) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  static _TagSuggestionIndex _build(List<Map<String, String>> tables) {
+    final records = <_TagRecord>[];
+    for (var i = 0; i < tables.length; i++) {
+      final type = _types[i];
+      for (final entry in tables[i].entries) {
+        final tag = entry.key;
+        final lastWord = tag.contains(' ')
+            ? tag.substring(tag.lastIndexOf(' ') + 1)
+            : null;
+        records.add(_TagRecord(tag, entry.value, type, lastWord));
+      }
+    }
+    return _TagSuggestionIndex._(tables, records);
+  }
+
+  final List<Map<String, String>> _tables;
+  final List<_TagRecord> _records;
+  late final List<int> _tagOrder;
+  late final List<int> _lastWordOrder;
+  final _translationPostings = <int, List<int>>{};
+
+  List<Pair<String, TranslationType>> query(
+    String? namespace,
+    String text,
+    int limit,
+  ) {
+    if (limit <= 0 || text.isEmpty) return const [];
+    final candidates = <int>{};
+    _addPrefixMatches(candidates, text, _tagOrder, (r) => r.tag);
+    _addPrefixMatches(
+      candidates,
+      text,
+      _lastWordOrder,
+      (r) => r.lastWord ?? '',
+    );
+    final posting = _shortestPosting(text);
+    if (posting != null) {
+      for (final index in posting) {
+        if (_records[index].translation.contains(text)) {
+          candidates.add(index);
+        }
+      }
+    }
+    if (candidates.isEmpty) return const [];
+    final ordered = candidates.toList()..sort();
+    final result = <Pair<String, TranslationType>>[];
+    final seen = <String>{};
+    for (final index in ordered) {
+      final record = _records[index];
+      if (namespace != null && record.type.name != namespace) continue;
+      if (seen.contains(record.tag)) continue;
+      if (!_tagSuggestionMatches(text, record.tag, record.translation)) {
+        continue;
+      }
+      seen.add(record.tag);
+      result.add(Pair(record.tag, record.type));
+      if (result.length >= limit) break;
+    }
+    return result;
+  }
+
+  List<int>? _shortestPosting(String text) {
+    List<int>? shortest;
+    for (final unit in text.codeUnits) {
+      final posting = _translationPostings[unit];
+      if (posting == null) return null;
+      if (shortest == null || posting.length < shortest.length) {
+        shortest = posting;
+      }
+    }
+    return shortest;
+  }
+
+  void _addPrefixMatches(
+    Set<int> out,
+    String text,
+    List<int> order,
+    String Function(_TagRecord) field,
+  ) {
+    var lo = 0;
+    var hi = order.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (field(_records[order[mid]]).compareTo(text) < 0) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    for (var i = lo; i < order.length; i++) {
+      final index = order[i];
+      if (!field(_records[index]).startsWith(text)) break;
+      out.add(index);
+    }
+  }
 }
 
 bool _tagSuggestionMatches(String query, String tag, String translation) {
@@ -179,12 +329,41 @@ class TagSuggestionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setAll(Iterable<Pair<String, TranslationType>> values) {
+  bool setAll(
+    Iterable<Pair<String, TranslationType>> values, {
+    bool forceNotify = false,
+  }) {
+    final next = values is List<Pair<String, TranslationType>>
+        ? values
+        : values.toList(growable: false);
+    var sameItems = next.length == suggestions.length;
+    if (sameItems) {
+      for (var i = 0; i < next.length; i++) {
+        if (!_sameSuggestion(next[i], suggestions[i])) {
+          sameItems = false;
+          break;
+        }
+      }
+    }
+    if (sameItems) {
+      final hadActive = _activeIndex != -1;
+      if (hadActive) _activeIndex = -1;
+      if (forceNotify || hadActive) notifyListeners();
+      return false;
+    }
     suggestions
       ..clear()
-      ..addAll(values);
+      ..addAll(next);
     _activeIndex = -1;
     notifyListeners();
+    return true;
+  }
+
+  static bool _sameSuggestion(
+    Pair<String, TranslationType> a,
+    Pair<String, TranslationType> b,
+  ) {
+    return a.left == b.left && a.right == b.right;
   }
 
   void clear() {
@@ -280,9 +459,12 @@ typedef TagSuggestionItemBuilder =
 mixin _TagSuggestionScrollMixin<T extends StatefulWidget> on State<T> {
   TagSuggestionController get suggestions;
 
-  final _itemKeys = <int, GlobalKey>{};
+  final _itemKeys = <String, GlobalKey>{};
 
   int _lastScrollRequest = 0;
+
+  static String _itemKey(Pair<String, TranslationType> suggestion) =>
+      '${suggestion.right.name}\u0000${suggestion.left}';
 
   void startSuggestionScroll() {
     _lastScrollRequest = suggestions.scrollRequest;
@@ -293,19 +475,45 @@ mixin _TagSuggestionScrollMixin<T extends StatefulWidget> on State<T> {
     suggestions.removeListener(_onSuggestionsChanged);
   }
 
-  GlobalKey keyFor(int index) => _itemKeys.putIfAbsent(index, GlobalKey.new);
+  GlobalKey keyFor(int index) {
+    final key = _itemKey(suggestions.suggestions[index]);
+    return _itemKeys.putIfAbsent(key, GlobalKey.new);
+  }
+
+  int? indexOfKey(Key key) {
+    String? itemKey;
+    for (final entry in _itemKeys.entries) {
+      if (entry.value == key) {
+        itemKey = entry.key;
+        break;
+      }
+    }
+    if (itemKey == null) return null;
+    final list = suggestions.suggestions;
+    for (var i = 0; i < list.length; i++) {
+      if (_itemKey(list[i]) == itemKey) return i;
+    }
+    return null;
+  }
 
   void _onSuggestionsChanged() {
     if (!mounted) return;
     final active = suggestions.activeIndex;
     if (suggestions.isEmpty) {
       _itemKeys.clear();
+    } else {
+      final alive = {
+        for (final suggestion in suggestions.suggestions) _itemKey(suggestion),
+      };
+      _itemKeys.removeWhere((key, _) => !alive.contains(key));
     }
     if (suggestions.scrollRequest != _lastScrollRequest) {
       _lastScrollRequest = suggestions.scrollRequest;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        final context = _itemKeys[active]?.currentContext;
+        final list = suggestions.suggestions;
+        if (active < 0 || active >= list.length) return;
+        final context = _itemKeys[_itemKey(list[active])]?.currentContext;
         if (context != null) {
           Scrollable.ensureVisible(context, alignment: 0.5);
         }
@@ -383,6 +591,7 @@ class _TagSuggestionListState extends State<TagSuggestionList>
     return ListView.builder(
       padding: widget.padding,
       itemCount: controller.suggestions.length,
+      findChildIndexCallback: (key) => indexOfKey(key),
       itemBuilder: (context, index) {
         final suggestion = controller.suggestions[index];
         final selected = index == controller.activeIndex;
@@ -451,21 +660,30 @@ class _SliverTagSuggestionListState extends State<SliverTagSuggestionList>
   Widget build(BuildContext context) {
     final controller = widget.controller;
     return SliverList(
-      delegate: SliverChildBuilderDelegate((context, index) {
-        final suggestion = controller.suggestions[index];
-        final selected = index == controller.activeIndex;
-        void onHover() => controller.setActive(index);
-        final item =
-            widget.itemBuilder?.call(context, suggestion, selected, onHover) ??
-            _defaultSuggestionItem(
-              context,
-              suggestion,
-              selected,
-              onHover,
-              widget.onSelected,
-            );
-        return KeyedSubtree(key: keyFor(index), child: item);
-      }, childCount: controller.suggestions.length),
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final suggestion = controller.suggestions[index];
+          final selected = index == controller.activeIndex;
+          void onHover() => controller.setActive(index);
+          final item =
+              widget.itemBuilder?.call(
+                context,
+                suggestion,
+                selected,
+                onHover,
+              ) ??
+              _defaultSuggestionItem(
+                context,
+                suggestion,
+                selected,
+                onHover,
+                widget.onSelected,
+              );
+          return KeyedSubtree(key: keyFor(index), child: item);
+        },
+        childCount: controller.suggestions.length,
+        findChildIndexCallback: (key) => indexOfKey(key),
+      ),
     );
   }
 }

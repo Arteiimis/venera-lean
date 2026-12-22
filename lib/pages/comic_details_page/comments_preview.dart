@@ -70,7 +70,11 @@ class _CommentsPartState extends State<_CommentsPart> {
                     scrollDirection: Axis.horizontal,
                     itemCount: comments.length,
                     itemBuilder: (context, index) {
-                      return _CommentWidget(comment: comments[index]);
+                      final comment = comments[index];
+                      return RepaintBoundary(
+                        key: commentItemKey(comment),
+                        child: _CommentWidget(comment: comment),
+                      );
                     },
                   ),
                 ),

@@ -24,8 +24,23 @@ class _HistoryPageState extends State<HistoryPage> {
   void initState() {
     _reloadHistory();
     comics = _filteredHistory();
+    _seenEventSequence = HistoryManager.eventSequence;
     HistoryManager().addListener(onUpdate);
     super.initState();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final visible =
+        TickerMode.valuesOf(context).enabled &&
+        (route == null || route.isCurrent);
+    _visible = visible;
+    if (visible && _historyDirty) {
+      _historyDirty = false;
+      _syncHistory(notify: false);
+    }
   }
 
   @override
@@ -36,17 +51,151 @@ class _HistoryPageState extends State<HistoryPage> {
     super.dispose();
   }
 
+  int _seenEventSequence = 0;
+  bool _visible = false;
+  bool _historyDirty = false;
+
   void onUpdate() {
-    setState(() {
-      _reloadHistory();
-      comics = _filteredHistory();
-      if (multiSelectMode) {
-        selectedComics.removeWhere((comic, _) => !comics.contains(comic));
-        if (selectedComics.isEmpty) {
-          multiSelectMode = false;
+    if (!_visible) {
+      _historyDirty = true;
+      return;
+    }
+    _syncHistory();
+  }
+
+  void _syncHistory({bool notify = true}) {
+    if (!mounted) return;
+    final sequence = HistoryManager.eventSequence;
+    if (sequence == _seenEventSequence) {
+      _fullReload(notify: notify);
+      return;
+    }
+    final events = HistoryManager.eventsAfter(_seenEventSequence);
+    _seenEventSequence = sequence;
+    if (events == null) {
+      _fullReload(notify: notify);
+      return;
+    }
+    if (events.isEmpty) return;
+    void apply() {
+      if (events.any((event) => event.reset)) {
+        _all = [];
+        _searchText = [];
+        _index.clear();
+      } else {
+        for (final event in events) {
+          _applyHistoryChanges(event.changes);
         }
       }
-    });
+      comics = _filteredHistory();
+      _pruneSelection();
+    }
+
+    if (notify) {
+      setState(apply);
+    } else {
+      apply();
+    }
+  }
+
+  void _fullReload({bool notify = true}) {
+    void apply() {
+      _seenEventSequence = HistoryManager.eventSequence;
+      _reloadHistory();
+      comics = _filteredHistory();
+      _pruneSelection();
+    }
+
+    if (notify) {
+      setState(apply);
+    } else {
+      apply();
+    }
+  }
+
+  void _pruneSelection() {
+    if (multiSelectMode) {
+      selectedComics.removeWhere((comic, _) => !comics.contains(comic));
+      if (selectedComics.isEmpty) {
+        multiSelectMode = false;
+      }
+    }
+  }
+
+  void _applyHistoryChanges(List<HistoryChange> changes) {
+    if (changes.isEmpty) return;
+    final latest = <(String, int), History?>{};
+    for (final change in changes) {
+      latest[(change.id, change.type.value)] = change.history;
+    }
+    final removals = <(String, int)>{
+      for (final entry in latest.entries)
+        if (entry.value == null) entry.key,
+    };
+    if (removals.isNotEmpty) {
+      final all = <History>[];
+      final text = <String>[];
+      for (var i = 0; i < _all.length; i++) {
+        if (!removals.contains((_all[i].id, _all[i].type.value))) {
+          all.add(_all[i]);
+          text.add(_searchText[i]);
+        }
+      }
+      _all = all;
+      _searchText = text;
+      _reindex();
+    }
+    for (final history in latest.values) {
+      if (history != null) _upsertHistory(history);
+    }
+  }
+
+  void _upsertHistory(History history) {
+    final key = (history.id, history.type.value);
+    final existing = _index[key];
+    final time = history.time.millisecondsSinceEpoch;
+    if (existing != null) {
+      final previous = existing > 0
+          ? _all[existing - 1].time.millisecondsSinceEpoch
+          : null;
+      final next = existing + 1 < _all.length
+          ? _all[existing + 1].time.millisecondsSinceEpoch
+          : null;
+      if ((previous == null || previous >= time) &&
+          (next == null || time >= next)) {
+        _all[existing] = history;
+        _searchText[existing] = history.searchableText;
+        return;
+      }
+      _all.removeAt(existing);
+      _searchText.removeAt(existing);
+      _index.remove(key);
+      _reindexFrom(existing);
+    }
+    var low = 0;
+    var high = _all.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (_all[mid].time.millisecondsSinceEpoch >= time) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    _all.insert(low, history);
+    _searchText.insert(low, history.searchableText);
+    _reindexFrom(low);
+  }
+
+  void _reindex() {
+    _index.clear();
+    _reindexFrom(0);
+  }
+
+  void _reindexFrom(int start) {
+    for (var i = start; i < _all.length; i++) {
+      _index[(_all[i].id, _all[i].type.value)] = i;
+    }
   }
 
   final scrollController = ScrollController();
@@ -83,6 +232,8 @@ class _HistoryPageState extends State<HistoryPage> {
   /// Re-reading it is a full table sort plus a decode of every row.
   List<History> _all = [];
 
+  final _index = <(String, int), int>{};
+
   /// Lowercased search text per entry of [_all], built once per list change.
   List<String> _searchText = [];
 
@@ -94,6 +245,7 @@ class _HistoryPageState extends State<HistoryPage> {
   void _reloadHistory() {
     _all = HistoryManager().getAll();
     _searchText = [for (final comic in _all) comic.searchableText];
+    _reindex();
   }
 
   List<History> _filteredHistory() {

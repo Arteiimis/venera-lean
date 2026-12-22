@@ -9,6 +9,7 @@ export 'src/jxl_ffi.dart'
         JxlEncoderSession,
         JxlEncodeException,
         JxlFrameDecoder,
+        JxlFrameView,
         JxlImage;
 
 /// Whether a vendored libjxl is available for the current platform.
@@ -43,6 +44,7 @@ Uint8List encodeJxl(
   double distance = 1.0,
   int effort = 7,
   int decodingSpeed = 0,
+  int threads = 0,
 }) {
   final native = JxlNative.instance;
   if (native == null) {
@@ -58,6 +60,7 @@ Uint8List encodeJxl(
     distance: distance,
     effort: effort,
     decodingSpeed: decodingSpeed,
+    threads: threads,
   );
 }
 
@@ -80,6 +83,7 @@ JxlEncoderSession openJxlEncoder({
   double distance = 1.0,
   int effort = 7,
   int decodingSpeed = 0,
+  int threads = 0,
 }) {
   final native = JxlNative.instance;
   if (native == null) {
@@ -94,6 +98,7 @@ JxlEncoderSession openJxlEncoder({
     distance: distance,
     effort: effort,
     decodingSpeed: decodingSpeed,
+    threads: threads,
   );
 }
 

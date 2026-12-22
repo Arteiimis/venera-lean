@@ -210,6 +210,33 @@ class HistoryBadge {
   final int? maxPage;
 }
 
+class HistoryChange {
+  HistoryChange.added(History item)
+    : id = item.id,
+      type = item.type,
+      history = item;
+
+  HistoryChange.removed(this.id, this.type) : history = null;
+
+  final String id;
+
+  final ComicType type;
+
+  final History? history;
+
+  bool get isRemoval => history == null;
+}
+
+class HistoryChangeEvent {
+  const HistoryChangeEvent(this.sequence, this.changes, {this.reset = false});
+
+  final int sequence;
+
+  final List<HistoryChange> changes;
+
+  final bool reset;
+}
+
 class HistoryManager with ChangeNotifier {
   static HistoryManager? cache;
 
@@ -232,6 +259,64 @@ class HistoryManager with ChangeNotifier {
   /// dropped whenever a row changes.
   static const _badgeCacheLimit = 512;
   final _badges = <String, HistoryBadge>{};
+
+  final _badgeListenables = <String, ValueNotifier<HistoryBadge?>>{};
+
+  // Bounded so a page that stays mounted long enough to receive events from a
+  // stale reader can still tell that history it already saw is complete.
+  static const _eventLogLimit = 256;
+  static final _eventLog = <HistoryChangeEvent>[];
+  static int _eventSequence = 0;
+
+  static int get eventSequence => _eventSequence;
+
+  /// The retained events after [sequence], or null when events were evicted
+  /// and listeners must reload from the database.
+  static List<HistoryChangeEvent>? eventsAfter(int sequence) {
+    if (sequence == _eventSequence) return const [];
+    final events = <HistoryChangeEvent>[];
+    for (final event in _eventLog) {
+      if (event.sequence > sequence) events.add(event);
+    }
+    if (events.isEmpty || events.first.sequence != sequence + 1) return null;
+    return events;
+  }
+
+  void _emitEvent([
+    List<HistoryChange> changes = const [],
+    bool reset = false,
+  ]) {
+    _eventLog.add(HistoryChangeEvent(++_eventSequence, changes, reset: reset));
+    if (_eventLog.length > _eventLogLimit) {
+      _eventLog.removeRange(0, _eventLog.length - _eventLogLimit);
+    }
+    notifyListeners();
+  }
+
+  void _setBadgeListenable(String id, ComicType type, HistoryBadge? value) {
+    final notifier = _badgeListenables[_cacheKey(id, type)];
+    if (notifier == null) return;
+    final current = notifier.value;
+    if (current == null ? value != null : value == null) {
+      notifier.value = value;
+    } else if (current != null &&
+        value != null &&
+        (current.page != value.page || current.maxPage != value.maxPage)) {
+      notifier.value = value;
+    }
+  }
+
+  ValueListenable<HistoryBadge?> badgeListenable(String id, ComicType type) {
+    final cacheKey = _cacheKey(id, type);
+    final existing = _badgeListenables[cacheKey];
+    if (existing != null) return existing;
+    if (_badgeListenables.length >= _badgeCacheLimit) {
+      _badgeListenables.removeWhere((_, notifier) => !notifier.hasListeners);
+    }
+    final notifier = ValueNotifier<HistoryBadge?>(badge(id, type));
+    _badgeListenables[cacheKey] = notifier;
+    return notifier;
+  }
 
   bool isInitialized = false;
   Future<void>? _initializing;
@@ -306,7 +391,7 @@ class HistoryManager with ChangeNotifier {
     // with the index).
     _db.execute('CREATE INDEX IF NOT EXISTS history_time ON history(time);');
 
-    notifyListeners();
+    _emitEvent();
     ImageFavoriteManager().init();
     isInitialized = true;
   }
@@ -369,17 +454,26 @@ class HistoryManager with ChangeNotifier {
     if (_badges.length > _badgeCacheLimit) {
       _badges.remove(_badges.keys.first);
     }
-    notifyListeners();
+    _setBadgeListenable(
+      newItem.id,
+      newItem.type,
+      HistoryBadge(newItem.page, newItem.maxPage),
+    );
+    _emitEvent([HistoryChange.added(newItem)]);
   }
 
   void clearHistory() {
     _db.execute("delete from history;");
     updateCache();
-    notifyListeners();
+    for (final notifier in _badgeListenables.values) {
+      notifier.value = null;
+    }
+    _emitEvent(const [], true);
     DataSync.instance?.onDataChanged();
   }
 
   void clearUnfavoritedHistory() {
+    final removed = <HistoryChange>[];
     _db.execute('BEGIN TRANSACTION;');
     try {
       final idAndTypes = _db.select("""
@@ -396,6 +490,7 @@ class HistoryManager with ChangeNotifier {
         """,
             [id, type.value],
           );
+          removed.add(HistoryChange.removed(id, type));
         }
       }
       _db.execute('COMMIT;');
@@ -404,7 +499,10 @@ class HistoryManager with ChangeNotifier {
       rethrow;
     }
     updateCache();
-    notifyListeners();
+    for (final change in removed) {
+      _setBadgeListenable(change.id, change.type, null);
+    }
+    _emitEvent(removed);
     DataSync.instance?.onDataChanged();
   }
 
@@ -417,7 +515,8 @@ class HistoryManager with ChangeNotifier {
       [id, type.value],
     );
     updateCache();
-    notifyListeners();
+    _setBadgeListenable(id, type, null);
+    _emitEvent([HistoryChange.removed(id, type)]);
     DataSync.instance?.onDataChanged();
   }
 
@@ -548,6 +647,10 @@ class HistoryManager with ChangeNotifier {
     _cachedHistoryIds = null;
     cachedHistories.clear();
     _badges.clear();
+    for (final notifier in _badgeListenables.values) {
+      notifier.value = null;
+    }
+    _badgeListenables.clear();
     _initializing = null;
   }
 
@@ -570,7 +673,13 @@ class HistoryManager with ChangeNotifier {
       rethrow;
     }
     updateCache();
-    notifyListeners();
+    for (final history in histories) {
+      _setBadgeListenable(history.id, history.type, null);
+    }
+    _emitEvent([
+      for (final history in histories)
+        HistoryChange.removed(history.id, history.type),
+    ]);
     DataSync.instance?.onDataChanged();
   }
 
@@ -722,7 +831,7 @@ class HistoryManager with ChangeNotifier {
       }),
     );
     await producer;
-    notifyListeners();
+    _emitEvent();
   }
 }
 

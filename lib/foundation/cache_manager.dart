@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -10,6 +12,32 @@ import 'package:sqlite3/sqlite3.dart';
 import 'app.dart';
 import 'db.dart';
 import 'log.dart';
+
+Map<String, int> _scanCacheFiles(String root) {
+  final files = <String, int>{};
+  final directory = Directory(root);
+  if (!directory.existsSync()) return files;
+  for (final entity in directory.listSync(
+    recursive: true,
+    followLinks: false,
+  )) {
+    if (entity is! File || entity.path.endsWith('.tmp')) continue;
+    try {
+      final stat = entity.statSync();
+      if (stat.type != FileSystemEntityType.file) continue;
+      final relative = p
+          .relative(entity.path, from: directory.path)
+          .replaceAll(r'\', '/');
+      files[relative] = stat.size;
+    } on FileSystemException {
+      // ignore: empty_catches
+    }
+  }
+  return files;
+}
+
+Future<Map<String, int>> _scanCacheFilesInIsolate(String root) =>
+    Isolate.run(() => _scanCacheFiles(root));
 
 class CacheCleanupProgress {
   final int checked;
@@ -33,7 +61,7 @@ class CacheManager {
   final Database _db;
   final DateTime Function() _now;
   late Future<void> _tail;
-  late final Future<void> _reconciling;
+  Future<void>? _reconciling;
   Future<CacheCleanupProgress>? _cleaning;
   final _unmanaged = <String, int>{};
   final _size = ValueNotifier<int>(0);
@@ -52,11 +80,19 @@ class CacheManager {
   ValueListenable<int> get sizeListenable => _size;
 
   /// Completes when startup has reconciled legacy sizes and orphan files.
-  Future<void> get ready => _reconciling;
+  Future<void> get ready => startReconciliation();
+
+  Future<void> startReconciliation() {
+    final reconciling = _reconciling;
+    if (reconciling != null) return reconciling;
+    if (_closed) return Future<void>.value();
+    return _reconciling = _reconcile();
+  }
 
   factory CacheManager() => instance ??= CacheManager.open(
     directory: cachePath,
     databasePath: '${App.dataPath}/cache.db',
+    deferReconcile: true,
   );
 
   /// Separate paths and clock allow isolated tests without touching app data.
@@ -64,6 +100,7 @@ class CacheManager {
     required String directory,
     required String databasePath,
     DateTime Function()? now,
+    bool deferReconcile = false,
   }) : _path = directory,
        _db = openAppDatabase(databasePath),
        _now = now ?? DateTime.now {
@@ -95,7 +132,9 @@ class CacheManager {
     _currentSize =
         _db.select('SELECT COALESCE(SUM(size), 0) FROM cache').first[0] as int;
     _tail = Future.value();
-    _reconciling = _reconcile();
+    if (!deferReconcile) {
+      _reconciling = _reconcile();
+    }
   }
 
   Future<T> _enqueue<T>(Future<T> Function() action) {
@@ -112,49 +151,94 @@ class CacheManager {
 
   Future<void> _reconcile() async {
     final rows = _db.select('SELECT key, dir, name FROM cache').toList();
-    for (final candidate in rows) {
-      // Yield the queue after each file so a first image only waits for one
-      // stat, rather than the entire cache tree. Re-read identity because a
-      // foreground write/delete may have replaced this snapshot entry.
+    final root = _path;
+    // Walking and stat-ing the cache tree can involve thousands of files; the
+    // UI isolate only receives a relative-path size snapshot, applies row
+    // changes in one queued batch, and checks unmanaged files in bounded
+    // batches so foreground writes can interleave.
+    final snapshot = await _scanCacheFilesInIsolate(root);
+    await _enqueue(() async {
+      if (_closed) return;
+      final deletes = <String>[];
+      final updates = <({String key, int size})>[];
+      for (final candidate in rows) {
+        final key = candidate['key'] as String;
+        final dir = candidate['dir'] as String;
+        final name = candidate['name'] as String;
+        // Re-read identity because a foreground write/delete may have replaced
+        // this snapshot entry while the scan ran.
+        final row = _row(key);
+        if (row == null || row['dir'] != dir || row['name'] != name) {
+          continue;
+        }
+        final previousSize = row['size'] as int?;
+        final size = snapshot['$dir/$name'];
+        if (size == null) {
+          final file = _file(row);
+          FileStat stat;
+          try {
+            stat = await file.stat();
+          } on FileSystemException {
+            deletes.add(key);
+            continue;
+          }
+          if (stat.type != FileSystemEntityType.file) {
+            deletes.add(key);
+          } else if (stat.size != previousSize) {
+            updates.add((key: key, size: stat.size));
+          }
+        } else if (previousSize != size) {
+          updates.add((key: key, size: size));
+        }
+      }
+      var sizeDelta = 0;
+      if (deletes.isNotEmpty || updates.isNotEmpty) {
+        _db.execute('BEGIN;');
+        try {
+          for (final key in deletes) {
+            final row = _row(key);
+            if (row == null) continue;
+            _db.execute('DELETE FROM cache WHERE key = ?', [key]);
+            sizeDelta -= row['size'] as int? ?? 0;
+          }
+          for (final update in updates) {
+            final row = _row(update.key);
+            if (row == null) continue;
+            _db.execute('UPDATE cache SET size = ? WHERE key = ?', [
+              update.size,
+              update.key,
+            ]);
+            sizeDelta += update.size - ((row['size'] as int?) ?? 0);
+          }
+          _db.execute('COMMIT;');
+        } catch (_) {
+          _db.execute('ROLLBACK;');
+          rethrow;
+        }
+        _currentSize += sizeDelta;
+      }
+    });
+    final entries = snapshot.entries.toList(growable: false);
+    const batchSize = 64;
+    for (var start = 0; start < entries.length; start += batchSize) {
+      final end = start + batchSize < entries.length
+          ? start + batchSize
+          : entries.length;
       await _enqueue(() async {
-        final row = _row(candidate['key'] as String);
-        if (row == null ||
-            row['dir'] != candidate['dir'] ||
-            row['name'] != candidate['name']) {
-          return;
-        }
-        final file = _file(row);
-        final stat = await file.stat();
-        if (stat.type != FileSystemEntityType.file) {
-          await _remove(row);
-          return;
-        }
-        if (row['size'] != stat.size) {
-          _db.execute('UPDATE cache SET size = ? WHERE key = ?', [
-            stat.size,
-            row['key'],
-          ]);
-          _currentSize += stat.size - ((row['size'] as int?) ?? 0);
-        }
-      });
-    }
-    await for (final entity in Directory(
-      _path,
-    ).list(recursive: true, followLinks: false)) {
-      if (entity is! File) continue;
-      await _enqueue(() async {
-        final segments = entity.uri.pathSegments;
-        final name = segments.last;
-        final directory = segments.elementAtOrNull(segments.length - 2) ?? '';
-        final managed = _db.select(
-          'SELECT 1 FROM cache WHERE dir = ? AND name = ? LIMIT 1',
-          [directory, name],
-        );
-        if (managed.isNotEmpty || _unmanaged.containsKey(entity.path)) return;
-        final stat = await entity.stat();
-        if (stat.type == FileSystemEntityType.file) {
-          _unmanaged[entity.path] = stat.size;
-          _currentSize += stat.size;
+        if (_closed) return;
+        final managed = <String>{
+          for (final row in _db.select('SELECT dir, name FROM cache'))
+            '${row['dir']}/${row['name']}',
+        };
+        for (var i = start; i < end; i++) {
+          final entry = entries[i];
+          if (managed.contains(entry.key)) continue;
+          final path = p.join(_path, entry.key);
+          if (_unmanaged.containsKey(path)) continue;
+          // A foreground replacement may have deleted a file that the scan saw.
+          if (!await File(path).exists()) continue;
+          _unmanaged[path] = entry.value;
+          _currentSize += entry.value;
         }
       });
     }
@@ -325,7 +409,7 @@ class CacheManager {
     void Function(CacheCleanupProgress)? onProgress, {
     required void Function(Object error) onError,
   }) async {
-    await _reconciling;
+    await startReconciliation();
     final rows = await _enqueue(() async {
       _flushTouches();
       return _db
@@ -392,7 +476,7 @@ class CacheManager {
   });
 
   Future<void> clear() async {
-    await _reconciling;
+    await startReconciliation();
     return _enqueue(() async {
       _pendingTouches.clear();
       for (final row in _db.select('SELECT * FROM cache')) {
@@ -409,7 +493,8 @@ class CacheManager {
 
   Future<void> close() async {
     if (_closed) return;
-    await _reconciling;
+    final reconciling = _reconciling;
+    if (reconciling != null) await reconciling;
     await _cleaning;
     _closed = true;
     await _tail;

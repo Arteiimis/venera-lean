@@ -2,18 +2,21 @@ import 'dart:async';
 
 import 'package:display_mode/display_mode.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_saf/flutter_saf.dart';
 import 'package:venera/foundation/app.dart';
-import 'package:venera/foundation/cache_manager.dart';
-import 'package:venera/foundation/cache_maintenance_service.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/app_update_service.dart';
-import 'package:venera/foundation/update_schedule.dart';
+import 'package:venera/foundation/cache_manager.dart';
+import 'package:venera/foundation/cache_maintenance_service.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_source/source_library.dart';
 import 'package:venera/foundation/js_engine.dart';
 import 'package:venera/foundation/log.dart';
+import 'package:venera/foundation/network_favorite_status.dart';
+import 'package:venera/foundation/update_schedule.dart';
 import 'package:venera/foundation/startup_trace.dart';
 import 'package:venera/network/app_dio.dart';
 import 'package:venera/network/cookie_jar.dart';
@@ -27,19 +30,6 @@ import 'package:venera/utils/tags_translation.dart';
 import 'package:venera/utils/translations.dart';
 import 'foundation/appdata.dart';
 
-extension _FutureInit<T> on Future<T> {
-  /// Prevent unhandled exception
-  ///
-  /// A unhandled exception occurred in init() will cause the app to crash.
-  Future<void> wait() async {
-    try {
-      await this;
-    } catch (e, s) {
-      Log.error("init", "$e\n$s");
-    }
-  }
-}
-
 class InitializationFailure {
   final String stage;
   final Object error;
@@ -50,6 +40,226 @@ class InitializationFailure {
     required this.error,
     required this.stackTrace,
   });
+}
+
+class StartupDeferredQueue {
+  StartupDeferredQueue({
+    required Future<void> firstFrame,
+    void Function(String stage, Object error, StackTrace stack)? onError,
+  }) : _firstFrame = firstFrame,
+       _onError = onError ?? _logDeferredError;
+
+  final Future<void> _firstFrame;
+  final void Function(String stage, Object error, StackTrace stack) _onError;
+  final _tasks = <({String stage, Future<void> Function() run})>[];
+  final _stages = <String>{};
+  Future<void>? _armedFuture;
+  Future<void>? _running;
+  bool _firstFrameReached = false;
+
+  bool get firstFrameReached => _firstFrameReached;
+
+  void add(String stage, Future<void> Function() task) {
+    if (!_stages.add(stage)) return;
+    _tasks.add((stage: stage, run: task));
+    if (_firstFrameReached) {
+      _start();
+    } else {
+      _arm();
+    }
+  }
+
+  void _arm() {
+    _armedFuture ??= _firstFrame.then(
+      (_) {
+        _firstFrameReached = true;
+        _start();
+      },
+      onError: (Object error, StackTrace stack) {
+        _onError('first_frame', error, stack);
+      },
+    );
+  }
+
+  void _start() {
+    if (_running != null || !_firstFrameReached || _tasks.isEmpty) return;
+    _running = _drain().whenComplete(() {
+      _running = null;
+      if (_tasks.isNotEmpty) _start();
+      _notifyIdle();
+    });
+  }
+
+  Future<void> _drain() async {
+    while (_tasks.isNotEmpty) {
+      final task = _tasks.removeAt(0);
+      try {
+        await task.run();
+      } catch (error, stack) {
+        _onError(task.stage, error, stack);
+      }
+    }
+  }
+
+  void _notifyIdle() {
+    final waiter = _flushCompleter;
+    if (waiter != null &&
+        !waiter.isCompleted &&
+        _running == null &&
+        _tasks.isEmpty) {
+      _flushCompleter = null;
+      waiter.complete();
+    }
+  }
+
+  Completer<void>? _flushCompleter;
+
+  Future<void> flush() {
+    _arm();
+    final armed = _armedFuture;
+    if (armed != null) {
+      return armed.then((_) => _flush());
+    }
+    return _flush();
+  }
+
+  Future<void> _flush() {
+    if (!_firstFrameReached) return Future<void>.value();
+    if (_running == null && _tasks.isEmpty) return Future<void>.value();
+    final completer = _flushCompleter ??= Completer<void>();
+    _start();
+    return completer.future;
+  }
+}
+
+void _logDeferredError(String stage, Object error, StackTrace stack) {
+  Log.error('init', 'deferred $stage: $error\n$stack');
+}
+
+class StartupIdleGate {
+  StartupIdleGate({
+    required Future<void> firstFrame,
+    required Future<void> Function() waitForIdle,
+  }) : _firstFrame = firstFrame,
+       _waitForIdle = waitForIdle;
+
+  final Future<void> _firstFrame;
+  final Future<void> Function() _waitForIdle;
+  Future<void>? _opened;
+
+  Future<void> get opened => _opened ??= _open();
+
+  Future<void> _open() async {
+    await _firstFrame;
+    await _waitForIdle();
+  }
+}
+
+const _startupQuietPeriod = Duration(milliseconds: 300);
+
+class _StartupInteractionTracker {
+  _StartupInteractionTracker({Duration quiet = _startupQuietPeriod})
+    : _quiet = quiet {
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_handleEvent);
+  }
+
+  final Duration _quiet;
+  final Set<int> _active = {};
+  Timer? _timer;
+  Completer<void>? _quietCompleter;
+  bool _disposed = false;
+
+  void _handleEvent(PointerEvent event) {
+    if (_disposed) return;
+    if (event is PointerHoverEvent ||
+        event is PointerAddedEvent ||
+        event is PointerRemovedEvent) {
+      return;
+    }
+    if (event is PointerDownEvent || event is PointerPanZoomStartEvent) {
+      _active.add(event.pointer);
+    } else if (event is PointerUpEvent ||
+        event is PointerCancelEvent ||
+        event is PointerPanZoomEndEvent) {
+      _active.remove(event.pointer);
+    }
+    _restartTimer();
+  }
+
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (_active.isNotEmpty) return;
+    final completer = _quietCompleter;
+    if (completer == null || completer.isCompleted) return;
+    _timer = Timer(_quiet, () {
+      _timer = null;
+      if (_active.isEmpty && !completer.isCompleted) {
+        completer.complete();
+      }
+    });
+  }
+
+  Future<void> waitForQuiet() {
+    if (_disposed) return Future<void>.value();
+    final existing = _quietCompleter;
+    if (existing != null) return existing.future;
+    final completer = _quietCompleter = Completer<void>();
+    _restartTimer();
+    return completer.future;
+  }
+
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    _timer = null;
+    final completer = _quietCompleter;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_handleEvent);
+  }
+}
+
+Future<void> _waitForStartupIdle() async {
+  final tracker = _StartupInteractionTracker();
+  try {
+    await tracker.waitForQuiet();
+  } finally {
+    tracker.dispose();
+  }
+}
+
+Future<void> _whenFirstFrameRasterized() {
+  final completer = Completer<void>();
+  void complete() {
+    if (!completer.isCompleted) completer.complete();
+  }
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (WidgetsBinding.instance.firstFrameRasterized) {
+      complete();
+    } else {
+      // Frame timings are reported by the engine; keep deferred work alive on
+      // platforms whose first timing event never arrives.
+      final fallback = Timer(const Duration(seconds: 2), complete);
+      unawaited(
+        WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) {
+          fallback.cancel();
+          complete();
+        }),
+      );
+    }
+  });
+  // Headless mode runs init() without runApp; no frame will arrive there.
+  // runApp attaches its root in a zero-duration timer, so a second timer sees
+  // the attached root in the UI path and still waits for the frame.
+  Timer.run(() {
+    Timer.run(() {
+      if (WidgetsBinding.instance.rootElement == null) complete();
+    });
+  });
+  return completer.future;
 }
 
 Future<InitializationFailure?> init() async {
@@ -65,15 +275,6 @@ Future<InitializationFailure?> init() async {
   }
 
   try {
-    await StartupTrace.trackAsync(
-      'cookie_jar',
-      SingleInstanceCookieJar.createInstance,
-    );
-  } catch (e, s) {
-    Log.error("cookie init", "$e\n$s");
-  }
-
-  try {
     await StartupTrace.trackAsync('app.components', App.initComponents);
   } catch (e, s) {
     Log.error("core init", "$e\n$s");
@@ -86,13 +287,15 @@ Future<InitializationFailure?> init() async {
   }
 
   try {
-    var futures = [
-      _trackedInit('translations', AppTranslation.init()),
-      _trackedInit('tags', TagsTranslation.readData()),
-      _trackedInit('tag_icons', TagIcons.readData()),
-      StartupTrace.trackAsync('opencc', OpenCC.init),
-    ];
-    await StartupTrace.trackAsync('resources', () => Future.wait(futures));
+    // Labels on the first frame call .tl and displayText synchronously, so
+    // AppTranslation and OpenCC cannot be guarded lazily without editing them.
+    await StartupTrace.trackAsync(
+      'resources',
+      () => Future.wait([
+        StartupTrace.trackAsync('translations', AppTranslation.init),
+        StartupTrace.trackAsync('opencc', OpenCC.init),
+      ]),
+    );
   } catch (e, s) {
     Log.error("init", "$e\n$s");
   }
@@ -105,13 +308,65 @@ Future<InitializationFailure?> init() async {
       appdata.writeImplicitData();
     },
   );
-  final cacheManager = StartupTrace.trackSync('cache_manager', () {
-    final manager = CacheManager();
-    manager.setLimitSize(appdata.settings['cacheSize']);
-    return manager;
+
+  final firstFrame = _whenFirstFrameRasterized();
+  final deferred = StartupDeferredQueue(firstFrame: firstFrame);
+  // Home, Favorites and an empty Explore render no tag chips on the first
+  // frame; their maps start empty and fill here before source content loads.
+  final tagResourcesReady = Completer<void>();
+  deferred.add('cookie_jar', () async {
+    await StartupTrace.trackAsync(
+      'cookie_jar',
+      SingleInstanceCookieJar.createInstance,
+    );
   });
-  StartupTrace.observe('cache_reconcile', cacheManager.ready);
-  CacheMaintenanceService.instance.start();
+  deferred.add('network_favorite_status', () async {
+    StartupTrace.trackSync('app.network_favorite_status', () {
+      NetworkFavoriteStatusManager().init(
+        '${App.dataPath}/online_favorite_cache.json',
+      );
+    });
+  });
+  deferred.add('tag_resources', () async {
+    try {
+      await StartupTrace.trackAsync(
+        'resources_deferred',
+        () => Future.wait([
+          StartupTrace.trackAsync('tags', TagsTranslation.readData),
+          StartupTrace.trackAsync('tag_icons', TagIcons.readData),
+        ]),
+      );
+    } finally {
+      if (!tagResourcesReady.isCompleted) tagResourcesReady.complete();
+    }
+  });
+  deferred.add('favorites_maintenance', () async {
+    await StartupTrace.trackAsync(
+      'favorites_maintenance',
+      App.favorites.completeDeferredInitialization,
+    );
+  });
+  deferred.add('cache_manager', () async {
+    final manager = StartupTrace.trackSync('cache_manager', () {
+      final manager = CacheManager();
+      manager.setLimitSize(appdata.settings['cacheSize']);
+      return manager;
+    });
+    StartupTrace.observe('cache_reconcile', manager.ready);
+    try {
+      CacheMaintenanceService.instance.start();
+    } catch (error, stack) {
+      Log.error('Cache maintenance', error, stack);
+    }
+  });
+
+  _sourceStartGate = StartupIdleGate(
+    firstFrame: firstFrame,
+    waitForIdle: () async {
+      await _waitForStartupIdle();
+      await tagResourcesReady.future;
+    },
+  );
   final sourcesInitialization = _ensureComicSourcesInitialized();
   StartupTrace.observe('background_sources', sourcesInitialization);
   unawaited(
@@ -121,7 +376,7 @@ Future<InitializationFailure?> init() async {
   );
   if (App.isAndroid) {
     unawaited(AppUpdateService.instance.restore());
-    handleLinks(_ensureComicSourcesInitialized());
+    handleLinks(sourcesInitialization);
     handleTextShare();
     try {
       await FlutterDisplayMode.setHighRefreshRate();
@@ -147,20 +402,19 @@ final _comicSourcesInitialization = RetryableInitialization();
 final _safInitialization = RetryableInitialization();
 Future<void>? _sourceUpdateCheck;
 bool _sourceManagerAttempted = false;
-
-Future<void> _trackedInit(String stage, Future<dynamic> future) =>
-    StartupTrace.trackAsync<void>(stage, () async {
-      await future.wait();
-    });
+late StartupIdleGate _sourceStartGate;
 
 Future<void> _ensureComicSourcesInitialized() =>
     _comicSourcesInitialization.run(_initComicSources);
 
-Future<void> _initComicSources() => BackgroundTasks.instance.run<void>(
-  'source-initialization',
-  "Initialize comic sources".tl,
-  (task) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+Future<void> _initComicSources() async {
+  await StartupTrace.trackAsync(
+    'source_start_gate',
+    () => _sourceStartGate.opened,
+  );
+  await BackgroundTasks.instance.run<
+    void
+  >('source-initialization', "Initialize comic sources".tl, (task) async {
     task.update(total: 3, message: "Preparing source runtime".tl);
     await StartupTrace.trackAsync(
       'source_runtime',
@@ -201,8 +455,8 @@ Future<void> _initComicSources() => BackgroundTasks.instance.run<void>(
     App.local.restoreDownloadingTasks();
     manager.notifyStateChange();
     task.update(completed: 3, message: '');
-  },
-);
+  });
+}
 
 void _checkOldConfigs() {
   if (appdata.settings['searchSources'] == null) {

@@ -1,6 +1,6 @@
 # UI 流畅度与交互性能优化方案
 
-状态：调研完成；Phase 0 测量体系与 Phase 1 第一批（13 个工作包）已在工作区实施并通过 analyze 与全量测试，尚未提交。基线为 `94d2ae4`（`ui/motion-consistency` 合并之后）。
+状态：调研与三批实施（Wave 1–3，覆盖方案 §3 的全部工作包或安全子集）已完成并通过 `fvm flutter analyze`、`fvm flutter test --exclude-tags environment`（809 通过 / 21 跳过）与格式检查；Windows profile 合成场景基线已采集。初始基线为 `94d2ae4`（`ui/motion-consistency` 合并之后）。真机 Android / 视觉 A/B / W5.3 源 worker 池等剩余项见文末实施记录与限制。
 
 范围：`lib/` 的页面、组件、状态、图片管线、阅读器与启动路径；`tool/` 与 `integration_test/` 的测量体系；目标平台为 Windows 桌面与 Android 真机。本文只处理用户可感知的流畅度与交互响应，不改功能、不改视觉规范、不动数据格式。
 
@@ -445,7 +445,7 @@ Phase 0 与 Phase 1 可以并行，前提是守住两条规则：**基线采样�
 
 每个车道随实现交付：计数/行为测试、`fvm dart format` 仅改到的文件、`fvm flutter analyze` 结果、已知风险。合并顺序按“冲突少 → 冲突多”推进，每合一条运行相关测试，最后跑全量 `fvm flutter test --exclude-tags environment`。
 
-### Wave 1 实施记录（已完成，未提交）
+### Wave 1 实施记录（已完成，提交 834e554）
 
 按上面的车道并行实施，各流在独立 worktree 完成并自带测试后合入当前工作区；合并后 `fvm flutter analyze` 无问题，`fvm flutter test --exclude-tags environment` 668 通过 / 21 跳过，`git diff --check` 干净。
 
@@ -465,7 +465,39 @@ Phase 0 与 Phase 1 可以并行，前提是守住两条规则：**基线采样�
 | W4.1 单击即时响应 | `reader/gesture.dart` | `test/reader_tap_response_test.dart` | 边缘 30% 区域不再参与双击缩放（双击边缘＝翻两页）；中间双击会先乐观切换工具栏再恢复，可能有短暂闪动。 |
 | W6.1 循环动画图层 | `background_tasks.dart`、`loading.dart`、`comic_page.dart` | `test/loop_animation_isolation_test.dart`、`comic_page_loading_isolation_test.dart` | 只给三个已确认的动画加 `RepaintBoundary`；其他 Shimmer 调用点（聚合搜索、详情收藏）待后续处理。 |
 
-合并后仍需的验证：Phase 0 的 Windows/Android profile 采样（含运行中的 Venera Lean 需关闭）、W3.1/W3.3 的真实图片解码与内存采样、以及 Phase 2 的其余工作包（W1.7–W1.9、W2.2/W2.4/W2.6/W2.7、W3.2/W3.4/W3.5/W3.7/W3.8、W4.2–W4.6、W5.*、W6.2–W6.4、W7.1–W7.10）。
+后续工作包在 Wave 2/3 完成；仍需真机/视觉 A/B 的项目见 Wave 2/3 记录与末尾限制。
+
+### Wave 2 实施记录（已完成，提交 eae6cc4）
+
+7 条并行流在独立 worktree 实现，合并后 `fvm flutter analyze` 无问题、全量测试 731 通过 / 21 跳过、修改的 86 个 Dart 文件格式检查 0 变更；修复与补丁见提交 `eae6cc4`。
+
+| 工作包 | 落点 | 新增/更新测试 | 备注 |
+| --- | --- | --- | --- |
+| W1.7/W1.8/W5.6 | `main.dart`、`foundation/app.dart`、`foundation/theme_colors.dart`、`foundation/appdata.dart`（`Settings.listen/listenKeys`）、`home_page.dart`、`explore_page.dart`、`settings/app.dart`、`appearance.dart`、`theme_color_dialog.dart`、`comic_source_page.dart` 调用点 | `test/shell_state_perf_test.dart` | `forceRebuild` 改为只重建根，语言/繁简切换保留 `forceRebuildTree`；动态色首帧前预取带 100ms 上限；窗口等待首帧栅格化后显示。路线页仍会因 `Theme.of` 依赖重建。 |
+| W1.5/W1.9/W2.2/W2.4/W2.7 | `components/scroll.dart`、`components/comic.dart`、`foundation/history.dart`、`history_page.dart`、`local_comics_page.dart`、`image_favorites_page/*`、`aggregated_search_page.dart`、`categories_page.dart`、`search_results_list.dart` | `test/list_perf_test.dart`、`local_size_sort_test.dart`、`scroll_bar_test.dart` | 滚动条自绘不重建子树；历史增量/可见性门控；图片收藏多选行级 notifier；本地页测量合批；聚合搜索/分类懒构建。 |
+| W3.2/W3.4/W4.2/W4.3/W4.4/W4.6/W7.8 | `reader/*`（除 `chapter_comments.dart`）、`base_image_provider.dart`、`reader_image.dart`、`image_favorites_photo_view.dart`、新增 `reader/image_dimensions.dart`、`image_prefetch.dart` | `reader_prefetch_test.dart`、`reader_state_isolation_test.dart`、`reader_chapter_visibility_test.dart`、`reader_lifecycle_test.dart`、更新 `image_decode_budget_test.dart` | 固定 OverlayEntry + 独立 notifier；画廊 key 移除 spread revision；尺寸先行与下载/解码分离预取（2 下载/1 解码，取消订阅不中止共享下载）；极端比例 8 MiB / 最大边 16384，画廊 12 MiB；章节抽屉缓存分组。 |
+| W3.5 | `utils/image_codec.dart`、`foundation/jxl_transcode.dart`、`packages/jxl_native`、`packages/avif_native` Dart FFI 包装 | `test/image_codec_worker_test.dart`、更新原生 codec/transcode 测试 | JXL/AVIF worker 内预乘区域缩放与常驻 AVIF worker；JXL 自动转码整页解码/切片/编码移入长期 worker；原生库无缩放 API，原生解码仍全分辨率（减少拷贝与主 isolate 占用）；自定义编码器回退 PNG 全分辨率；环境受限格式（JPEG/WebP/GIF/16-bit 等）经协议主线程解码。 |
+| W5.1/W5.5 | `init.dart`、`app.dart`（初始化）、`favorites.dart`、`local.dart`、`cache_manager.dart`、`comic_source/comic_source.dart`、`cookie_jar.dart` | `test/startup_scheduling_test.dart`、`startup_deferred_components_test.dart`、`cache_manager_deferred_test.dart` | cookie/网络收藏状态/tags 与图标/收藏维护/CacheManager 对账移首帧后；收藏哈希扫描延后；源初始化等首帧+300ms 交互静默并让帧；翻译/OpenCC 仍首帧前，quick_check 未在本流迁移（后由 W5.4 完成）。 |
+| W7.3/W7.4/W7.2（组件）/W2.7 tag 索引 | `search_page.dart`、`tag_suggestions.dart`、`comment_widgets.dart`、`rich_comment_content.dart`、`comments_preview.dart`、`chapter_comments.dart`、`code.dart` | `tag_suggestion_index_test.dart`、`search_page_suggestions_test.dart`、`comment_rendering_perf_test.dart`、`code_editor_perf_test.dart` | 搜索 180ms 防抖与 IME composing 门控；标签倒排索引与原线性算法等价；评论解析 LRU 缓存（仍保留 `SelectableText.rich`）；CodeEditor 按 ~40 行 chunk 缓存 + 可视行号。 |
+| W7.5/W7.6/W7.7/W7.9 | `comic_details_page/comic_page.dart`、`components/loading.dart`、`components/message.dart`、`pages/webview.dart`、`pages/comic_source_page.dart`（登录）、`components/window_frame.dart`、`settings/home_layout_page.dart` | `comic_page_detail_perf_test.dart`、`loading_dialog_rebuild_test.dart`、`toast_queue_test.dart`、`webview_rebuild_test.dart`、`window_placement_test.dart`、`home_layout_save_test.dart` | 详情收藏夹延迟到内容首帧；FAB/标题 notifier；对话框稳定宽度局部进度；Toast 去重上限 3；Windows WebView 环境预热；WindowPlacement 事件驱动+250ms 写盘去抖（异常强杀可能丢最后一次移动）。 |
+
+### Wave 3 实施记录（已完成，提交 5491903 + 993e282）
+
+8 条并行流（均显式检出 `eae6cc4`）实现；合并后 `fvm flutter analyze` 无问题、全量测试 809 通过 / 21 跳过、57 个修改 Dart 文件格式检查 0 变更。`@Tags(['environment'])` 在补上安装版原生 DLL 的 PATH 后 19 通过 / 2 失败（`image_downloader_test` 的两条仅在 Windows 临时目录清理阶段报 `PathAccessException`，基线 `eae6cc4` 复现，功能断言通过）。
+
+| 工作包 | 落点 | 新增/更新测试 | 备注 |
+| --- | --- | --- | --- |
+| W2.6 | 新增 `foundation/home_prefetch.dart`，`home_page.dart`、`favorites.dart` | `test/home_prefetch_test.dart` | 首帧不做 SQLite 查询，按模块 ValueListenable 占位后刷新；收藏夹按文件夹 revision 通知/索引/预览缓存；未就绪安全。 |
+| W3.8 + LocalManager IO | `foundation/local.dart`、`image_favorites_provider.dart` | `local_io_cache_test.dart`、`local_restore_async_test.dart`、更新 `local_storage_migration_test.dart` | `find`/`getImages` 缓存与失效、目录单飞列目录；provider 缓存读写改异步文件 API；refresh/删除/路径校验异步化（同步兼容入口保留给不可改调用方）。 |
+| W3.7 | `network/images.dart`、`utils/image.dart`、`reader_image.dart`、新增 image processing worker/cache/queue | `image_processing_queue_cache_test.dart`、`image_processing_worker_protocol_test.dart`、`image_processing_worker_native_test.dart` | 配置 LRU + 脚本编译缓存 + 优先队列取代 200ms 轮询；不透明 PNG/JXL/AVIF 整链在常驻 worker，其余格式根 isolate 解码后传 RGBA；worker 内新 JsEngine 无源全局/设置/cookie，自定义脚本顶层状态会跨图保留（需审核）。 |
+| W5.3（安全子集） | `foundation/js_engine.dart`、`js_pool.dart`、`comic_source/parser.dart`、新增 `js_trace.dart` 等 | `js_trace_test.dart`、`js_engine_timeout_test.dart` | 共享源运行时加 10s 原生中断超时（解析/请求共用固定上限）与 Timeline 预算告警；修复 parser 临时源注册返回值泄漏。源请求/解析 worker 池与 SendPort 桥接因同步 JSInvokable 回调（图片 onResponse、JS UI 校验、动态分类加载器、设置回调）和跨请求 JS 全局状态未落地，留待架构改造。 |
+| W5.2 | `foundation/appdata.dart`、新增 `appdata_writer.dart` | `appdata_write_pipeline_test.dart`、更新 `appdata_save_coalescing_test.dart` | JSON 编码与原子写移入 isolate、SHA-256 比对跳过未变文件、高频阅读字段 200ms/500ms 合并、生命周期 flush 与失败保留脏状态；不拆文件以保备份/数据兼容；进程强杀在窗口内仍可能丢最后一次写入。 |
+| W7.1/W7.2 调用点/W7.9 | `pages/comic_source_page.dart`、新增 `source_editor_page.dart` | `comic_source_page_perf_test.dart` | 源卡片 SliverList.builder + 版本快照、展开时惰性构建设置/账号/检查项、可折叠；排序相同不写盘、库排序 250ms 合并；编辑页异步读写，超大文件编解码仍在 UI isolate。 |
+| W4.5/W6.2/W6.3/W6.4/W7.10 | `reader/scaffold.dart`、`components/appbar.dart`、`effects.dart`、`components/image.dart`、`foundation/app_page_route.dart`、`reader/images.dart`、语义排除 | `backdrop_filter_policy_test.dart`、`reader_toolbar_raster_test.dart`、`route_transition_cache_test.dart`、`animated_image_fade_test.dart`、`hidden_semantics_test.dart` | 工具栏 SlideTransition + 动画结束切 SystemUiMode、关闭后卸载 BackdropFilter；未滚动/零 sigma 不挂 BackdropFilter；路由 Tween 缓存；AnimatedImage 单层淡入；隐藏工具栏/离场页排除语义。视觉 A/B（保留 0.92 模糊、sigma 15、FilterQuality.medium、PhotoView fork、路由 elevation/视差、字体 fallback）未改，待真机测量。 |
+| W5.4 其余 IO | `foundation/db.dart`、`app_update*.dart`、`utils/cbz.dart`、`utils/import_comic.dart`、`utils/archive_security.dart`、`network/download.dart` | `app_update_hash_isolate_test.dart`、`archive_isolate_test.dart`、`cbz_import_isolate_test.dart`、`cbz_export_isolate_test.dart` | APK/文件 SHA-256 流式 isolate；归档/CBZ 检查、解压、复制、压缩、导入扫描移入 worker 并逐条回报进度/协作取消；DB quick_check 只读连接 worker；CBZ 的 JXL→PNG 转换仍在 UI isolate。 |
+| 收尾 `993e282` | `init.dart`、`utils/image.dart`、`network/download.dart` | 现有 download/startup/local 测试 | `restoreDownloadingTasksAsync` 接入启动；下载路径校验改 `isManagedPathAsync`；自定义图片脚本 QuickJS 补 10s 超时。 |
+
+Windows profile 合成场景基线（`pwsh tool/test_performance_windows.ps1 -Runs 1`，profile，165Hz，逐帧 JSONL 存 `.dart_tool/performance-audit/`）：Wave 1 后基线 `startup_first_frame` 1 帧 total 126.2ms / startup 51ms，`list_scroll` 362 帧 build p95 240µs / raster p95 778µs / total p95 2.66ms、jank 1 帧，`large_image_scroll` 370 帧 total p95 2.59ms、jank 0。基线仍是合成场景，不代表真实首页/阅读器/Android 帧数据。Wave 3 合并后（`993e282`，同机 profile、同脚本）复测：`startup_first_frame` 1 帧 total 138.1ms / startup 54ms（单帧启动抖动内），`list_scroll` 366 帧 build p95 321µs / raster p95 777µs / total p95 2.65ms、jank 0（基线 1 帧，build p95 240µs、max 2.04ms 为单次运行波动），`large_image_scroll` 366 帧 raster p95 651µs / total p95 2.49ms、jank 0。三个合成场景未覆盖首页/阅读器/搜索的主要改动，因此不把该结果当作真实 App 收益；收益由各工作包的确定性计数测试与全量回归证明，真实 App L2 场景与 Android 真机仍需补测。
 
 ### Phase 0：测量与基线（先做，1 个批次）
 

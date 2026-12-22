@@ -393,6 +393,10 @@ class AdaptiveWidthBuilder extends StatefulWidget {
 
 class _AdaptiveWidthBuilderState extends State<AdaptiveWidthBuilder> {
   bool? _inline;
+  ContentSize? _size;
+  bool? _cachedInline;
+  Widget Function(BuildContext context, bool inline)? _builder;
+  Widget? _content;
 
   @override
   Widget build(BuildContext context) {
@@ -404,10 +408,20 @@ class _AdaptiveWidthBuilderState extends State<AdaptiveWidthBuilder> {
         );
         _inline = inline;
         final size = contentSizeFor(constraints.maxWidth);
-        return ContentSizeScope(
-          size: size,
-          child: Builder(builder: (context) => widget.builder(context, inline)),
-        );
+        if (_content == null ||
+            size != _size ||
+            inline != _cachedInline ||
+            !identical(widget.builder, _builder)) {
+          _size = size;
+          _cachedInline = inline;
+          _builder = widget.builder;
+          final builder = widget.builder;
+          _content = ContentSizeScope(
+            size: size,
+            child: Builder(builder: (context) => builder(context, inline)),
+          );
+        }
+        return _content!;
       },
     );
   }

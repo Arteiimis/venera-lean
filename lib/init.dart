@@ -14,6 +14,7 @@ import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_source/source_library.dart';
 import 'package:venera/foundation/js_engine.dart';
 import 'package:venera/foundation/log.dart';
+import 'package:venera/foundation/startup_trace.dart';
 import 'package:venera/network/app_dio.dart';
 import 'package:venera/network/cookie_jar.dart';
 import 'package:venera/pages/comic_source_page.dart';
@@ -53,7 +54,7 @@ class InitializationFailure {
 
 Future<InitializationFailure?> init() async {
   try {
-    await App.init();
+    await StartupTrace.trackAsync('app.init', App.init);
   } catch (e, s) {
     Log.error("core init", "$e\n$s");
     return InitializationFailure(
@@ -64,13 +65,16 @@ Future<InitializationFailure?> init() async {
   }
 
   try {
-    await SingleInstanceCookieJar.createInstance();
+    await StartupTrace.trackAsync(
+      'cookie_jar',
+      SingleInstanceCookieJar.createInstance,
+    );
   } catch (e, s) {
     Log.error("cookie init", "$e\n$s");
   }
 
   try {
-    await App.initComponents();
+    await StartupTrace.trackAsync('app.components', App.initComponents);
   } catch (e, s) {
     Log.error("core init", "$e\n$s");
     App.closeComponents();
@@ -83,12 +87,12 @@ Future<InitializationFailure?> init() async {
 
   try {
     var futures = [
-      AppTranslation.init().wait(),
-      TagsTranslation.readData().wait(),
-      TagIcons.readData().wait(),
-      OpenCC.init(),
+      _trackedInit('translations', AppTranslation.init()),
+      _trackedInit('tags', TagsTranslation.readData()),
+      _trackedInit('tag_icons', TagIcons.readData()),
+      StartupTrace.trackAsync('opencc', OpenCC.init),
     ];
-    await Future.wait(futures);
+    await StartupTrace.trackAsync('resources', () => Future.wait(futures));
   } catch (e, s) {
     Log.error("init", "$e\n$s");
   }
@@ -101,13 +105,17 @@ Future<InitializationFailure?> init() async {
       appdata.writeImplicitData();
     },
   );
-  CacheManager().setLimitSize(appdata.settings['cacheSize']);
+  final cacheManager = StartupTrace.trackSync('cache_manager', () {
+    final manager = CacheManager();
+    manager.setLimitSize(appdata.settings['cacheSize']);
+    return manager;
+  });
+  StartupTrace.observe('cache_reconcile', cacheManager.ready);
   CacheMaintenanceService.instance.start();
+  final sourcesInitialization = _ensureComicSourcesInitialized();
+  StartupTrace.observe('background_sources', sourcesInitialization);
   unawaited(
-    _ensureComicSourcesInitialized().catchError((
-      Object error,
-      StackTrace stack,
-    ) {
+    sourcesInitialization.catchError((Object error, StackTrace stack) {
       Log.error('comic source init', error, stack);
     }),
   );
@@ -140,6 +148,11 @@ final _safInitialization = RetryableInitialization();
 Future<void>? _sourceUpdateCheck;
 bool _sourceManagerAttempted = false;
 
+Future<void> _trackedInit(String stage, Future<dynamic> future) =>
+    StartupTrace.trackAsync<void>(stage, () async {
+      await future.wait();
+    });
+
 Future<void> _ensureComicSourcesInitialized() =>
     _comicSourcesInitialization.run(_initComicSources);
 
@@ -149,22 +162,27 @@ Future<void> _initComicSources() => BackgroundTasks.instance.run<void>(
   (task) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     task.update(total: 3, message: "Preparing source runtime".tl);
-    await Future.wait([
-      ensureRHttpInitialized(),
-      _safInitialization.run(() => SAFTaskWorker().init()),
-    ]);
+    await StartupTrace.trackAsync(
+      'source_runtime',
+      () => Future.wait([
+        ensureRHttpInitialized(),
+        _safInitialization.run(() => SAFTaskWorker().init()),
+      ]),
+    );
     // JsEngine currently logs some initialization exceptions internally.
     // Verify the bootstrap before declaring readiness, and discard a broken
     // runtime so a later attempt can genuinely recreate it.
     final engine = JsEngine();
     try {
-      await engine.init();
-      if (engine.runCode(
-            "typeof ComicSource !== 'undefined' && typeof ComicSource.sources === 'object'",
-          ) !=
-          true) {
-        throw StateError('Comic source runtime initialization failed');
-      }
+      await StartupTrace.trackAsync('source_js_engine', () async {
+        await engine.init();
+        if (engine.runCode(
+              "typeof ComicSource !== 'undefined' && typeof ComicSource.sources === 'object'",
+            ) !=
+            true) {
+          throw StateError('Comic source runtime initialization failed');
+        }
+      });
     } catch (_) {
       engine.dispose();
       rethrow;
@@ -174,9 +192,9 @@ Future<void> _initComicSources() => BackgroundTasks.instance.run<void>(
     final retry = _sourceManagerAttempted;
     _sourceManagerAttempted = true;
     if (retry) {
-      await manager.reload();
+      await StartupTrace.trackAsync('source_manager', manager.reload);
     } else {
-      await manager.init();
+      await StartupTrace.trackAsync('source_manager', manager.init);
     }
     task.update(completed: 2);
     _checkOldConfigs();

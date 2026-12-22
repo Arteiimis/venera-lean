@@ -54,16 +54,29 @@ class _HistoryPageState extends State<HistoryPage> {
 
   String? _dragDate() {
     final grid = gridKey.currentContext?.findRenderObject();
-    final visible = comics.where((comic) => isBlocked(comic) == null).toList();
+    final visible = _visibleComics();
     if (grid is! RenderSliverGrid || visible.isEmpty) return null;
     final layout = grid.gridDelegate.getLayout(grid.constraints);
     final offset = grid.constraints.scrollOffset + grid.constraints.overlap;
     final index = layout.getMinChildIndexForScrollOffset(
       offset.clamp(0.0, double.infinity),
     );
-    return visible[index.clamp(0, visible.length - 1)].lastReadTime
-        .split(' ')
-        .first;
+    return _dragDates[index.clamp(0, _dragDates.length - 1)];
+  }
+
+  final _blockedFilter = BlockedComicFilter<History>();
+  List<History>? _dragComics;
+  List<String> _dragDates = const [];
+
+  List<History> _visibleComics() {
+    final visible = _blockedFilter.apply(comics);
+    if (!identical(visible, _dragComics)) {
+      _dragComics = visible;
+      _dragDates = [
+        for (final comic in visible) comic.lastReadTime.split(' ').first,
+      ];
+    }
+    return visible;
   }
 
   /// Decoded history in displayed order, kept so typing only filters in memory.
@@ -340,7 +353,8 @@ class _HistoryPageState extends State<HistoryPage> {
               ),
               SliverGridComics(
                 key: gridKey,
-                comics: comics,
+                comics: _visibleComics(),
+                applyBlockedWordsFilter: false,
                 selections: selectedComics,
                 onLongPressed: null,
                 onTap: multiSelectMode

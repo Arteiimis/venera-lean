@@ -385,7 +385,11 @@ class _FiveDotLoadingAnimationState extends State<FiveDotLoadingAnimation>
         ..stop()
         ..value = 0;
     } else if (!_controller.isAnimating) {
-      _controller.repeat(min: 0, max: 5.2, period: const Duration(milliseconds: 1200));
+      _controller.repeat(
+        min: 0,
+        max: 5.2,
+        period: const Duration(milliseconds: 1200),
+      );
     }
   }
 
@@ -411,15 +415,19 @@ class _FiveDotLoadingAnimationState extends State<FiveDotLoadingAnimation>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return SizedBox(
-          width: _dotSize * 5 + _padding * 6,
-          height: _height,
-          child: Stack(children: List.generate(5, (index) => buildDot(index))),
-        );
-      },
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          return SizedBox(
+            width: _dotSize * 5 + _padding * 6,
+            height: _height,
+            child: Stack(
+              children: List.generate(5, (index) => buildDot(index)),
+            ),
+          );
+        },
+      ),
     );
   }
 

@@ -94,9 +94,11 @@ class _BackgroundTaskEntryIconState extends State<BackgroundTaskEntryIcon>
         'Background tasks: @count running'.tlParams({
           'count': manager.activeCount,
         }),
-        RotationTransition(
-          turns: _counterClockwise,
-          child: Icon(Icons.sync, color: colors.primary),
+        RepaintBoundary(
+          child: RotationTransition(
+            turns: _counterClockwise,
+            child: Icon(Icons.sync, color: colors.primary),
+          ),
         ),
       ),
       null => ('idle', 'Background tasks'.tl, const Icon(Icons.task_alt)),

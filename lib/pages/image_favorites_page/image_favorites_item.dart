@@ -2,6 +2,7 @@ part of 'image_favorites_page.dart';
 
 class _ImageFavoritesItem extends StatefulWidget {
   const _ImageFavoritesItem({
+    super.key,
     required this.imageFavoritesComic,
     required this.selectedImageFavorites,
     required this.addSelected,
@@ -20,15 +21,42 @@ class _ImageFavoritesItem extends StatefulWidget {
 }
 
 class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
+  static final _dateFormat = DateFormat('yyyy-MM-dd');
+
   final _scrollController = ScrollController();
+
+  late List<ImageFavorite> _images;
+  late String _dateText;
+  late int _maxPage;
+
+  List<ImageFavorite> get imageFavorites => _images;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncDerived();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ImageFavoritesItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.imageFavoritesComic, widget.imageFavoritesComic)) {
+      _syncDerived();
+    }
+  }
+
+  void _syncDerived() {
+    final comic = widget.imageFavoritesComic;
+    _images = comic.images.toList();
+    _dateText = _dateFormat.format(comic.time);
+    _maxPage = comic.maxPageFromEp;
+  }
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
   }
-
-  late final imageFavorites = widget.imageFavoritesComic.images.toList();
 
   void goComicInfo(ImageFavoritesComic comic) {
     App.mainNavigatorKey?.currentContext?.to(
@@ -203,7 +231,10 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
               ),
               clipBehavior: Clip.antiAlias,
               child: AnimatedImage(
-                image: ImageFavoritesProvider(image),
+                image: ImageFavoritesProvider(
+                  image,
+                  decodeBudget: ImageDecodeBudget.favoritesTile,
+                ),
                 width: 96,
                 height: 128,
                 fit: BoxFit.cover,
@@ -240,10 +271,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
             color: Theme.of(context).colorScheme.secondaryContainer,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Text(
-            "${imageFavorites.length}/${widget.imageFavoritesComic.maxPageFromEp}",
-            style: ts.s12,
-          ),
+          child: Text("${imageFavorites.length}/$_maxPage", style: ts.s12),
         ),
       ],
     ).paddingHorizontal(16).paddingVertical(8);
@@ -251,9 +279,6 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
 
   Widget buildBottom() {
     var enableTranslate = App.locale.languageCode == 'zh';
-    String time = DateFormat(
-      'yyyy-MM-dd',
-    ).format(widget.imageFavoritesComic.time);
     List<String> tags = [];
     for (var tag in widget.imageFavoritesComic.tags) {
       var text = enableTranslate ? tag.translateTagsToCN : tag;
@@ -269,7 +294,7 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
     return Row(
       children: [
         Text(
-          "$time | ${comicSource?.name ?? "Unknown"}",
+          "$_dateText | ${comicSource?.name ?? "Unknown"}",
           textAlign: TextAlign.left,
           style: ts.s12.secondary(context),
         ).paddingRight(8),

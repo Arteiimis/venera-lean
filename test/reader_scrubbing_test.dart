@@ -30,10 +30,7 @@ void main() {
       ))!;
       App.dataPath = root.path;
       App.cachePath = root.path;
-      for (final channel in [
-        'window_manager',
-        'venera/method_channel',
-      ]) {
+      for (final channel in ['window_manager', 'venera/method_channel']) {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           MethodChannel(channel),
           (call) async => call.method == 'isMaximized' ? false : null,
@@ -116,7 +113,9 @@ void main() {
       expect(find.byType(CustomSlider), findsOneWidget);
       expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).max, 30);
       for (final page in [25.0, 3.0, 28.0, 5.0, 16.0]) {
-        tester.widget<CustomSlider>(find.byType(CustomSlider)).onChanged(page);
+        final slider = tester.widget<CustomSlider>(find.byType(CustomSlider));
+        slider.onChanged(page);
+        slider.onChangeEnd!(page);
       }
       await tester.pump(const Duration(milliseconds: 300));
       await tester.runAsync(
@@ -124,6 +123,19 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).value, 16);
+      final previewSlider = tester.widget<CustomSlider>(
+        find.byType(CustomSlider),
+      );
+      previewSlider.onChanged(20.0);
+      await tester.pump();
+      expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).value, 16);
+      previewSlider.onChangeEnd!(20.0);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).value, 20);
       final blockers = tester.widgetList<AbsorbPointer>(
         find.byType(AbsorbPointer),
       );

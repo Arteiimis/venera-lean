@@ -12,11 +12,19 @@ import '../history.dart';
 import 'base_image_provider.dart';
 import 'image_favorites_provider.dart' as image_provider;
 
+export 'base_image_provider.dart' show ImageDecodeBudget;
+
 class ImageFavoritesProvider
     extends BaseImageProvider<image_provider.ImageFavoritesProvider> {
-  const ImageFavoritesProvider(this.imageFavorite);
+  const ImageFavoritesProvider(
+    this.imageFavorite, {
+    this.decodeBudget = ImageDecodeBudget.original,
+  });
 
   final ImageFavorite imageFavorite;
+
+  @override
+  final ImageDecodeBudget decodeBudget;
 
   int get page => imageFavorite.page;
 
@@ -63,9 +71,19 @@ class ImageFavoritesProvider
     return image;
   }
 
+  static File _cacheFile(String cacheKey) => File(
+    FilePath.join(
+      App.cachePath,
+      'image_favorites',
+      md5.convert(cacheKey.codeUnits).toString(),
+    ),
+  );
+
+  String get _diskCacheKey =>
+      "ImageFavorites ${imageFavorite.imageKey}@${imageFavorite.sourceKey}@${imageFavorite.id}@${imageFavorite.eid}@$page";
+
   Future<void> writeToCache(Uint8List image) async {
-    var fileName = md5.convert(key.codeUnits).toString();
-    var file = File(FilePath.join(App.cachePath, 'image_favorites', fileName));
+    var file = _cacheFile(_diskCacheKey);
     if (!file.existsSync()) {
       file.createSync(recursive: true);
     }
@@ -73,26 +91,33 @@ class ImageFavoritesProvider
   }
 
   Future<Uint8List?> readFromCache() async {
-    var fileName = md5.convert(key.codeUnits).toString();
-    var file = File(FilePath.join(App.cachePath, 'image_favorites', fileName));
+    var file = _cacheFile(_diskCacheKey);
     if (!file.existsSync()) {
       return null;
     }
     return await file.readAsBytes();
   }
 
+  @override
+  Future<void> clearDiskCache() async {
+    var file = _cacheFile(_diskCacheKey);
+    if (file.existsSync()) {
+      await file.delete();
+    }
+  }
+
   static Future<void> deleteFromCache(ImageFavorite imageFavorite) async {
-    // Current cache keys include chapter identity; also remove the legacy
-    // image-only key created by older versions.
+    final chapterKey =
+        "ImageFavorites ${imageFavorite.imageKey}@${imageFavorite.sourceKey}@${imageFavorite.id}@${imageFavorite.eid}";
+    // The page-scoped key, the chapter key written before pages were part of
+    // the key, and the legacy image-only key from older versions.
     final keys = <String>{
-      "ImageFavorites ${imageFavorite.imageKey}@${imageFavorite.sourceKey}@${imageFavorite.id}@${imageFavorite.eid}",
+      "$chapterKey@${imageFavorite.page}",
+      chapterKey,
       imageFavorite.imageKey,
     };
     for (final key in keys) {
-      final fileName = md5.convert(key.codeUnits).toString();
-      final file = File(
-        FilePath.join(App.cachePath, 'image_favorites', fileName),
-      );
+      final file = _cacheFile(key);
       if (file.existsSync()) {
         await file.delete();
       }
@@ -160,5 +185,5 @@ class ImageFavoritesProvider
 
   @override
   String get key =>
-      "ImageFavorites ${imageFavorite.imageKey}@${imageFavorite.sourceKey}@${imageFavorite.id}@${imageFavorite.eid}";
+      "ImageFavorites ${imageFavorite.imageKey}@${imageFavorite.sourceKey}@${imageFavorite.id}@${imageFavorite.eid}@$page@${decodeBudget.name}";
 }

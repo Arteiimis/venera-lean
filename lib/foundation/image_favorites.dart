@@ -224,6 +224,45 @@ class ImageFavoritesComic {
 class ImageFavoriteManager with ChangeNotifier {
   Database get _db => HistoryManager()._db;
 
+  int _revision = 0;
+  int _fullTableLoads = 0;
+  List<ImageFavoritesComic>? _decoded;
+  int _decodedRevision = -1;
+  Database? _decodedDb;
+  ImageFavoritesComputed? _computed;
+  int _computedRevision = -1;
+  Database? _computedDb;
+
+  @visibleForTesting
+  int get fullTableLoads => _fullTableLoads;
+
+  List<ImageFavoritesComic> _decodedComics() {
+    final db = _db;
+    final cached = _decoded;
+    if (cached != null &&
+        _decodedRevision == _revision &&
+        identical(_decodedDb, db)) {
+      return cached;
+    }
+    _fullTableLoads++;
+    var rows = db.select("select * from image_favorites;");
+    List<ImageFavoritesComic> comics;
+    try {
+      comics = rows.map((e) => ImageFavoritesComic.fromRow(e)).toList();
+    } catch (e, stackTrace) {
+      Log.error("Unhandled Exception", e.toString(), stackTrace);
+      comics = const [];
+    }
+    _decoded = comics;
+    _decodedRevision = _revision;
+    _decodedDb = db;
+    return comics;
+  }
+
+  void _invalidateDecoded() {
+    _revision++;
+  }
+
   List<ImageFavoritesComic> get comics => getAll();
 
   static ImageFavoriteManager? _cache;
@@ -260,6 +299,7 @@ class ImageFavoriteManager with ChangeNotifier {
     """,
         [favorite.id, favorite.sourceKey],
       );
+      _invalidateDecoded();
     } else {
       List<ImageFavoritesEp> tempImageFavoritesEp = [];
       for (var e in favorite.imageFavoritesEp) {
@@ -320,6 +360,7 @@ class ImageFavoriteManager with ChangeNotifier {
           jsonEncode(favorite.other),
         ],
       );
+      _invalidateDecoded();
     }
     if (notify) {
       notifyListeners();
@@ -340,28 +381,21 @@ class ImageFavoriteManager with ChangeNotifier {
   }
 
   List<ImageFavoritesComic> getAll([String? keyword]) {
-    ResultSet res;
+    final decoded = _decodedComics();
     if (keyword == null || keyword == "") {
-      res = _db.select("select * from image_favorites;");
-    } else {
-      res = _db.select(
-        """
-    select * from image_favorites
-    WHERE title LIKE ?
-    OR sub_title LIKE ?
-    OR LOWER(tags) LIKE LOWER(?)
-    OR LOWER(translated_tags) LIKE LOWER(?)
-    OR author LIKE ?;
-    """,
-        ['%$keyword%', '%$keyword%', '%$keyword%', '%$keyword%', '%$keyword%'],
-      );
+      // Callers such as data import mutate the returned list in place.
+      return List.of(decoded);
     }
-    try {
-      return res.map((e) => ImageFavoritesComic.fromRow(e)).toList();
-    } catch (e, stackTrace) {
-      Log.error("Unhandled Exception", e.toString(), stackTrace);
-      return [];
-    }
+    final lower = keyword.toLowerCase();
+    return [
+      for (final comic in decoded)
+        if (comic.title.toLowerCase().contains(lower) ||
+            comic.subTitle.toLowerCase().contains(lower) ||
+            comic.tags.join(',').toLowerCase().contains(lower) ||
+            comic.translatedTags.join(',').toLowerCase().contains(lower) ||
+            comic.author.toLowerCase().contains(lower))
+          comic,
+    ];
   }
 
   void deleteImageFavorite(Iterable<ImageFavorite> imageFavoriteList) {
@@ -410,21 +444,44 @@ class ImageFavoriteManager with ChangeNotifier {
     return getAll(keyword);
   }
 
-  static Future<ImageFavoritesComputed> computeImageFavorites() {
-    var token = ServicesBinding.rootIsolateToken!;
-    var count = ImageFavoriteManager().length;
-    if (count == 0) {
-      return Future.value(ImageFavoritesComputed([], [], [], 0));
-    } else if (count > 100) {
-      return Isolate.run(() async {
-        BackgroundIsolateBinaryMessenger.ensureInitialized(token);
-        await App.init();
-        await HistoryManager().init();
-        return _computeImageFavorites();
-      });
-    } else {
-      return Future.value(_computeImageFavorites());
+  static Future<ImageFavoritesComputed> computeImageFavorites() async {
+    final manager = ImageFavoriteManager();
+    while (true) {
+      final db = manager._db;
+      final revision = manager._revision;
+      final cached = manager._computed;
+      if (cached != null &&
+          manager._computedRevision == revision &&
+          identical(manager._computedDb, db)) {
+        return cached;
+      }
+      final ImageFavoritesComputed result;
+      final count = manager.length;
+      if (count == 0) {
+        result = const ImageFavoritesComputed([], [], [], 0);
+      } else if (count > 100) {
+        result = await _computeImageFavoritesInIsolate(App.dataPath);
+      } else {
+        result = _computeImageFavorites();
+      }
+      if (manager._revision != revision || !identical(manager._db, db)) {
+        continue;
+      }
+      manager._computed = result;
+      manager._computedRevision = revision;
+      manager._computedDb = db;
+      return result;
     }
+  }
+
+  static Future<ImageFavoritesComputed> _computeImageFavoritesInIsolate(
+    String dataPath,
+  ) {
+    return Isolate.run(() async {
+      App.dataPath = dataPath;
+      await HistoryManager().init();
+      return _computeImageFavorites();
+    });
   }
 
   static ImageFavoritesComputed _computeImageFavorites() {

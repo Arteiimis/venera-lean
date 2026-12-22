@@ -1,8 +1,17 @@
+import 'package:flutter/foundation.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 
 abstract final class ChapterVisibility {
+  @visibleForTesting
+  static int debugFlatCalls = 0;
+
+  @visibleForTesting
+  static int debugGroupedCalls = 0;
+
+  static final _whitespace = RegExp(r'\s+');
+
   static String _normalize(String value) =>
-      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+      value.trim().toLowerCase().replaceAll(_whitespace, ' ');
 
   static bool _isDuplicate(Set<String> seen, String id, String title) {
     return !seen.add('$id\u0000${_normalize(title)}');
@@ -21,12 +30,13 @@ abstract final class ChapterVisibility {
     ComicChapters chapters, {
     required bool hideDuplicates,
   }) {
+    debugFlatCalls++;
     final ids = chapters.ids.toList();
     final titles = chapters.titles.toList();
     final seen = <String>{};
     return [
       for (var i = 0; i < ids.length; i++)
-        if (!hideDuplicates || !_isDuplicate(seen, ids[i], titles[i])) i,
+        if (_isVisible(seen, hideDuplicates, ids[i], titles[i])) i,
     ];
   }
 
@@ -34,10 +44,11 @@ abstract final class ChapterVisibility {
     ComicChapters chapters, {
     required bool hideDuplicates,
   }) {
+    debugGroupedCalls++;
     final seen = <String>{};
     final result = <List<int>>[];
-    for (var groupIndex = 0; groupIndex < chapters.groupCount; groupIndex++) {
-      final group = chapters.getGroupByIndex(groupIndex);
+    for (final name in chapters.groups) {
+      final group = chapters.getGroup(name);
       final ids = group.keys.toList();
       final titles = group.values.toList();
       result.add([

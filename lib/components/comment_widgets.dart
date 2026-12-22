@@ -449,6 +449,7 @@ class _CommentTileState extends State<CommentTile> {
                       image: CachedImageProvider(
                         widget.comment.avatar!,
                         sourceKey: widget.source.key,
+                        decodeBudget: ImageDecodeBudget.avatar,
                       ),
                     ),
             ).paddingRight(8),

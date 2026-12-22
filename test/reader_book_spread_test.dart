@@ -143,9 +143,16 @@ void main() {
       );
       final controller = options.controller!;
       final initial = controller.getInitialScale!.call()!;
-      final target = tester
-          .getRect(find.byKey(const ValueKey('reader-spread-image-9')))
-          .center;
+      final pageRect = tester.getRect(
+        find.byKey(const ValueKey('reader-spread-image-9')),
+      );
+      // Stay out of the 30% edge tap-to-turn zones, which do not detect double taps.
+      final viewportWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      final target = Offset(
+        (pageRect.left + viewportWidth * 0.7) / 2,
+        pageRect.center.dy,
+      );
       await tester.tapAt(target);
       await tester.pump(const Duration(milliseconds: 60));
       await tester.tapAt(target);

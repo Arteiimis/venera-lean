@@ -163,6 +163,8 @@ class _ReaderGestureDetectorState
 
   TapUpDetails? _previousEvent;
 
+  _TapOutcome? _previousOutcome;
+
   int? _lastTapPointer;
 
   Offset? _lastTapMoveDistance;
@@ -177,11 +179,18 @@ class _ReaderGestureDetectorState
     'enableDoubleTapToZoom',
   );
 
+  void _clearPendingTap() {
+    _tapTimer?.cancel();
+    _tapTimer = null;
+    _previousEvent = null;
+    _previousOutcome = null;
+  }
+
   void onTapUp(TapUpDetails event) {
     if (!mounted) return;
     if (event.globalPosition == Offset.zero &&
         event.localPosition == Offset.zero) {
-      _previousEvent = null;
+      _clearPendingTap();
       return;
     }
     if (_longPressInProgress) {
@@ -190,38 +199,44 @@ class _ReaderGestureDetectorState
     }
     final location = event.globalPosition;
     if (!_enableDoubleTapToZoom) {
-      onTap(location);
+      _clearPendingTap();
+      _performTap(location);
       return;
     }
-    final previousLocation = _previousEvent?.globalPosition;
-    if (previousLocation != null) {
-      if ((location - previousLocation).distanceSquared <
-          _kDoubleTapMaxDistanceSquared) {
-        onDoubleTap(location);
-        _previousEvent = null;
-        return;
-      } else {
-        onTap(previousLocation);
+    final previous = _previousEvent;
+    if (previous != null &&
+        (location - previous.globalPosition).distanceSquared <
+            _kDoubleTapMaxDistanceSquared) {
+      final outcome = _previousOutcome;
+      _clearPendingTap();
+      if (outcome == _TapOutcome.toolbarToggled) {
+        context.readerScaffold.openOrClose();
       }
+      onDoubleTap(location);
+      return;
     }
+    _clearPendingTap();
+    final outcome = _performTap(location);
+    if (outcome == _TapOutcome.pageTurned) return;
     _previousEvent = event;
-    _tapTimer?.cancel();
+    _previousOutcome = outcome;
     _tapTimer = Timer(_kDoubleTapMaxTime, () {
-      if (mounted && _previousEvent == event) {
-        onTap(location);
+      if (mounted && identical(_previousEvent, event)) {
         _previousEvent = null;
+        _previousOutcome = null;
       }
     });
   }
 
-  void onTap(Offset location) {
+  _TapOutcome _performTap(Offset location) {
     if (reader._imageViewController!.handleOnTap(location)) {
-      return;
+      return _TapOutcome.handled;
     } else if (context.readerScaffold.isOpen) {
       context.readerScaffold.openOrClose();
+      return _TapOutcome.toolbarToggled;
     } else {
       if (reader.isOnChapterCommentsPage) {
-        return;
+        return _TapOutcome.handled;
       }
       if (appdata.settings.getReaderSetting(
         reader.cid,
@@ -284,10 +299,11 @@ class _ReaderGestureDetectorState
             }
         }
         if (!isCenter) {
-          return;
+          return _TapOutcome.pageTurned;
         }
       }
       context.readerScaffold.openOrClose();
+      return _TapOutcome.toolbarToggled;
     }
   }
 
@@ -380,6 +396,8 @@ class _ReaderGestureDetectorState
     }
   }
 }
+
+enum _TapOutcome { pageTurned, toolbarToggled, handled }
 
 class _DragListener {
   void Function(Offset point)? onStart;

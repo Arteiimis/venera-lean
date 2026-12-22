@@ -51,6 +51,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
 
   NaviPaneState? _naviPane;
 
+  late final VoidCallback _detailBack = _handleDetailBack;
+
   bool _rememberScheduled = false;
 
   FavoritesController get controller => _controller;
@@ -110,7 +112,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
     });
   }
 
-  void _handleDetailBack(BuildContext context, bool inline) {
+  void _handleDetailBack() {
     if (_controller.standalone && _controller.stack.length <= 1) {
       Navigator.maybePop(context);
       return;
@@ -170,7 +172,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 ),
                 inlineMaster: _FavoritesSideBar(controller: _controller),
                 details: details,
-                onDetailBack: () => _handleDetailBack(context, inline),
+                onDetailBack: _detailBack,
               ),
             );
             return ShellHeaderOverride(

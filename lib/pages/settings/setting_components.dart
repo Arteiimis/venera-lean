@@ -397,32 +397,45 @@ class _SliderSetting extends StatefulWidget {
 }
 
 class _SliderSettingState extends State<_SliderSetting> {
+  double? _draft;
+
+  void _commit(double value) {
+    final storedValue = value.toInt() == value ? value.toInt() : value;
+    _writeSetting(
+      widget.settingsIndex,
+      storedValue,
+      comicId: widget.comicId,
+      comicSource: widget.comicSource,
+      useDeviceSettings: widget.useDeviceSettings,
+    );
+    unawaited(appdata.saveData());
+    widget.onChanged?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
-    var value = _readSetting(
+    final stored = _readSetting(
       widget.settingsIndex,
       comicId: widget.comicId,
       comicSource: widget.comicSource,
       useDeviceSettings: widget.useDeviceSettings,
     ).toDouble();
+    final value = _draft ?? stored;
     return ListTile(
       title: Text(widget.title, softWrap: true, maxLines: 2),
       trailing: Text(value.toString(), style: ts.s12),
       subtitle: Slider(
         value: value,
         onChanged: (value) {
-          final storedValue = value.toInt() == value ? value.toInt() : value;
           setState(() {
-            _writeSetting(
-              widget.settingsIndex,
-              storedValue,
-              comicId: widget.comicId,
-              comicSource: widget.comicSource,
-              useDeviceSettings: widget.useDeviceSettings,
-            );
-            appdata.saveData();
+            _draft = value;
           });
-          widget.onChanged?.call();
+        },
+        onChangeEnd: (value) {
+          setState(() {
+            _draft = null;
+          });
+          _commit(value);
         },
         divisions: ((widget.max - widget.min) / widget.interval).toInt(),
         min: widget.min,

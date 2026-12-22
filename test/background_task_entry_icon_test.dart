@@ -50,6 +50,15 @@ void main() {
       matching: find.byType(RotationTransition),
     );
     expect(turn, findsOneWidget);
+    final boundary = find.descendant(
+      of: find.byType(BackgroundTaskEntryIcon),
+      matching: find.byType(RepaintBoundary),
+    );
+    expect(boundary, findsOneWidget);
+    expect(
+      find.descendant(of: boundary, matching: find.byType(RotationTransition)),
+      findsOneWidget,
+    );
     final before = tester.widget<RotationTransition>(turn).turns.value;
     await tester.pump(const Duration(milliseconds: 600));
     final after = tester.widget<RotationTransition>(turn).turns.value;

@@ -279,7 +279,10 @@ class _RichCommentContentState extends State<RichCommentContent> {
                 child: Image(
                   width: 100,
                   height: 100,
-                  image: CachedImageProvider(e.url),
+                  image: CachedImageProvider(
+                    e.url,
+                    decodeBudget: ImageDecodeBudget.thumbnail,
+                  ),
                 ),
               );
               if (e.link != null) {

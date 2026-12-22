@@ -11,12 +11,18 @@ import 'package:venera/utils/file_type.dart';
 import 'app_dio.dart';
 
 abstract class ImageDownloader {
+  static String thumbnailCacheKey(
+    String url,
+    String? sourceKey, [
+    String? cid,
+  ]) => "$url@$sourceKey${cid != null ? '@$cid' : ''}";
+
   static Stream<ImageDownloadProgress> loadThumbnail(
     String url,
     String? sourceKey, [
     String? cid,
   ]) async* {
-    final cacheKey = "$url@$sourceKey${cid != null ? '@$cid' : ''}";
+    final cacheKey = thumbnailCacheKey(url, sourceKey, cid);
     final data = await CacheManager().readCache(cacheKey);
 
     if (data != null) {

@@ -69,6 +69,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
   double _categoryOffset = 0;
 
+  late final VoidCallback _detailBack = _handleDetailBack;
+
   ColorScheme get colors => Theme.of(context).colorScheme;
 
   final categories = <String>[
@@ -192,11 +194,13 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         details: details,
-        onDetailBack: () {
-          if (currentPage != null) setState(() => currentPage = null);
-        },
+        onDetailBack: _detailBack,
       ),
     );
+  }
+
+  void _handleDetailBack() {
+    if (currentPage != null) setState(() => currentPage = null);
   }
 
   Widget _buildMaster(

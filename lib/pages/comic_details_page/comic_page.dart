@@ -1119,9 +1119,11 @@ class _ComicPageLoadingPlaceHolder extends StatelessWidget {
     );
     return MediaQuery.disableAnimationsOf(context)
         ? content
-        : Shimmer(
-            color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
-            child: content,
+        : RepaintBoundary(
+            child: Shimmer(
+              color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
+              child: content,
+            ),
           );
   }
 

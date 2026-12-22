@@ -182,15 +182,40 @@ class NaviPane extends StatefulWidget {
 typedef NaviItemTapListener = void Function(int);
 
 class NaviPaneState extends State<NaviPane> {
-  bool _canPop = true;
+  final _canPop = ValueNotifier<bool>(true);
+
+  late final ValueNotifier<int> _pageIndex;
+
+  late List<NavigatorObserver> _observers;
+
+  Widget? _cachedContent;
+  ShellMode? _cachedMode;
+  EdgeInsets? _cachedSideInsets;
 
   late int _currentPage = widget.initialPage;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageIndex = ValueNotifier<int>(_currentPage);
+    _observers = [widget.observer];
+  }
+
+  @override
+  void didUpdateWidget(covariant NaviPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.observer, widget.observer)) {
+      _observers = [widget.observer];
+    }
+    _cachedContent = null;
+  }
 
   int get currentPage => _currentPage;
 
   set currentPage(int value) {
     if (value == _currentPage) return;
     _currentPage = value;
+    _pageIndex.value = value;
     widget.onPageChanged?.call(value);
   }
 
@@ -229,6 +254,8 @@ class NaviPaneState extends State<NaviPane> {
   @override
   void dispose() {
     _chrome.dispose();
+    _canPop.dispose();
+    _pageIndex.dispose();
     super.dispose();
   }
 
@@ -239,91 +266,104 @@ class NaviPaneState extends State<NaviPane> {
         final mode = resolveShellMode(constraints.maxWidth, previous: _mode);
         _mode = mode;
         _chrome.mode = mode;
-        final mq = MediaQuery.of(context);
-        final sideInsets =
-            (App.isMobile && mq.orientation == Orientation.landscape)
-            ? EdgeInsets.only(
-                left: math.max(
-                  mq.viewPadding.left,
-                  mq.systemGestureInsets.left,
-                ),
-                right: math.max(
-                  mq.viewPadding.right,
-                  mq.systemGestureInsets.right,
-                ),
-              )
-            : EdgeInsets.zero;
-        final railWidth = switch (mode) {
-          ShellMode.compact => 0.0,
-          ShellMode.rail => AppLayout.railFoldedWidth,
-          ShellMode.expanded => AppLayout.railExpandedWidth,
-        };
-        // Both slots stay mounted at fixed stack indices so switching shell
-        // modes reparents nothing and keeps page navigation state.
-        Widget content = Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: railWidth,
-              child: mode == ShellMode.compact
-                  ? const SizedBox.shrink()
-                  : SizedBox(
-                      key: const ValueKey('shell-side-rail'),
-                      child: buildLeft(mode),
-                    ),
-            ),
-            Positioned(
-              left: railWidth,
-              top: 0,
-              right: 0,
-              bottom: 0,
-              child: buildMainView(),
-            ),
-          ],
-        );
-        if (sideInsets != EdgeInsets.zero) {
-          content = Padding(padding: sideInsets, child: content);
+        final landscape =
+            App.isMobile &&
+            MediaQuery.orientationOf(context) == Orientation.landscape;
+        final EdgeInsets sideInsets;
+        if (landscape) {
+          final viewPadding = MediaQuery.viewPaddingOf(context);
+          final gesture = MediaQuery.systemGestureInsetsOf(context);
+          sideInsets = EdgeInsets.only(
+            left: math.max(viewPadding.left, gesture.left),
+            right: math.max(viewPadding.right, gesture.right),
+          );
+        } else {
+          sideInsets = EdgeInsets.zero;
         }
-        return _NaviPopScope(
-          action: () {
-            if (App.mainNavigatorKey!.currentState!.canPop()) {
-              App.mainNavigatorKey!.currentState!.maybePop();
-            } else {
-              SystemNavigator.pop();
-            }
-          },
-          popGesture: App.isIOS && mode != ShellMode.compact,
-          child: ShellScope(mode: mode, chrome: _chrome, child: content),
-        );
+        if (_cachedContent == null ||
+            mode != _cachedMode ||
+            sideInsets != _cachedSideInsets) {
+          _cachedMode = mode;
+          _cachedSideInsets = sideInsets;
+          _cachedContent = _buildShellContent(mode, sideInsets);
+        }
+        return _cachedContent!;
       },
     );
   }
 
-  Widget buildMainView() {
-    return PopScope(
-      canPop: _canPop,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) {
-          return;
+  Widget _buildShellContent(ShellMode mode, EdgeInsets sideInsets) {
+    final railWidth = switch (mode) {
+      ShellMode.compact => 0.0,
+      ShellMode.rail => AppLayout.railFoldedWidth,
+      ShellMode.expanded => AppLayout.railExpandedWidth,
+    };
+    // Both slots stay mounted at fixed stack indices so switching shell
+    // modes reparents nothing and keeps page navigation state.
+    Widget content = Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: railWidth,
+          child: mode == ShellMode.compact
+              ? const SizedBox.shrink()
+              : SizedBox(
+                  key: const ValueKey('shell-side-rail'),
+                  child: buildLeft(mode),
+                ),
+        ),
+        Positioned(
+          left: railWidth,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          child: buildMainView(),
+        ),
+      ],
+    );
+    if (sideInsets != EdgeInsets.zero) {
+      content = Padding(padding: sideInsets, child: content);
+    }
+    return _NaviPopScope(
+      action: () {
+        if (App.mainNavigatorKey!.currentState!.canPop()) {
+          App.mainNavigatorKey!.currentState!.maybePop();
+        } else {
+          SystemNavigator.pop();
         }
-        widget.navigatorKey.currentState?.maybePop(result);
       },
+      popGesture: App.isIOS && mode != ShellMode.compact,
+      child: ShellScope(mode: mode, chrome: _chrome, child: content),
+    );
+  }
+
+  Widget buildMainView() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: _canPop,
+      builder: (context, canPop, child) => PopScope(
+        canPop: canPop,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) {
+            return;
+          }
+          widget.navigatorKey.currentState?.maybePop(result);
+        },
+        child: child!,
+      ),
       child: NotificationListener<NavigationNotification>(
         onNotification: (NavigationNotification notification) {
           final bool nextCanPop = !notification.canHandlePop;
-          if (nextCanPop != _canPop) {
-            setState(() {
-              _canPop = nextCanPop;
-            });
+          if (nextCanPop != _canPop.value) {
+            _canPop.value = nextCanPop;
           }
           return false;
         },
         child: ContentLayout(
           builder: (context, _) => Navigator(
-            observers: [widget.observer],
+            observers: _observers,
             key: widget.navigatorKey,
             onGenerateRoute: (settings) => AppPageRoute(
               preventRebuild: false,
@@ -402,80 +442,93 @@ class NaviPaneState extends State<NaviPane> {
   Widget buildLeft(ShellMode mode) {
     final showTitle = mode == ShellMode.expanded;
     const paddingHorizontal = 12.0;
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: Container(
-        height: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: paddingHorizontal),
-        decoration: BoxDecoration(
-          border: Border(
-            right: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              width: 1.0,
+    return Builder(
+      builder: (context) {
+        final colorScheme = Theme.of(context).colorScheme;
+        return Material(
+          color: colorScheme.surface,
+          child: ValueListenableBuilder<int>(
+            valueListenable: _pageIndex,
+            builder: (context, page, _) => Container(
+              height: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: paddingHorizontal,
+              ),
+              decoration: BoxDecoration(
+                border: Border(
+                  right: BorderSide(
+                    color: colorScheme.outlineVariant,
+                    width: 1.0,
+                  ),
+                ),
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final padding = MediaQuery.paddingOf(context);
+                  final viewPadding = MediaQuery.viewPaddingOf(context);
+                  final topPadding = math.max(padding.top, viewPadding.top);
+                  final bottomPadding = math.max(
+                    padding.bottom,
+                    viewPadding.bottom,
+                  );
+                  final minHeight =
+                      32.0 +
+                      topPadding +
+                      bottomPadding +
+                      AppLayout.navRowHeight *
+                          (widget.paneItems.length + widget.paneActions.length);
+                  final needsScroll = constraints.maxHeight < minHeight;
+                  final children = <Widget>[
+                    const SizedBox(height: 16),
+                    SizedBox(height: topPadding),
+                    ...List<Widget>.generate(
+                      widget.paneItems.length,
+                      (index) => _SideNaviWidget(
+                        enabled: page == index,
+                        entry: widget.paneItems[index],
+                        showTitle: showTitle,
+                        onTap: () {
+                          updatePage(index);
+                        },
+                        key: ValueKey(index),
+                      ),
+                    ),
+                    if (needsScroll)
+                      const SizedBox(height: 16)
+                    else
+                      const Spacer(),
+                    ...List<Widget>.generate(
+                      widget.paneActions.length,
+                      (index) => _PaneActionWidget(
+                        entry: widget.paneActions[index],
+                        showTitle: showTitle,
+                        key: ValueKey(index + widget.paneItems.length),
+                      ),
+                    ),
+                    SizedBox(height: 16 + bottomPadding),
+                  ];
+                  final column = Column(
+                    mainAxisSize: needsScroll
+                        ? MainAxisSize.min
+                        : MainAxisSize.max,
+                    children: children,
+                  );
+                  return needsScroll
+                      ? SmoothScrollProvider(
+                          builder: (context, controller, physics) =>
+                              SingleChildScrollView(
+                                controller: controller,
+                                physics: physics,
+                                child: column,
+                              ),
+                        )
+                      : column;
+                },
+              ),
             ),
           ),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final insets = MediaQuery.of(context);
-            final topPadding = math.max(
-              insets.padding.top,
-              insets.viewPadding.top,
-            );
-            final bottomPadding = math.max(
-              insets.padding.bottom,
-              insets.viewPadding.bottom,
-            );
-            final minHeight =
-                32.0 +
-                topPadding +
-                bottomPadding +
-                AppLayout.navRowHeight *
-                    (widget.paneItems.length + widget.paneActions.length);
-            final needsScroll = constraints.maxHeight < minHeight;
-            final children = <Widget>[
-              const SizedBox(height: 16),
-              SizedBox(height: topPadding),
-              ...List<Widget>.generate(
-                widget.paneItems.length,
-                (index) => _SideNaviWidget(
-                  enabled: currentPage == index,
-                  entry: widget.paneItems[index],
-                  showTitle: showTitle,
-                  onTap: () {
-                    updatePage(index);
-                  },
-                  key: ValueKey(index),
-                ),
-              ),
-              if (needsScroll) const SizedBox(height: 16) else const Spacer(),
-              ...List<Widget>.generate(
-                widget.paneActions.length,
-                (index) => _PaneActionWidget(
-                  entry: widget.paneActions[index],
-                  showTitle: showTitle,
-                  key: ValueKey(index + widget.paneItems.length),
-                ),
-              ),
-              SizedBox(height: 16 + bottomPadding),
-            ];
-            final column = Column(
-              mainAxisSize: needsScroll ? MainAxisSize.min : MainAxisSize.max,
-              children: children,
-            );
-            return needsScroll
-                ? SmoothScrollProvider(
-                    builder: (context, controller, physics) =>
-                        SingleChildScrollView(
-                          controller: controller,
-                          physics: physics,
-                          child: column,
-                        ),
-                  )
-                : column;
-          },
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -854,17 +907,11 @@ class _NaviMainViewState extends State<_NaviMainView> {
               child: showTopBar ? state.buildTop() : const SizedBox.shrink(),
             ),
             Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
+              child: _MediaQueryChrome(
                 removeTop: showTopBar,
-                child: AnimatedSwitcher(
-                  duration: AppMotion.standard(context),
-                  switchInCurve: AppMotion.standardCurve,
-                  switchOutCurve: AppMotion.reverseCurve,
-                  child: KeyedSubtree(
-                    key: ValueKey(state.currentPage),
-                    child: state.buildMainViewContent(),
-                  ),
+                child: _NaviPageHost(
+                  currentPage: state.currentPage,
+                  pageBuilder: state.widget.pageBuilder,
                 ),
               ),
             ),
@@ -877,6 +924,197 @@ class _NaviMainViewState extends State<_NaviMainView> {
           ],
         );
       },
+    );
+  }
+}
+
+class _MediaQueryChrome extends StatelessWidget {
+  const _MediaQueryChrome({required this.removeTop, required this.child});
+
+  final bool removeTop;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.removePadding(
+      context: context,
+      removeTop: removeTop,
+      child: child,
+    );
+  }
+}
+
+class _NaviPageHost extends StatefulWidget {
+  const _NaviPageHost({required this.currentPage, required this.pageBuilder});
+
+  final int currentPage;
+
+  final Widget Function(int page) pageBuilder;
+
+  @override
+  State<_NaviPageHost> createState() => _NaviPageHostState();
+}
+
+class _NaviPageEntry {
+  _NaviPageEntry({
+    required this.index,
+    required this.page,
+    required this.controller,
+    required this.opacity,
+  });
+
+  final int index;
+
+  Widget page;
+
+  final AnimationController controller;
+
+  final CurvedAnimation opacity;
+
+  bool visible = true;
+}
+
+class _NaviPageHostState extends State<_NaviPageHost>
+    with TickerProviderStateMixin {
+  final _entries = <int, _NaviPageEntry>{};
+
+  late int _currentPage;
+
+  Duration? _duration;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentPage = widget.currentPage;
+    _entries[_currentPage] = _createEntry(_currentPage, value: 1);
+  }
+
+  _NaviPageEntry _createEntry(int index, {double value = 0}) {
+    final controller = AnimationController(
+      vsync: this,
+      duration: _duration ?? AppMotion.standardDuration,
+      value: value,
+    );
+    final opacity = CurvedAnimation(
+      parent: controller,
+      curve: AppMotion.standardCurve,
+      reverseCurve: AppMotion.reverseCurve,
+    );
+    final entry = _NaviPageEntry(
+      index: index,
+      page: widget.pageBuilder(index),
+      controller: controller,
+      opacity: opacity,
+    );
+    controller.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed &&
+          mounted &&
+          index != _currentPage &&
+          entry.visible) {
+        setState(() => entry.visible = false);
+      }
+    });
+    return entry;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = AppMotion.standard(context);
+    _duration = duration;
+    for (final entry in _entries.values) {
+      entry.controller.duration = duration;
+    }
+    if (duration == Duration.zero) {
+      for (final entry in _entries.values) {
+        final current = entry.index == _currentPage;
+        entry.visible = current;
+        entry.controller.stop();
+        entry.controller.value = current ? 1 : 0;
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _NaviPageHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.pageBuilder, widget.pageBuilder)) {
+      for (final entry in _entries.values) {
+        final page = widget.pageBuilder(entry.index);
+        if (!identical(page, entry.page)) {
+          entry.page = page;
+        }
+      }
+    }
+    if (widget.currentPage != _currentPage) {
+      _switchTo(widget.currentPage);
+    }
+  }
+
+  void _switchTo(int index) {
+    final previous = _entries[_currentPage];
+    final next = _entries.putIfAbsent(index, () => _createEntry(index));
+    _currentPage = index;
+    for (final entry in _entries.values) {
+      if (identical(entry, previous) || identical(entry, next)) continue;
+      entry.visible = false;
+      entry.controller.stop();
+      entry.controller.value = 0;
+    }
+    final duration = _duration ?? AppMotion.standardDuration;
+    if (previous != null && !identical(previous, next)) {
+      if (duration == Duration.zero || previous.controller.value == 0) {
+        previous.visible = false;
+        previous.controller.stop();
+        previous.controller.value = 0;
+      } else {
+        previous.visible = true;
+        previous.controller.reverse(from: previous.controller.value);
+      }
+    }
+    next.visible = true;
+    if (duration == Duration.zero) {
+      next.controller.stop();
+      next.controller.value = 1;
+    } else if (next.controller.value < 1) {
+      next.controller.forward(from: next.controller.value);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final entry in _entries.values) {
+      entry.opacity.dispose();
+      entry.controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _entries[_currentPage]!;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        for (final entry in _entries.values)
+          if (!identical(entry, current)) _buildSlot(entry, current: false),
+        _buildSlot(current, current: true),
+      ],
+    );
+  }
+
+  Widget _buildSlot(_NaviPageEntry entry, {required bool current}) {
+    return Offstage(
+      key: ValueKey('shell-page-${entry.index}'),
+      offstage: !entry.visible,
+      child: TickerMode(
+        enabled: current,
+        child: IgnorePointer(
+          ignoring: !current,
+          child: FadeTransition(opacity: entry.opacity, child: entry.page),
+        ),
+      ),
     );
   }
 }

@@ -208,20 +208,39 @@ extension ContentSizeContext on BuildContext {
   bool get contentIsCompact => contentSize == ContentSize.compact;
 }
 
-class ContentLayout extends StatelessWidget {
+class ContentLayout extends StatefulWidget {
   const ContentLayout({super.key, required this.builder});
 
   final Widget Function(BuildContext context, ContentSize size) builder;
+
+  @override
+  State<ContentLayout> createState() => _ContentLayoutState();
+}
+
+class _ContentLayoutState extends State<ContentLayout> {
+  ContentSize? _size;
+  Widget Function(BuildContext context, ContentSize size)? _builder;
+  Widget? _content;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = contentSizeFor(constraints.maxWidth);
-        return ContentSizeScope(
-          size: size,
-          child: Builder(builder: (context) => builder(context, size)),
-        );
+        // Returning the identical subtree keeps Element.update from rebuilding
+        // the page on every pixel of a resize; layout still gets new constraints.
+        if (_content == null ||
+            size != _size ||
+            !identical(widget.builder, _builder)) {
+          _size = size;
+          _builder = widget.builder;
+          final builder = widget.builder;
+          _content = ContentSizeScope(
+            size: size,
+            child: Builder(builder: (context) => builder(context, size)),
+          );
+        }
+        return _content!;
       },
     );
   }

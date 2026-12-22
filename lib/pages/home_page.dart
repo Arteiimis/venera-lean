@@ -119,6 +119,7 @@ class HomePage extends StatelessWidget {
       'images': ImageFavorites(),
     };
     var widget = SmoothCustomScrollView(
+      key: const PageStorageKey('home'),
       slivers: [
         SliverPadding(padding: EdgeInsets.only(top: context.padding.top)),
         for (final id in layout.order)

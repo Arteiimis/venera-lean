@@ -1,25 +1,33 @@
 part of 'components.dart';
 
-ImageProvider? _findImageProvider(Comic comic) {
+ImageProvider? _findImageProvider(
+  Comic comic, {
+  ImageDecodeBudget decodeBudget = ImageDecodeBudget.tileCover,
+}) {
   if (comic is LocalComic) {
-    return LocalComicImageProvider(comic);
+    return LocalComicImageProvider(comic, decodeBudget: decodeBudget);
   }
   if (comic is History) {
-    return HistoryImageProvider(comic);
+    return HistoryImageProvider(comic, decodeBudget: decodeBudget);
   }
   if (comic is ReadLaterComic && comic.type == ComicType.local) {
     final local = LocalManager().find(comic.id, ComicType.local);
-    return local == null ? null : LocalComicImageProvider(local);
+    return local == null
+        ? null
+        : LocalComicImageProvider(local, decodeBudget: decodeBudget);
   }
   if (comic.sourceKey == 'local') {
     final localComic = LocalManager().find(comic.id, ComicType.local);
-    return localComic == null ? null : LocalComicImageProvider(localComic);
+    return localComic == null
+        ? null
+        : LocalComicImageProvider(localComic, decodeBudget: decodeBudget);
   }
   return CachedImageProvider(
     comic.cover,
     sourceKey: comic.sourceKey,
     cid: comic.id,
     fallbackToLocalCover: comic is FavoriteItem,
+    decodeBudget: decodeBudget,
   );
 }
 
@@ -198,7 +206,12 @@ class ComicTile extends StatelessWidget {
   );
 
   Widget buildImage(BuildContext context) {
-    var image = _findImageProvider(comic);
+    var image = _findImageProvider(
+      comic,
+      decodeBudget: appdata.settings['comicDisplayMode'] == 'brief'
+          ? ImageDecodeBudget.briefCover
+          : ImageDecodeBudget.tileCover,
+    );
     if (image == null) {
       return const SizedBox();
     }
@@ -1296,6 +1309,7 @@ class SliverGridComics extends StatefulWidget {
     this.footerBuilder,
     this.tileWrapper,
     this.showOnlineFavoriteStatus = false,
+    this.applyBlockedWordsFilter = true,
   });
 
   final List<Comic> comics;
@@ -1320,37 +1334,35 @@ class SliverGridComics extends StatefulWidget {
 
   final bool showOnlineFavoriteStatus;
 
+  final bool applyBlockedWordsFilter;
+
   @override
   State<SliverGridComics> createState() => _SliverGridComicsState();
 }
 
 class _SliverGridComicsState extends State<SliverGridComics> {
-  List<Comic> comics = [];
+  final _blockedFilter = BlockedComicFilter<Comic>();
+
+  List<Comic> comics = const [];
+
+  void _updateComics() {
+    comics = widget.applyBlockedWordsFilter
+        ? _blockedFilter.apply(widget.comics)
+        : widget.comics;
+  }
 
   @override
   void didUpdateWidget(covariant SliverGridComics oldWidget) {
     // History equality intentionally ignores mutable metadata such as cover
     // and title. A new list from HistoryPage must still replace the tile
     // objects so their image-provider keys use the refreshed cover URL.
-    if (!identical(oldWidget.comics, widget.comics) ||
-        !comics.isEqualTo(widget.comics)) {
-      comics.clear();
-      for (var comic in widget.comics) {
-        if (isBlocked(comic) == null) {
-          comics.add(comic);
-        }
-      }
-    }
+    _updateComics();
     super.didUpdateWidget(oldWidget);
   }
 
   @override
   void initState() {
-    for (var comic in widget.comics) {
-      if (isBlocked(comic) == null) {
-        comics.add(comic);
-      }
-    }
+    _updateComics();
     HistoryManager().addListener(update);
     super.initState();
   }
@@ -1362,14 +1374,7 @@ class _SliverGridComicsState extends State<SliverGridComics> {
   }
 
   void update() {
-    setState(() {
-      comics.clear();
-      for (var comic in widget.comics) {
-        if (isBlocked(comic) == null) {
-          comics.add(comic);
-        }
-      }
-    });
+    setState(_updateComics);
   }
 
   @override
@@ -1429,65 +1434,119 @@ class _SliverGridComics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Map<Key, int>? indexByKey;
     return SliverGrid(
-      delegate: SliverChildBuilderDelegate((context, index) {
-        if (index == comics.length - 1) {
-          onLastItemBuild?.call();
-        }
-        var badge = badgeBuilder?.call(comics[index]);
-        var isSelected = selection == null
-            ? false
-            : selection![comics[index]] ?? false;
-        Widget tile = ComicTile(
-          comic: comics[index],
-          badge: badge,
-          badgeOnCover: badgeOnCover,
-          footer: footerBuilder == null
-              ? null
-              : () => footerBuilder!(comics[index]),
-          menuOptions: menuBuilder == null
-              ? null
-              : () => menuBuilder!(comics[index]),
-          onTap: onTap != null ? () => onTap!(comics[index]) : null,
-          onLongPressed: onLongPressed != null
-              ? () => onLongPressed!(comics[index])
-              : null,
-          showOnlineFavoriteStatus: showOnlineFavoriteStatus,
-        );
-        if (tileWrapper != null) {
-          tile = tileWrapper!(context, index, tile);
-        }
-        if (selection == null || selection!.isEmpty) {
-          return Padding(
-            key: ValueKey(comics[index].id),
-            padding: const EdgeInsets.all(4),
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final comic = comics[index];
+          if (index == comics.length - 1) {
+            onLastItemBuild?.call();
+          }
+          var badge = badgeBuilder?.call(comic);
+          final isSelected = selection?[comic] ?? false;
+          Widget tile = ComicTile(
+            comic: comic,
+            badge: badge,
+            badgeOnCover: badgeOnCover,
+            footer: footerBuilder == null ? null : () => footerBuilder!(comic),
+            menuOptions: menuBuilder == null ? null : () => menuBuilder!(comic),
+            onTap: onTap != null ? () => onTap!(comic) : null,
+            onLongPressed: onLongPressed != null
+                ? () => onLongPressed!(comic)
+                : null,
+            showOnlineFavoriteStatus: showOnlineFavoriteStatus,
+          );
+          if (tileWrapper != null) {
+            tile = tileWrapper!(context, index, tile);
+          }
+          final hasSelection = selection != null && selection!.isNotEmpty;
+          return AnimatedContainer(
+            key: ValueKey(comicIdentityKey(comic)),
+            duration: hasSelection ? AppMotion.micro(context) : Duration.zero,
+            curve: AppMotion.microCurve,
+            decoration: hasSelection && isSelected
+                ? BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.secondaryContainer.toOpacity(0.72),
+                    borderRadius: BorderRadius.circular(12),
+                  )
+                : null,
+            margin: const EdgeInsets.all(4),
             child: tile,
           );
-        }
-        final selectedTile = AnimatedContainer(
-          key: ValueKey(comics[index].id),
-          duration: AppMotion.micro(context),
-          curve: AppMotion.microCurve,
-          decoration: BoxDecoration(
-            color: isSelected
-                ? Theme.of(
-                    context,
-                  ).colorScheme.secondaryContainer.toOpacity(0.72)
-                : null,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          margin: const EdgeInsets.all(4),
-          child: tile,
-        );
-        return selectedTile;
-      }, childCount: comics.length),
+        },
+        childCount: comics.length,
+        findChildIndexCallback: (key) {
+          indexByKey ??= {
+            for (var i = 0; i < comics.length; i++)
+              ValueKey(comicIdentityKey(comics[i])): i,
+          };
+          return indexByKey![key];
+        },
+      ),
       gridDelegate: SliverGridDelegateWithComics(),
     );
   }
 }
 
-String? isBlocked(Comic item) {
-  for (var word in appdata.settings['blockedWords']) {
+String comicIdentityKey(Comic comic) => '${comic.sourceKey}\u0000${comic.id}';
+
+class BlockedComicFilter<T extends Comic> {
+  List<T>? _source;
+  List<String> _blockedWords = const [];
+  List<T> _result = const [];
+
+  List<T> apply(
+    List<T> source, {
+    String? Function(Comic comic, List<String> blockedWords)? matcher,
+  }) {
+    final raw = appdata.settings['blockedWords'] as List;
+    var sameWords = raw.length == _blockedWords.length;
+    if (sameWords) {
+      for (var i = 0; i < raw.length; i++) {
+        if (raw[i] != _blockedWords[i]) {
+          sameWords = false;
+          break;
+        }
+      }
+    }
+    if (!sameWords) {
+      _blockedWords = List<String>.from(raw);
+    }
+    final sameSource = _isSameSource(source);
+    if (_blockedWords.isEmpty) {
+      _source = source;
+      return _result = source;
+    }
+    if (sameSource && sameWords) {
+      _source = source;
+      return _result;
+    }
+    _source = source;
+    final isBlockedBy = matcher ?? findBlockedWord;
+    return _result = [
+      for (final comic in source)
+        if (isBlockedBy(comic, _blockedWords) == null) comic,
+    ];
+  }
+
+  bool _isSameSource(List<T> source) {
+    final previous = _source;
+    if (previous == null) return false;
+    if (identical(previous, source)) return true;
+    // Pages such as explore and continuous lists rebuild an equal list of the
+    // same comic instances; treat that as the same source instead of rescanning.
+    if (previous.length != source.length) return false;
+    for (var i = 0; i < source.length; i++) {
+      if (!identical(previous[i], source[i])) return false;
+    }
+    return true;
+  }
+}
+
+String? findBlockedWord(Comic item, List<String> blockedWords) {
+  for (final word in blockedWords) {
     if (item.title.contains(word)) {
       return word;
     }
@@ -1497,13 +1556,13 @@ String? isBlocked(Comic item) {
     if (item.description.contains(word)) {
       return word;
     }
-    for (var tag in item.tags ?? <String>[]) {
+    for (final tag in item.tags ?? const <String>[]) {
       if (tag == word) {
         return word;
       }
       if (tag.contains(':')) {
-        tag = tag.split(':')[1];
-        if (tag == word) {
+        final part = tag.split(':')[1];
+        if (part == word) {
           return word;
         }
       }
@@ -1511,6 +1570,11 @@ String? isBlocked(Comic item) {
   }
   return null;
 }
+
+String? isBlocked(Comic item) => findBlockedWord(
+  item,
+  List<String>.from(appdata.settings['blockedWords'] as List),
+);
 
 class ComicList extends StatefulWidget {
   const ComicList({
@@ -1614,9 +1678,21 @@ class ComicListState extends State<ComicList> {
   }
 
   void remove(Comic c) {
-    if (_data[_page] == null || !_data[_page]!.remove(c)) {
-      for (var page in _data.values) {
-        if (page.remove(c)) {
+    List<Comic>? withoutFirst(List<Comic>? source) {
+      if (source == null) return null;
+      final index = source.indexOf(c);
+      if (index == -1) return null;
+      return List<Comic>.of(source)..removeAt(index);
+    }
+
+    final current = withoutFirst(_data[_page]);
+    if (current != null) {
+      _data[_page] = current;
+    } else {
+      for (final entry in _data.entries) {
+        final updated = withoutFirst(entry.value);
+        if (updated != null) {
+          _data[entry.key] = updated;
           break;
         }
       }

@@ -62,8 +62,9 @@ class Appdata with Init {
     _searchSaveTimer = null;
     if (_searchProgressDirty) {
       _searchProgressDirty = false;
-      await saveData();
+      unawaited(saveData());
     }
+    _flushPendingSave();
     await _pendingSave;
   }
 
@@ -139,16 +140,30 @@ class Appdata with Init {
     return result;
   }
 
-  /// Every settings write goes through this chain so that the atomic
-  /// replaces never interleave and callers can wait for all queued writes.
-  /// The chain lives in the root zone and starts lazily: a future created
-  /// inside a widget test's fake-async zone would never complete once that
-  /// zone stops being pumped.
-  Future<void>? _writeChain;
+  /// Rapid saves share one delayed write so a burst of setting changes only
+  /// encodes and replaces each file once. The delay is short enough that
+  /// callers awaiting the returned future still observe the write promptly.
+  static const _writeDebounce = Duration(milliseconds: 50);
 
-  /// Tail of the write chain, so a flushing caller can wait for every write
-  /// that was already queued rather than only the last one.
+  /// Every file write goes through this chain so that the atomic replaces
+  /// never interleave and callers can wait for all queued writes. The chain
+  /// lives in the root zone and starts lazily: a future created inside a
+  /// widget test's fake-async zone would never complete once that zone stops
+  /// being pumped.
+  Future<void>? _writeChain;
+  Timer? _saveTimer;
+  Completer<void>? _pendingBatch;
+  bool _pendingSync = false;
+
+  /// Tail of the latest enqueued write, so a flushing caller can wait for
+  /// every write that was already queued rather than only the last one.
   Future<void> _pendingSave = Future<void>.value();
+
+  @visibleForTesting
+  int debugSaveCallCount = 0;
+
+  @visibleForTesting
+  int debugWriteCount = 0;
 
   Future<void> _enqueueWrite(Future<void> Function() write) {
     return Zone.root.run(() {
@@ -162,39 +177,110 @@ class Appdata with Init {
     });
   }
 
-  /// Writes appdata.json and syncdata.json. Writes are serialized: a call that
-  /// arrives during a write runs after it and captures the newer state, so no
-  /// setting is lost and both files are replaced atomically.
+  /// Writes appdata.json and syncdata.json. Calls arriving within the debounce
+  /// window are merged into one batch that captures the latest state; writes
+  /// stay serialized so a call arriving during a write runs after it.
   Future<void> saveData([bool sync = true]) {
-    final result = _enqueueWrite(() => _writeData(sync));
-    final chain = _writeChain;
-    if (chain != null) _pendingSave = chain;
-    return result;
+    debugSaveCallCount++;
+    if (sync) _pendingSync = true;
+    // Created in the caller's zone so an error completes the future there
+    // instead of surfacing as an uncaught root-zone error.
+    final batch = _pendingBatch ??= Completer<void>();
+    final future = batch.future;
+    future.then<void>((_) {}, onError: (Object _) {});
+    _saveTimer?.cancel();
+    _saveTimer = Timer(_writeDebounce, _flushPendingSave);
+    return future;
+  }
+
+  void _flushPendingSave() {
+    _saveTimer?.cancel();
+    _saveTimer = null;
+    final batch = _pendingBatch;
+    if (batch == null) return;
+    _pendingBatch = null;
+    final sync = _pendingSync;
+    _pendingSync = false;
+    _pendingSave = Zone.root.run(() {
+      final write = _enqueueWrite(() => _writeData(sync));
+      final handled = write.then<void>((_) {}, onError: (Object _) {});
+      write.then(
+        (_) {
+          if (!batch.isCompleted) batch.complete();
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!batch.isCompleted) batch.completeError(error, stack);
+        },
+      );
+      return handled;
+    });
+  }
+
+  /// Writes any queued save immediately instead of waiting for the debounce
+  /// window, and completes after the batch has reached disk.
+  @visibleForTesting
+  Future<void> flushPendingWrites() {
+    _flushPendingSave();
+    return _pendingSave;
   }
 
   Future<void> _writeData(bool sync) async {
-    var futures = <Future>[];
+    debugWriteCount++;
     var json = toJson();
     var data = jsonEncode(json);
+    var syncJson = _buildSyncJson(json);
+    var data4sync = jsonEncode(syncJson);
     var file = File(FilePath.join(App.dataPath, 'appdata.json'));
-    futures.add(atomicWriteString(file, data));
-
-    var disableSyncFields =
-        json["settings"]["disableSyncFields"]?.toString() ?? '';
-    var json4sync = jsonDecode(data);
-    final customDisableSync = splitField(disableSyncFields);
-    _removeSyncDisabledFields(
-      json4sync["settings"],
-      {..._disableSync, ...customDisableSync}.toList(),
-    );
-    var data4sync = jsonEncode(json4sync);
     var file4sync = File(FilePath.join(App.dataPath, 'syncdata.json'));
-    futures.add(atomicWriteString(file4sync, data4sync));
-
-    await Future.wait(futures);
+    await Future.wait([
+      atomicWriteString(file, data),
+      atomicWriteString(file4sync, data4sync),
+    ]);
     if (sync) {
       DataSync().uploadData();
     }
+  }
+
+  Map<String, dynamic> _buildSyncJson(Map<String, dynamic> json) {
+    final settings = json['settings'];
+    final rawSettings = settings is Map ? settings : const <dynamic, dynamic>{};
+    final customDisableSync = splitField(
+      rawSettings['disableSyncFields']?.toString() ?? '',
+    );
+    final disabledFields = {..._disableSync, ...customDisableSync}.toList();
+    return {
+      for (final entry in json.entries)
+        entry.key: entry.key == 'settings'
+            ? _copySyncSettings(rawSettings, disabledFields)
+            : entry.value,
+    };
+  }
+
+  Map<String, dynamic> _copySyncSettings(
+    Map rawSettings,
+    List<String> disabledFields,
+  ) {
+    final copy = <String, dynamic>{};
+    for (final entry in rawSettings.entries) {
+      if (entry.key is! String) continue;
+      final key = entry.key as String;
+      final value = entry.value;
+      if (_readerScopedSettingContainers.contains(key) && value is Map) {
+        final container = <String, dynamic>{};
+        for (final scoped in value.entries) {
+          if (scoped.key is! String) continue;
+          final scopedValue = scoped.value;
+          container[scoped.key as String] = scopedValue is Map
+              ? Map<String, dynamic>.from(scopedValue)
+              : scopedValue;
+        }
+        copy[key] = container;
+      } else {
+        copy[key] = value;
+      }
+    }
+    _removeSyncDisabledFields(copy, disabledFields);
+    return copy;
   }
 
   void removeSearchHistory(String keyword) {
@@ -460,7 +546,9 @@ class Appdata with Init {
       shouldSaveSettings = true;
     }
     if (shouldSaveSettings) {
-      await saveData(false);
+      final pending = saveData(false);
+      _flushPendingSave();
+      await pending;
     }
     try {
       var implicitDataFile = File(FilePath.join(dataPath, 'implicitData.json'));

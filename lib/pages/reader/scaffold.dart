@@ -146,6 +146,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   @override
   void dispose() {
     sliderFocus.dispose();
+    _sliderPreviewPage.dispose();
     if (_restoreOrientationOnExit && _entryWasPortrait != null) {
       unawaited(
         ReaderOrientationSystem.restore(wasPortrait: _entryWasPortrait!),
@@ -670,10 +671,13 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
               ),
               SizedBox(
                 width: 58,
-                child: Text(
-                  "$displayPage/${context.reader.maxPage}",
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12),
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: _sliderPreviewPage,
+                  builder: (context, preview, _) => Text(
+                    "${preview ?? displayPage}/${context.reader.maxPage}",
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
               Expanded(child: buildSlider()),
@@ -750,6 +754,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
   }
 
   var sliderFocus = FocusNode();
+  final _sliderPreviewPage = ValueNotifier<int?>(null);
 
   Widget buildSlider() {
     final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
@@ -760,9 +765,18 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
       max: context.reader.maxPage.clamp(displayPage, 1 << 16).toDouble(),
       reversed: isReversed,
       divisions: (context.reader.maxPage - 1).clamp(2, 1 << 16),
-      onChanged: (i) {
+      onChanged: (page) {
+        _sliderPreviewPage.value = page.round();
+      },
+      onChangeEnd: (page) {
+        _sliderPreviewPage.value = null;
+        final target = page.round();
+        if (target == displayPage) return;
         // Scrubbing must not queue overlapping positioned-list animations.
-        context.reader.toPage(i.round(), animate: false);
+        context.reader.toPage(target, animate: false);
+      },
+      onChangeCancel: () {
+        _sliderPreviewPage.value = null;
       },
     );
   }
@@ -777,12 +791,21 @@ class _ReaderScaffoldState extends State<_ReaderScaffold> {
     if (epName.length > 8) {
       epName = "${epName.substring(0, 8)}...";
     }
-    var pageText = "${context.reader.page}/${context.reader.maxPage}";
-    var text = context.reader.widget.chapters != null
-        ? "$epName : $pageText"
-        : pageText;
-
-    return Positioned(bottom: 13, left: 25, child: StrokedText(text));
+    final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
+    return Positioned(
+      bottom: 13,
+      left: 25,
+      child: ValueListenableBuilder<int?>(
+        valueListenable: _sliderPreviewPage,
+        builder: (context, preview, _) {
+          final page = preview ?? displayPage;
+          final text = context.reader.widget.chapters != null
+              ? "$epName : $page/${context.reader.maxPage}"
+              : "$page/${context.reader.maxPage}";
+          return StrokedText(text);
+        },
+      ),
+    );
   }
 
   Widget buildStatusInfo() {

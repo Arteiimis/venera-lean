@@ -9,23 +9,15 @@ import 'local_comic_image.dart' as image_provider;
 
 class LocalComicImageProvider
     extends BaseImageProvider<image_provider.LocalComicImageProvider> {
-  const LocalComicImageProvider(this.comic);
+  const LocalComicImageProvider(
+    this.comic, {
+    this.decodeBudget = ImageDecodeBudget.tileCover,
+  });
 
   final LocalComic comic;
 
-  /// Covers only render at tile size (a few hundred physical pixels), so they
-  /// decode within a small budget instead of whole: a 2400x3400 cover.jpg
-  /// otherwise becomes a 32 MB texture that also crowds the image cache.
   @override
-  bool get enableResize => true;
-
-  @override
-  int get maxDecodedPixel => BaseImageProvider.tileCoverPixelBudget;
-
-  /// A cover is cropped by BoxFit.cover in its tile, so an extreme aspect ratio
-  /// is no reason to skip the budget: one 4000x1000 cover would keep 16 MB.
-  @override
-  bool get resizeExtremeRatios => true;
+  final ImageDecodeBudget decodeBudget;
 
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
@@ -75,5 +67,6 @@ class LocalComicImageProvider
   }
 
   @override
-  String get key => "local${comic.id}${comic.comicType.value}";
+  String get key =>
+      "local${comic.id}${comic.comicType.value}@${decodeBudget.name}";
 }

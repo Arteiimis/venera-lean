@@ -37,6 +37,7 @@ import 'package:venera/utils/clipboard_image.dart';
 import 'package:venera/utils/data_sync.dart';
 import 'package:venera/utils/ext.dart';
 import 'package:venera/utils/file_type.dart';
+import 'package:venera/utils/image_cache_policy.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/memory.dart';
 import 'package:venera/utils/opencc.dart';
@@ -490,16 +491,10 @@ class _ReaderState extends State<Reader>
   void setImageCacheSize() {
     var availableRAM = getFreePhysicalMemorySize();
     if (availableRAM == null) return;
-    int maxImageCacheSize;
-    if (availableRAM < 1 << 30) {
-      maxImageCacheSize = 100 << 20;
-    } else if (availableRAM < 2 << 30) {
-      maxImageCacheSize = 200 << 20;
-    } else if (availableRAM < 4 << 30) {
-      maxImageCacheSize = 300 << 20;
-    } else {
-      maxImageCacheSize = 500 << 20;
-    }
+    final maxImageCacheSize = readerImageCacheSessionLimit(
+      PaintingBinding.instance.imageCache.maximumSizeBytes,
+      availableRAM,
+    );
     Log.info(
       "Reader",
       "Detect available RAM: $availableRAM, set image cache size to $maxImageCacheSize",
@@ -521,7 +516,6 @@ class _ReaderState extends State<Reader>
     Future.microtask(() {
       DataSync().onDataChanged();
     });
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 100 << 20;
     disposeReaderWindow();
     super.dispose();
   }

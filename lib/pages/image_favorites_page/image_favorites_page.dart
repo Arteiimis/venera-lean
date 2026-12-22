@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -30,9 +32,14 @@ class ImageFavoritesPage extends StatefulWidget {
 
   final String? initialKeyword;
 
+  static const searchDebounce = Duration(milliseconds: 200);
+
   @override
   State<ImageFavoritesPage> createState() => _ImageFavoritesPageState();
 }
+
+Key imageFavoritesItemKey(ImageFavoritesComic comic) =>
+    ValueKey('${comic.sourceKey}\u0000${comic.id}');
 
 class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   late ImageFavoriteSortType sortType;
@@ -40,6 +47,12 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   late int numFilterSelect;
 
   List<ImageFavoritesComic> comics = [];
+
+  List<ImageFavoritesComic> _sourceComics = [];
+
+  Timer? _searchDebounceTimer;
+
+  TextRange _lastComposing = TextRange.empty;
 
   late final controller = SearchBarController(
     currentText: widget.initialKeyword ?? "",
@@ -59,19 +72,30 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
     }
   }
 
-  void updateImageFavorites() async {
-    comics = searchMode
-        ? ImageFavoriteManager().search(keyword)
-        : ImageFavoriteManager().getAll();
-    sortImageFavorites();
+  void _cancelSearchDebounce() {
+    _searchDebounceTimer?.cancel();
+    _searchDebounceTimer = null;
+  }
+
+  void _loadComics() {
+    final manager = ImageFavoriteManager();
+    _sourceComics = searchMode ? manager.search(keyword) : manager.getAll();
+    _applySortAndFilter();
+  }
+
+  void updateImageFavorites() {
+    _cancelSearchDebounce();
+    _loadComics();
     update();
   }
 
   void sortImageFavorites() {
-    comics = searchMode
-        ? ImageFavoriteManager().search(keyword)
-        : ImageFavoriteManager().getAll();
-    comics = comics.where((ele) {
+    _applySortAndFilter();
+    update();
+  }
+
+  void _applySortAndFilter() {
+    comics = _sourceComics.where((ele) {
       bool isFilter = true;
       if (timeFilterSelect != TimeRange.all) {
         isFilter = timeFilterSelect.contains(ele.time);
@@ -99,6 +123,31 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
     }
   }
 
+  void _onSearchChanged(String value) {
+    _scheduleSearch();
+  }
+
+  void _scheduleSearch() {
+    _cancelSearchDebounce();
+    if (controller.value.composing.isValid) {
+      return;
+    }
+    _searchDebounceTimer = Timer(ImageFavoritesPage.searchDebounce, () {
+      _searchDebounceTimer = null;
+      if (!mounted || !searchMode) return;
+      updateImageFavorites();
+    });
+  }
+
+  void _onControllerChanged() {
+    final composing = controller.value.composing;
+    final wasComposing = _lastComposing.isValid;
+    _lastComposing = composing;
+    if (searchMode && wasComposing && !composing.isValid) {
+      _scheduleSearch();
+    }
+  }
+
   @override
   void initState() {
     if (widget.initialKeyword != null) {
@@ -115,14 +164,18 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
     numFilterSelect =
         appdata.implicitData["image_favorites_number_filter"] ??
         numFilterList[0];
-    updateImageFavorites();
+    _lastComposing = controller.value.composing;
+    controller.addListener(_onControllerChanged);
+    _loadComics();
     ImageFavoriteManager().addListener(updateImageFavorites);
     super.initState();
   }
 
   @override
   void dispose() {
+    _cancelSearchDebounce();
     ImageFavoriteManager().removeListener(updateImageFavorites);
+    controller.removeListener(_onControllerChanged);
     controller.dispose();
     scrollController.dispose();
     super.dispose();
@@ -199,6 +252,7 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
       buildMultiSelectMenu(),
     ];
 
+    Map<Key, int>? indexByKey;
     var scrollWidget = SmoothCustomScrollView(
       controller: scrollController,
       slivers: [
@@ -261,11 +315,11 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
               child: IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: () {
-                  controller.clear();
                   setState(() {
                     searchMode = false;
                     controller.clear();
-                    updateImageFavorites();
+                    _cancelSearchDebounce();
+                    _loadComics();
                   });
                 },
               ),
@@ -273,21 +327,31 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
             title: SearchField(
               autofocus: true,
               controller: controller,
-              onChanged: (v) {
-                updateImageFavorites();
-              },
+              onChanged: _onSearchChanged,
             ),
           ),
         SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            return _ImageFavoritesItem(
-              imageFavoritesComic: comics[index],
-              selectedImageFavorites: selectedImageFavorites,
-              addSelected: addSelected,
-              multiSelectMode: multiSelectMode,
-              finalImageFavoritesComicList: comics,
-            );
-          }, childCount: comics.length),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              final comic = comics[index];
+              return _ImageFavoritesItem(
+                key: imageFavoritesItemKey(comic),
+                imageFavoritesComic: comic,
+                selectedImageFavorites: selectedImageFavorites,
+                addSelected: addSelected,
+                multiSelectMode: multiSelectMode,
+                finalImageFavoritesComicList: comics,
+              );
+            },
+            childCount: comics.length,
+            findChildIndexCallback: (key) {
+              indexByKey ??= {
+                for (var i = 0; i < comics.length; i++)
+                  imageFavoritesItemKey(comics[i]): i,
+              };
+              return indexByKey![key];
+            },
+          ),
         ),
         SliverPadding(padding: EdgeInsets.only(top: context.padding.bottom)),
       ],
@@ -310,9 +374,11 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
         if (multiSelectMode) {
           _exitMultiSelect();
         } else if (searchMode) {
-          controller.clear();
           searchMode = false;
-          updateImageFavorites();
+          controller.clear();
+          _cancelSearchDebounce();
+          _loadComics();
+          update();
         }
       },
       child: body,

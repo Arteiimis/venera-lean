@@ -214,7 +214,7 @@ class SliverAppbar extends StatelessWidget {
         leading: _resolveSliverLeading(context, leading),
         title: title,
         actions: actions,
-        topPadding: MediaQuery.of(context).padding.top,
+        topPadding: MediaQuery.paddingOf(context).top,
         radius: radius,
         style: resolveAppbarStyle(context, style),
       ),
@@ -898,7 +898,7 @@ class SliverSearchBar extends StatelessWidget {
       pinned: true,
       delegate: _SliverSearchBarDelegate(
         controller: controller,
-        topPadding: embedded ? 0 : MediaQuery.of(context).padding.top,
+        topPadding: embedded ? 0 : MediaQuery.paddingOf(context).top,
         embedded: embedded,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
@@ -1026,7 +1026,7 @@ class AppSearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
+    final topPadding = MediaQuery.paddingOf(context).top;
     return Container(
       height: _kAppBarHeight + topPadding,
       width: double.infinity,

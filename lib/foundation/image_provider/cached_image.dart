@@ -1,12 +1,17 @@
-import 'dart:async' show Future;
+import 'dart:async' show Future, StreamController;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:venera/foundation/cache_manager.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/network/images.dart';
+import 'package:venera/utils/file_type.dart';
+import 'package:venera/utils/future_semaphore.dart';
 import 'package:venera/utils/io.dart';
 import 'base_image_provider.dart';
 import 'cached_image.dart' as image_provider;
+
+export 'base_image_provider.dart' show ImageDecodeBudget;
 
 class CachedImageProvider
     extends BaseImageProvider<image_provider.CachedImageProvider> {
@@ -16,6 +21,7 @@ class CachedImageProvider
     this.sourceKey,
     this.cid,
     this.fallbackToLocalCover = false,
+    this.decodeBudget = ImageDecodeBudget.original,
   });
 
   final String url;
@@ -28,48 +34,67 @@ class CachedImageProvider
 
   final bool fallbackToLocalCover;
 
-  static int loadingCount = 0;
+  @override
+  final ImageDecodeBudget decodeBudget;
+
+  static final FutureSemaphore _downloadSemaphore = FutureSemaphore(
+    _kMaxLoadingCount,
+  );
 
   static const _kMaxLoadingCount = 8;
 
-  @override
-  Future<Uint8List> load(chunkEvents, checkStop) async {
-    while (loadingCount > _kMaxLoadingCount) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      checkStop();
+  static int get loadingCount => _downloadSemaphore.active;
+
+  Future<Uint8List?> _loadLocalFallback() async {
+    if (!fallbackToLocalCover || sourceKey == null || cid == null) {
+      return null;
     }
-    loadingCount++;
-    try {
-      if (url.startsWith("file://")) {
-        var file = File(url.substring(7));
-        // Await so the finally block releases the loading slot after the read,
-        // as the chunked branch below already does.
-        return await file.readAsBytes();
+    final localComic = LocalManager().find(cid!, ComicType.fromKey(sourceKey!));
+    if (localComic != null) {
+      var file = localComic.coverFile;
+      if (await file.exists()) {
+        var data = await file.readAsBytes();
+        if (data.isNotEmpty) {
+          return data;
+        }
       }
+    }
+    return null;
+  }
+
+  Future<Uint8List> _loadNetwork(
+    StreamController<ImageChunkEvent> chunkEvents,
+    void Function() checkStop,
+  ) async {
+    final cacheKey = ImageDownloader.thumbnailCacheKey(url, sourceKey, cid);
+    final cached = await CacheManager().readCache(cacheKey);
+    if (cached != null && detectFileType(cached).mime.startsWith('image/')) {
+      return cached;
+    }
+    return _downloadSemaphore.withPermit(() async {
+      checkStop();
       return await readImageProgress(
         ImageDownloader.loadThumbnail(url, sourceKey, cid),
         chunkEvents,
         checkStop,
       );
+    });
+  }
+
+  @override
+  Future<Uint8List> load(chunkEvents, checkStop) async {
+    try {
+      if (url.startsWith("file://")) {
+        var file = File(url.substring(7));
+        return await file.readAsBytes();
+      }
+      return await _loadNetwork(chunkEvents, checkStop);
     } catch (e) {
-      if (fallbackToLocalCover && sourceKey != null && cid != null) {
-        final localComic = LocalManager().find(
-          cid!,
-          ComicType.fromKey(sourceKey!),
-        );
-        if (localComic != null) {
-          var file = localComic.coverFile;
-          if (await file.exists()) {
-            var data = await file.readAsBytes();
-            if (data.isNotEmpty) {
-              return data;
-            }
-          }
-        }
+      final fallback = await _loadLocalFallback();
+      if (fallback != null) {
+        return fallback;
       }
       rethrow;
-    } finally {
-      loadingCount--;
     }
   }
 
@@ -79,5 +104,9 @@ class CachedImageProvider
   }
 
   @override
-  String get key => url + (sourceKey ?? "") + (cid ?? "");
+  String get key => "$url@${sourceKey ?? ''}@${cid ?? ''}@${decodeBudget.name}";
+
+  @override
+  String get diskCacheKey =>
+      ImageDownloader.thumbnailCacheKey(url, sourceKey, cid);
 }

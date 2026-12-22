@@ -79,6 +79,8 @@ class CustomSlider extends StatefulWidget {
     required this.divisions,
     required this.onChanged,
     required this.focusNode,
+    this.onChangeEnd,
+    this.onChangeCancel,
     this.reversed = false,
     super.key,
   });
@@ -93,6 +95,10 @@ class CustomSlider extends StatefulWidget {
 
   final void Function(double) onChanged;
 
+  final void Function(double)? onChangeEnd;
+
+  final VoidCallback? onChangeCancel;
+
   final FocusNode? focusNode;
 
   final bool reversed;
@@ -103,6 +109,7 @@ class CustomSlider extends StatefulWidget {
 
 class _CustomSliderState extends State<CustomSlider> {
   late double value;
+  bool _dragging = false;
 
   @override
   void initState() {
@@ -113,11 +120,30 @@ class _CustomSliderState extends State<CustomSlider> {
   @override
   void didUpdateWidget(CustomSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value) {
+    if (widget.value != oldWidget.value && !_dragging) {
       setState(() {
         value = widget.value;
       });
     }
+  }
+
+  double _valueForDx(double dx, double width) {
+    var position = dx.clamp(0.0, width);
+    if (widget.reversed) {
+      position = width - position;
+    }
+    var gap = width / widget.divisions;
+    var gapValue = (widget.max - widget.min) / widget.divisions;
+    return (position / gap).round() * gapValue + widget.min;
+  }
+
+  void _updateValue(double next) {
+    if (next != value) {
+      setState(() {
+        value = next;
+      });
+    }
+    widget.onChanged.call(next);
   }
 
   @override
@@ -133,33 +159,33 @@ class _CustomSliderState extends State<CustomSlider> {
                 child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onTapDown: (details) {
-                    var dx = details.localPosition.dx.clamp(
-                      0.0,
+                    final next = _valueForDx(
+                      details.localPosition.dx,
                       constraints.maxWidth,
                     );
-                    if (widget.reversed) {
-                      dx = constraints.maxWidth - dx;
-                    }
-                    var gap = constraints.maxWidth / widget.divisions;
-                    var gapValue = (widget.max - widget.min) / widget.divisions;
-                    widget.onChanged.call(
-                      (dx / gap).round() * gapValue + widget.min,
-                    );
+                    _updateValue(next);
+                    widget.onChangeEnd?.call(next);
+                  },
+                  onHorizontalDragStart: (_) {
+                    _dragging = true;
                   },
                   onHorizontalDragUpdate: (details) {
-                    var dx = details.localPosition.dx.clamp(
-                      0.0,
+                    final next = _valueForDx(
+                      details.localPosition.dx,
                       constraints.maxWidth,
                     );
-                    if (dx > constraints.maxWidth || dx < 0) return;
-                    if (widget.reversed) {
-                      dx = constraints.maxWidth - dx;
-                    }
-                    var gap = constraints.maxWidth / widget.divisions;
-                    var gapValue = (widget.max - widget.min) / widget.divisions;
-                    widget.onChanged.call(
-                      (dx / gap).round() * gapValue + widget.min,
-                    );
+                    _updateValue(next);
+                  },
+                  onHorizontalDragEnd: (_) {
+                    _dragging = false;
+                    widget.onChangeEnd?.call(value);
+                  },
+                  onHorizontalDragCancel: () {
+                    _dragging = false;
+                    setState(() {
+                      value = widget.value;
+                    });
+                    widget.onChangeCancel?.call();
                   },
                   child: SizedBox(
                     height: 24,

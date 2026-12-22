@@ -190,9 +190,9 @@ void registerReaderSpreadTests({bool device = false}) {
       }
 
       Future<void> jump(int page) async {
-        tester
-            .widget<CustomSlider>(find.byType(CustomSlider))
-            .onChanged(page.toDouble());
+        final slider = tester.widget<CustomSlider>(find.byType(CustomSlider));
+        slider.onChanged(page.toDouble());
+        slider.onChangeEnd?.call(page.toDouble());
         await settle();
       }
 

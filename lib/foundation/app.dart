@@ -10,6 +10,7 @@ import 'favorites.dart';
 import 'local.dart';
 import 'network_favorite_status.dart';
 import 'read_later.dart';
+import 'startup_trace.dart';
 
 export "widget_utils.dart";
 export "context.dart";
@@ -84,10 +85,19 @@ class _App {
   }
 
   Future<void> init() async {
-    cachePath = (await getApplicationCacheDirectory()).path;
-    dataPath = (await getApplicationSupportDirectory()).path;
+    cachePath = await StartupTrace.trackAsync(
+      'app.cache_path',
+      () async => (await getApplicationCacheDirectory()).path,
+    );
+    dataPath = await StartupTrace.trackAsync(
+      'app.data_path',
+      () async => (await getApplicationSupportDirectory()).path,
+    );
     if (isAndroid) {
-      externalStoragePath = (await getExternalStorageDirectory())!.path;
+      externalStoragePath = await StartupTrace.trackAsync(
+        'app.external_storage_path',
+        () async => (await getExternalStorageDirectory())!.path,
+      );
     }
     isInitialized = true;
   }
@@ -95,14 +105,16 @@ class _App {
   Future<void> initComponents() async {
     // Keep core storage initialization ordered so a failed component cannot
     // race a retry while the other database handles are still opening.
-    await data.init();
-    await history.init();
-    await favorites.init();
-    await local.init();
-    await readLater.init();
-    NetworkFavoriteStatusManager().init(
-      '${App.dataPath}/online_favorite_cache.json',
-    );
+    await StartupTrace.trackAsync('app.data', data.init);
+    await StartupTrace.trackAsync('app.history', history.init);
+    await StartupTrace.trackAsync('app.favorites', favorites.init);
+    await StartupTrace.trackAsync('app.local', local.init);
+    await StartupTrace.trackAsync('app.read_later', readLater.init);
+    StartupTrace.trackSync('app.network_favorite_status', () {
+      NetworkFavoriteStatusManager().init(
+        '${App.dataPath}/online_favorite_cache.json',
+      );
+    });
   }
 
   void closeComponents() {

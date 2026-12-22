@@ -154,6 +154,7 @@ class _ComicThumbnailsState extends State<_ComicThumbnails> {
                               image: CachedImageProvider(
                                 url,
                                 sourceKey: state.widget.sourceKey,
+                                decodeBudget: ImageDecodeBudget.briefCover,
                               ),
                               fit: BoxFit.contain,
                               width: double.infinity,

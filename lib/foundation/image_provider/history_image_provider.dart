@@ -1,6 +1,7 @@
 import 'dart:async' show Future;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:venera/foundation/cache_manager.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/network/images.dart';
@@ -10,24 +11,20 @@ import 'history_image_provider.dart' as image_provider;
 
 class HistoryImageProvider
     extends BaseImageProvider<image_provider.HistoryImageProvider> {
-  HistoryImageProvider(this.history)
-    : _key = "history${history.id}${history.type.value}${history.cover}";
+  HistoryImageProvider(
+    this.history, {
+    this.decodeBudget = ImageDecodeBudget.tileCover,
+  }) : _key =
+           "history${history.id}${history.type.value}${history.cover}@${decodeBudget.name}";
 
   final History history;
 
+  @override
+  final ImageDecodeBudget decodeBudget;
+
   final String _key;
 
-  /// History covers are only shown in tiles. Local comics reach this provider
-  /// through the local file path in [load], which used to decode at the full
-  /// source resolution regardless of the tile size.
-  @override
-  bool get enableResize => true;
-
-  @override
-  int get maxDecodedPixel => BaseImageProvider.tileCoverPixelBudget;
-
-  @override
-  bool get resizeExtremeRatios => true;
+  String? _loadedThumbnailUrl;
 
   static final _sourceRefreshAt = <String, DateTime>{};
   static const _sourceRefreshInterval = Duration(hours: 6);
@@ -119,6 +116,7 @@ class HistoryImageProvider
       tried.add(cover);
       try {
         var data = await _loadThumbnail(cover, chunkEvents, checkStop);
+        _loadedThumbnailUrl = cover;
         if (saveCover) {
           _saveCover(cover);
         }
@@ -167,4 +165,19 @@ class HistoryImageProvider
 
   @override
   String get key => _key;
+
+  @override
+  Future<void> clearDiskCache() async {
+    final url = _loadedThumbnailUrl;
+    if (url == null) {
+      return;
+    }
+    await CacheManager().delete(
+      ImageDownloader.thumbnailCacheKey(
+        url,
+        history.type.sourceKey,
+        history.id,
+      ),
+    );
+  }
 }

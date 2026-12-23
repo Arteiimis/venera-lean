@@ -1,12 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/comic_type.dart';
+import 'package:venera/foundation/favorites.dart';
+import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/local.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   late Directory root;
   late Directory local;
   final manager = LocalManager();
@@ -48,13 +53,24 @@ void main() {
     local = Directory('${root.path}/local')..createSync();
     App.dataPath = root.path;
     File('${root.path}/local_path').writeAsStringSync(local.path);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => root.path,
+        );
     manager.close();
     await manager.init();
+    HistoryManager().close();
+    await HistoryManager().init();
+    LocalFavoritesManager().close();
+    await LocalFavoritesManager().init();
     BackgroundTasks.instance.clearFinished();
   });
   tearDown(() async {
     await waitFor(BackgroundTasks.instance.tasks);
     manager.close();
+    HistoryManager().close();
+    LocalFavoritesManager().close();
     await root.delete(recursive: true);
   });
 

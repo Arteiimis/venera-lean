@@ -99,7 +99,7 @@ class _CategoriesPageState extends State<CategoriesPage>
             ),
           ).paddingTop(context.padding.top),
           Expanded(
-            child: TabBarView(
+            child: FadeTabBarView(
               controller: controller,
               children: categories.map((e) => _CategoryPage(e)).toList(),
             ),

@@ -100,6 +100,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
     if (_controller.standalone || index != 1) {
       return;
     }
+    if (_naviPane?.currentPage != 1) {
+      return;
+    }
     _controller.resetToBase();
   }
 
@@ -122,7 +125,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
 
   @override
   Widget build(BuildContext context) {
-    final shellCompact = ShellScope.modeOf(context) == ShellMode.compact;
+    final shell = ShellScope.maybeOf(context);
+    final shellCompact = shell?.mode == ShellMode.compact;
+    final active = TickerMode.valuesOf(context).enabled;
     return AdaptiveWidthBuilder(
       builder: (context, layoutInline) {
         final inline = layoutInline && !_controller.standalone;
@@ -131,7 +136,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
           _rememberInlineSelection();
         }
         return ListenableBuilder(
-          listenable: _controller,
+          listenable: Listenable.merge([_controller, ?shell?.chrome]),
           builder: (context, _) {
             final stack = _controller.stack;
             final hasDetail = stack.isNotEmpty;
@@ -163,11 +168,19 @@ class _FavoritesPageState extends State<FavoritesPage> {
               },
               child: AdaptivePaneScaffold(
                 inline: inline,
-                compactRoot: ContentLayout(
-                  builder: (context, _) => _FavoritesOverview(
-                    key: const PageStorageKey('favorites_root'),
-                    controller: _controller,
-                    showOwnAppBar: !shellCompact && !hasDetail,
+                compactRoot: Padding(
+                  padding: EdgeInsets.only(
+                    top: shellCompact && !shell!.chrome.showsTopBar
+                        ? MediaQuery.paddingOf(context).top +
+                              AppLayout.headerHeight
+                        : 0,
+                  ),
+                  child: ContentLayout(
+                    builder: (context, _) => _FavoritesOverview(
+                      key: const PageStorageKey('favorites_root'),
+                      controller: _controller,
+                      showOwnAppBar: !shellCompact,
+                    ),
                   ),
                 ),
                 inlineMaster: _FavoritesSideBar(controller: _controller),
@@ -176,7 +189,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
               ),
             );
             return ShellHeaderOverride(
-              active: !inline && hasDetail && shellCompact,
+              active: active && !inline && hasDetail && shellCompact,
               child: body,
             );
           },

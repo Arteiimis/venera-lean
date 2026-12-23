@@ -36,15 +36,15 @@ void main() {
             await tester.tap(find.text('Home folder'));
             await tester.pumpAndSettle();
             expect(find.byType(FavoritesPage), findsOneWidget);
-            expect(find.byTooltip('Back'), findsOneWidget);
+            expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
             if (toolbar) {
               await tester.tap(find.byTooltip('Search'));
               await tester.pumpAndSettle();
               await tester.binding.handlePopRoute();
               await tester.pumpAndSettle();
               expect(find.byType(FavoritesPage), findsOneWidget);
-              expect(find.byTooltip('Back'), findsOneWidget);
-              await tester.tap(find.byTooltip('Back'));
+              expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
+              await tester.tap(find.byTooltip('Back').hitTestable());
             } else {
               await tester.binding.handlePopRoute();
             }

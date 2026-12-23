@@ -36,6 +36,39 @@ FavoritesController _controller(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('compact entering a folder keeps root overview position', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 360,
+      folders: const ['Album'],
+    );
+    try {
+      await _pump(tester);
+      final overviewMenu = find.byKey(const Key('favorites-overview-menu'));
+      final before = tester.getTopLeft(overviewMenu);
+
+      await tester.tap(find.text('Album'));
+      await tester.pump();
+      expect(tester.getTopLeft(overviewMenu), before);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(overviewMenu), before);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+      expect(tester.getTopLeft(overviewMenu), before);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(overviewMenu), before);
+      await tester.pumpAndSettle();
+      expect(find.text('Favorites'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
   testWidgets('compact root pushes folders and back returns to root', (
     tester,
   ) async {
@@ -332,7 +365,7 @@ void main() {
         find.byKey(const Key('favorites-sidebar-local-menu')),
         findsNothing,
       );
-      expect(find.byTooltip('Back'), findsOneWidget);
+      expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
       final clip = find.byKey(const ValueKey('adaptive-detail-clip'));
       expect(tester.getTopLeft(clip).dx, 0);
       expect(tester.getSize(clip).width, 1100);
@@ -730,6 +763,209 @@ void main() {
       await harness.dispose(tester);
     }
   });
+  testWidgets('hidden favorites detail does not hide home shell header', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 1200,
+      folders: const ['Album'],
+    );
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          home: Scaffold(
+            body: NaviPane(
+              observer: NaviObserver(),
+              navigatorKey: GlobalKey<NavigatorState>(),
+              paneItems: [
+                PaneItemEntry(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                ),
+                PaneItemEntry(
+                  label: 'Favorites',
+                  icon: Icons.local_activity_outlined,
+                  activeIcon: Icons.local_activity,
+                ),
+              ],
+              paneActions: [
+                PaneActionEntry(
+                  label: 'Settings',
+                  icon: Icons.settings,
+                  onTap: () {},
+                ),
+              ],
+              pageBuilder: (index) => index == 0
+                  ? const Center(child: Text('Home page'))
+                  : const FavoritesPage(),
+              initialPage: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.local_activity_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('favorites-sidebar-folder-Album')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Home page'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(360, 900);
+      await tester.pumpAndSettle();
+      final topBar = find.byKey(const ValueKey('shell-top-bar'));
+      expect(topBar, findsOneWidget);
+      expect(
+        find.descendant(of: topBar, matching: find.text('Home')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: topBar, matching: find.byIcon(Icons.settings)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
+  testWidgets('compact favorites remembers folder across tab switches', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 360,
+      folders: const ['Album'],
+    );
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          home: Scaffold(
+            body: NaviPane(
+              observer: NaviObserver(),
+              navigatorKey: GlobalKey<NavigatorState>(),
+              paneItems: [
+                PaneItemEntry(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                ),
+                PaneItemEntry(
+                  label: 'Favorites',
+                  icon: Icons.local_activity_outlined,
+                  activeIcon: Icons.local_activity,
+                ),
+              ],
+              paneActions: const [],
+              pageBuilder: (index) => index == 0
+                  ? const Center(child: Text('Home page'))
+                  : const FavoritesPage(),
+              initialPage: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.local_activity_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Album'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Home page'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.local_activity_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.local_activity));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsNothing);
+      expect(find.text('Local'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
+  testWidgets('wide favorites remembers folder across tab switches', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 1200,
+      folders: const ['Album'],
+    );
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          home: Scaffold(
+            body: NaviPane(
+              observer: NaviObserver(),
+              navigatorKey: GlobalKey<NavigatorState>(),
+              paneItems: [
+                PaneItemEntry(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                ),
+                PaneItemEntry(
+                  label: 'Favorites',
+                  icon: Icons.local_activity_outlined,
+                  activeIcon: Icons.local_activity,
+                ),
+              ],
+              paneActions: const [],
+              pageBuilder: (index) => index == 0
+                  ? const Center(child: Text('Home page'))
+                  : const FavoritesPage(),
+              initialPage: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.local_activity_outlined));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('favorites-sidebar-local-menu')),
+        findsOneWidget,
+      );
+      _controller(tester).push(const LocalFolderLocation('Album'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Home page'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.local_activity_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+
+      final rail = find.byKey(const ValueKey('shell-side-rail'));
+      await tester.tap(
+        find.descendant(of: rail, matching: find.byIcon(Icons.local_activity)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsNothing);
+      expect(find.byKey(const Key('favorites-all-menu')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
   testWidgets('tapping favorites tab in compact mode returns to overview', (
     tester,
   ) async {
@@ -768,14 +1004,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final overviewMenu = find.byKey(const Key('favorites-overview-menu'));
+      final before = tester.getTopLeft(overviewMenu);
       await tester.tap(find.text('Album'));
+      await tester.pump();
+      expect(tester.getTopLeft(overviewMenu), before);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(overviewMenu), before);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Back'), findsOneWidget);
+      expect(tester.getTopLeft(overviewMenu), before);
       expect(_controller(tester).stack, hasLength(1));
 
       await tester.tap(find.byIcon(Icons.local_activity));
       await tester.pumpAndSettle();
       expect(find.text('Local'), findsOneWidget);
+      expect(tester.getTopLeft(overviewMenu), before);
       expect(find.byTooltip('Back'), findsNothing);
       expect(_controller(tester).stack, isEmpty);
       expect(tester.takeException(), isNull);

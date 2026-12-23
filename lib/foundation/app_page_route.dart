@@ -22,6 +22,7 @@ class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
     this.enableIOSGesture = true,
     this.preventRebuild = true,
     this.motionDuration,
+    this.transitionBuilder,
   }) {
     assert(opaque);
   }
@@ -30,6 +31,9 @@ class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
 
   @override
   final Duration? motionDuration;
+
+  @override
+  final PageTransitionsBuilder? transitionBuilder;
 
   String? label;
 
@@ -62,6 +66,8 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
 
   Duration? get motionDuration;
 
+  PageTransitionsBuilder? get transitionBuilder => null;
+
   @override
   Duration get transitionDuration =>
       motionDuration ?? AppMotion.route(AppMotion.pageDuration);
@@ -74,6 +80,11 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
 
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) {
+    // A fading route has no slide for the route below to mirror.
+    if (nextRoute is AppPageRoute &&
+        nextRoute.transitionBuilder is FadePageTransitionBuilder) {
+      return false;
+    }
     return nextRoute is PageRoute && !nextRoute.fullscreenDialog;
   }
 
@@ -83,7 +94,7 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
 
   Widget? _child;
 
-  final _transitionBuilder = SlidePageTransitionBuilder();
+  final _slideTransitionBuilder = SlidePageTransitionBuilder();
 
   @override
   Widget buildPage(
@@ -128,7 +139,8 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return _transitionBuilder.buildTransitions(
+    final builder = transitionBuilder ?? _slideTransitionBuilder;
+    return builder.buildTransitions(
       this,
       context,
       animation,
@@ -476,6 +488,46 @@ class _BackSwipeRecognizer extends OneSequenceGestureRecognizer {
 
   @override
   void didStopTrackingLastPointer(int pointer) {}
+}
+
+class StaticPageTransitionBuilder extends PageTransitionsBuilder {
+  const StaticPageTransitionBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return Material(child: child);
+  }
+}
+
+class FadePageTransitionBuilder extends PageTransitionsBuilder {
+  Animation<double>? _source;
+  Animation<double>? _opacity;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (!identical(animation, _source)) {
+      _source = animation;
+      _opacity = Tween<double>(begin: 0, end: 1).animate(
+        AppMotion.directional(animation, curve: AppMotion.standardCurve),
+      );
+    }
+    return FadeTransition(
+      opacity: _opacity!,
+      child: Material(child: child),
+    );
+  }
 }
 
 class SlidePageTransitionBuilder extends PageTransitionsBuilder {

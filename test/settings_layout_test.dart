@@ -67,6 +67,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('compact settings entering a category keeps master position', (
+    tester,
+  ) async {
+    await _pump(tester, width: 360);
+    final masterList = find.byType(ListView);
+    final before = tester.getTopLeft(masterList);
+
+    await tester.tap(find.text('About'));
+    await tester.pump();
+    expect(tester.getTopLeft(masterList), before);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getTopLeft(masterList), before);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsOneWidget);
+    expect(tester.getTopLeft(masterList), before);
+
+    await tester.tap(find.byTooltip('Back').hitTestable());
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getTopLeft(masterList), before);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutSettings), findsNothing);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('inline switching categories replaces the detail pane', (
     tester,
   ) async {
@@ -93,9 +118,9 @@ void main() {
     await tester.tap(find.text('About'));
     await tester.pumpAndSettle();
     expect(find.byType(AboutSettings), findsOneWidget);
-    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Back').hitTestable());
     await tester.pumpAndSettle();
     expect(find.byType(AboutSettings), findsNothing);
     expect(find.text('Settings'), findsOneWidget);
@@ -126,7 +151,7 @@ void main() {
     tester.view.physicalSize = const Size(500, 900);
     await tester.pump();
     expect(find.byType(AboutSettings), findsOneWidget);
-    expect(find.byTooltip('Back'), findsOneWidget);
+    expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
     expect(tester.element(detail), same(before));
 
     tester.view.physicalSize = const Size(1100, 900);
@@ -147,7 +172,7 @@ void main() {
 
     tester.view.physicalSize = const Size(500, 900);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Back'));
+    await tester.tap(find.byTooltip('Back').hitTestable());
     await tester.pumpAndSettle();
     expect(find.byType(AboutSettings), findsNothing);
     expect(find.text('Settings'), findsOneWidget);
@@ -164,8 +189,8 @@ void main() {
   ) async {
     await _pump(tester, width: 360, initialPage: 6);
     expect(find.byType(AboutSettings), findsOneWidget);
-    expect(find.byTooltip('Back'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back'));
+    expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Back').hitTestable());
     await tester.pumpAndSettle();
     expect(find.byType(AboutSettings), findsNothing);
     expect(find.text('Settings'), findsOneWidget);

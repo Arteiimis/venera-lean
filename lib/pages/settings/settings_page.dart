@@ -177,20 +177,12 @@ class _SettingsPageState extends State<SettingsPage> {
       child: AdaptivePaneScaffold(
         inline: inline,
         compactRoot: ContentLayout(
-          builder: (context, _) => _buildMaster(
-            context,
-            inline: false,
-            selected: selected,
-            showHeader: selected == null,
-          ),
+          builder: (context, _) =>
+              _buildMaster(context, inline: false, selected: selected),
         ),
         inlineMaster: ContentLayout(
-          builder: (context, _) => _buildMaster(
-            context,
-            inline: true,
-            selected: selected,
-            showHeader: true,
-          ),
+          builder: (context, _) =>
+              _buildMaster(context, inline: true, selected: selected),
         ),
         details: details,
         onDetailBack: _detailBack,
@@ -206,7 +198,6 @@ class _SettingsPageState extends State<SettingsPage> {
     BuildContext context, {
     required bool inline,
     required int? selected,
-    required bool showHeader,
   }) {
     return Container(
       height: double.infinity,
@@ -218,23 +209,21 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
       child: Column(
         children: [
-          if (showHeader) ...[
-            SizedBox(height: context.padding.top),
-            SizedBox(
-              height: AppLayout.headerHeight,
-              child: AppHeaderContent(
-                leading: Tooltip(
-                  message: "Back".tl,
-                  child: IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: context.pop,
-                  ),
+          SizedBox(height: context.padding.top),
+          SizedBox(
+            height: AppLayout.headerHeight,
+            child: AppHeaderContent(
+              leading: Tooltip(
+                message: "Back".tl,
+                child: IconButton(
+                  icon: const Icon(Icons.arrow_back),
+                  onPressed: context.pop,
                 ),
-                title: Text("Settings".tl),
               ),
+              title: Text("Settings".tl),
             ),
-            const SizedBox(height: 4),
-          ],
+          ),
+          const SizedBox(height: 4),
           Expanded(
             child: buildCategories(context, inline: inline, selected: selected),
           ),

@@ -114,7 +114,7 @@ void main() {
     await tester.pumpWidget(_initialExplorePage());
     await tester.pumpAndSettle();
     final state = tester.state(find.byType(ExplorePage));
-    expect(find.byType(TabBarView), findsNothing);
+    expect(find.byType(FadeTabBarView), findsNothing);
     tester.state<NaviPaneState>(find.byType(NaviPane)).updatePage(2);
     expect(tester.takeException(), isNull);
 
@@ -128,7 +128,7 @@ void main() {
 
     manager.remove(source.key);
     await tester.pumpAndSettle();
-    expect(find.byType(TabBarView), findsNothing);
+    expect(find.byType(FadeTabBarView), findsNothing);
     manager.add(source);
     await tester.pumpAndSettle();
     expect(find.text('Startup catalog content'), findsOneWidget);
@@ -158,7 +158,10 @@ void main() {
       appdata.settings['explore_pages'] = ['First', 'Second', 'Third'];
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TabBarView>(find.byType(TabBarView)).controller!.index,
+        tester
+            .widget<FadeTabBarView>(find.byType(FadeTabBarView))
+            .controller
+            .index,
         1,
       );
       expect(find.text('Second content'), findsOneWidget);

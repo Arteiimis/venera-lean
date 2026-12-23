@@ -31,7 +31,9 @@ class _MainPageState extends State<MainPage> {
       var page = widget();
       if ("/${page.runtimeType}" == _observer.routes.last.toString()) return;
     }
-    _navigatorKey!.currentContext!.to(widget);
+    final context = _navigatorKey!.currentContext!;
+    final shell = ShellScope.maybeOf(context);
+    context.to(widget, fade: shell != null && shell.mode != ShellMode.compact);
   }
 
   void back() {

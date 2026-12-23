@@ -14,11 +14,12 @@ extension Navigation on BuildContext {
     return Navigator.of(this).canPop();
   }
 
-  Future<T?> to<T>(Widget Function() builder) {
+  Future<T?> to<T>(Widget Function() builder, {bool fade = false}) {
     return Navigator.of(this).push<T>(
       AppPageRoute(
         builder: (context) => builder(),
-        motionDuration: AppMotion.page(this),
+        motionDuration: fade ? AppMotion.standard(this) : AppMotion.page(this),
+        transitionBuilder: fade ? FadePageTransitionBuilder() : null,
       ),
     );
   }

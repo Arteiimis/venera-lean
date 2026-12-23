@@ -692,6 +692,191 @@ class _TabViewBodyState extends State<TabViewBody> {
   }
 }
 
+class FadeTabBarView extends StatefulWidget {
+  const FadeTabBarView({
+    super.key,
+    required this.controller,
+    required this.children,
+  });
+
+  final TabController controller;
+
+  final List<Widget> children;
+
+  @override
+  State<FadeTabBarView> createState() => _FadeTabBarViewState();
+}
+
+class _FadeTabBarViewState extends State<FadeTabBarView>
+    with SingleTickerProviderStateMixin {
+  late TabController _controller;
+  late final AnimationController _fadeController;
+  final _built = <int>{};
+  int _currentIndex = 0;
+  int? _fromIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: AppMotion.standardDuration,
+      value: 1,
+    )..addStatusListener(_onFadeStatus);
+    _attach(widget.controller);
+  }
+
+  void _attach(TabController controller) {
+    _controller = controller;
+    _currentIndex = controller.index.clamp(0, _maxIndex);
+    _fromIndex = null;
+    _fadeController.stop();
+    _fadeController.value = 1;
+    _built
+      ..clear()
+      ..add(_currentIndex);
+    _controller.addListener(_onControllerChanged);
+  }
+
+  void _detach() {
+    _controller.removeListener(_onControllerChanged);
+  }
+
+  int get _maxIndex => widget.children.isEmpty ? 0 : widget.children.length - 1;
+
+  void _onFadeStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _fromIndex != null && mounted) {
+      setState(() => _fromIndex = null);
+    }
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    final index = _controller.index.clamp(0, _maxIndex);
+    if (index == _currentIndex) return;
+    final previous = _currentIndex;
+    _currentIndex = index;
+    _built.add(index);
+    if (_fromIndex == index) {
+      _fromIndex = null;
+      _fadeController.stop();
+      _fadeController.value = 1;
+    } else if (_controller.indexIsChanging) {
+      _fromIndex = previous;
+      _fadeController.forward(from: 0);
+    } else {
+      _fromIndex = null;
+      _fadeController.stop();
+      _fadeController.value = 1;
+    }
+    setState(() {});
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = AppMotion.standard(context);
+    _fadeController.duration = duration;
+    if (duration == Duration.zero && _fromIndex != null) {
+      _fadeController.stop();
+      _fadeController.value = 1;
+      _fromIndex = null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant FadeTabBarView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      _detach();
+      _attach(widget.controller);
+    } else if (oldWidget.children.length != widget.children.length) {
+      _built.removeWhere((index) => index > _maxIndex);
+      _currentIndex = _controller.index.clamp(0, _maxIndex);
+      _fromIndex = null;
+      _fadeController.stop();
+      _fadeController.value = 1;
+      _built.add(_currentIndex);
+    }
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    _fadeController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _fadeController,
+      builder: (context, _) => _buildPages(),
+    );
+  }
+
+  Widget _buildPages() {
+    final children = widget.children;
+    if (children.isEmpty) return const SizedBox.shrink();
+    final from = _fromIndex;
+    final fading = from != null && from != _currentIndex;
+    final opacity = fading
+        ? AppMotion.standardCurve.transform(_fadeController.value)
+        : 1.0;
+    _built
+      ..removeWhere((index) => index < 0 || index >= children.length)
+      ..add(_currentIndex);
+    if (fading) _built.add(from);
+    final hidden = [
+      for (final index in _built)
+        if (index != _currentIndex && (!fading || index != from)) index,
+    ];
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final index in hidden) _buildPage(index, visible: false),
+        if (fading) _buildPage(from, visible: true, active: false),
+        _buildPage(
+          _currentIndex,
+          visible: true,
+          opacity: opacity,
+          active: true,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPage(
+    int index, {
+    required bool visible,
+    double opacity = 1,
+    bool active = false,
+  }) {
+    Widget child = KeyedSubtree(
+      key: ValueKey('fade-tab-page-$index'),
+      child: ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: widget.children[index],
+      ),
+    );
+    child = Opacity(opacity: opacity, child: child);
+    return Offstage(
+      key: ValueKey('fade-tab-slot-$index'),
+      offstage: !visible,
+      child: TickerMode(
+        enabled: active,
+        child: IgnorePointer(
+          ignoring: !active,
+          child: ExcludeSemantics(
+            excluding: !active,
+            child: ExcludeFocus(excluding: !active, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class SearchBarController extends TextEditingController {
   final void Function(String text)? onSearch;
 

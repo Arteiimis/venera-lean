@@ -70,7 +70,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final tabs = tester.widget<TabBarView>(find.byType(TabBarView));
+    final tabs = tester.widget<FadeTabBarView>(find.byType(FadeTabBarView));
     final scrollContext = tester.element(find.byType(CustomScrollView));
     void notify(double pixels, AxisDirection direction) {
       ScrollUpdateNotification(
@@ -90,17 +90,17 @@ void main() {
     notify(120, AxisDirection.down);
     await tester.pumpAndSettle();
     expect(find.byType(FloatingActionButton), findsNothing);
-    expect(identical(tabs, tester.widget(find.byType(TabBarView))), isTrue);
+    expect(identical(tabs, tester.widget(find.byType(FadeTabBarView))), isTrue);
     notify(40, AxisDirection.down);
     await tester.pumpAndSettle();
     expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(identical(tabs, tester.widget(find.byType(TabBarView))), isTrue);
+    expect(identical(tabs, tester.widget(find.byType(FadeTabBarView))), isTrue);
     notify(160, AxisDirection.down);
     await tester.pumpAndSettle();
     notify(10, AxisDirection.right);
     await tester.pumpAndSettle();
     expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(identical(tabs, tester.widget(find.byType(TabBarView))), isTrue);
+    expect(identical(tabs, tester.widget(find.byType(FadeTabBarView))), isTrue);
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
     expect(loads, 2);

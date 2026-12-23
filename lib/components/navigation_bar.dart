@@ -367,6 +367,7 @@ class NaviPaneState extends State<NaviPane> {
             key: widget.navigatorKey,
             onGenerateRoute: (settings) => AppPageRoute(
               preventRebuild: false,
+              transitionBuilder: const StaticPageTransitionBuilder(),
               builder: (context) {
                 return _NaviMainView(state: this);
               },

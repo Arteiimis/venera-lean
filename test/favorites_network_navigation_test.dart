@@ -76,10 +76,34 @@ void main() {
       expect(find.text('Album'), findsOneWidget);
 
       await tester.tap(find.text('Album'));
+      await tester.pump();
+      final added = find.byKey(
+        const ValueKey('adaptive-detail-network:ehentai-test:folder-1'),
+      );
+      final translation = tester.widget<FractionalTranslation>(
+        find.descendant(
+          of: added,
+          matching: find.byType(FractionalTranslation),
+        ),
+      );
+      expect(translation.translation.dx, greaterThan(0));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
 
       await tester.tap(find.byTooltip('Back').hitTestable());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final reversed = tester
+          .widget<FractionalTranslation>(
+            find.descendant(
+              of: added,
+              matching: find.byType(FractionalTranslation),
+            ),
+          )
+          .translation
+          .dx;
+      expect(reversed, greaterThan(0));
+      expect(reversed, lessThan(1));
       await tester.pumpAndSettle();
       expect(find.text('Album'), findsOneWidget);
       expect(find.byTooltip('Back'), findsNothing);

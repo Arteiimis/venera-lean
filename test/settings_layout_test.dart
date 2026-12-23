@@ -172,15 +172,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('inline detail constrains form measure on large windows', (
-    tester,
-  ) async {
+  testWidgets('inline detail fills the wide detail pane', (tester) async {
     await _pump(tester, width: 1600);
     final scroll = find.descendant(
       of: find.byType(ExploreSettings),
       matching: find.byType(CustomScrollView),
     );
-    expect(tester.getSize(scroll).width, AppLayout.formMeasure);
+    expect(tester.getSize(scroll).width, 1600 - AppLayout.secondaryPaneWidth);
     expect(tester.getTopLeft(scroll).dx, AppLayout.secondaryPaneWidth);
     expect(tester.takeException(), isNull);
   });

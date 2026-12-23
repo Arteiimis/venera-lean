@@ -347,6 +347,24 @@ class _ReaderState extends State<Reader>
       if (entry.value == 'pair') entry.key,
   };
 
+  @visibleForTesting
+  Set<String> get debugPrefetchDecodeKeys {
+    final controller = _imageViewController;
+    if (controller is _ContinuousModeState) {
+      return {
+        ...controller._pagePrefetcher._completedDecodes,
+        ...controller._pagePrefetcher.scheduler.scheduledDecodeKeys,
+      };
+    }
+    if (controller is _GalleryModeState) {
+      return {
+        ...controller._pagePrefetcher._completedDecodes,
+        ...controller._pagePrefetcher.scheduler.scheduledDecodeKeys,
+      };
+    }
+    return const {};
+  }
+
   /// Called once for a freshly loaded chapter, before constructing its gallery.
   void prepareSpreadLayout() {
     spreadImageSizes.clear();

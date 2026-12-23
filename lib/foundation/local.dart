@@ -1475,7 +1475,7 @@ class LocalManager with ChangeNotifier {
   }
 
   void deleteComic(LocalComic c, [bool removeFileOnDisk = true]) {
-    if (removeFileOnDisk && c.managedByApp && _isManagedPathString(c.baseDir)) {
+    if (removeFileOnDisk && c.managedByApp && _isManagedPath(c.baseDir)) {
       _deleteDirectories([Directory(c.baseDir)]);
     }
     _dropLocalComicReferences(c);
@@ -1538,7 +1538,7 @@ class LocalManager with ChangeNotifier {
     final shouldRemove =
         c.managedByApp &&
         directories.isNotEmpty &&
-        directories.every((dir) => _isManagedPathString(dir.path));
+        directories.every((dir) => _isManagedPath(dir.path));
     _deleteChapterRecords(c, chapters);
     if (shouldRemove) {
       _deleteDirectories(directories);
@@ -1618,7 +1618,7 @@ class LocalManager with ChangeNotifier {
     var shouldRemovedDirs = <Directory>[];
     if (removeFileOnDisk) {
       for (var c in comics) {
-        if (c.managedByApp && _isManagedPathString(c.baseDir)) {
+        if (c.managedByApp && _isManagedPath(c.baseDir)) {
           shouldRemovedDirs.add(Directory(c.baseDir));
         }
       }

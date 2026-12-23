@@ -9,6 +9,7 @@ import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
+import 'package:venera/foundation/image_provider/reader_image.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/local.dart';
@@ -61,10 +62,7 @@ void main() {
       ))!;
       App.dataPath = root.path;
       App.cachePath = root.path;
-      for (final channel in [
-        'window_manager',
-        'venera/method_channel',
-      ]) {
+      for (final channel in ['window_manager', 'venera/method_channel']) {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           MethodChannel(channel),
           (call) async => call.method == 'isMaximized' ? false : null,
@@ -147,6 +145,23 @@ void main() {
       await settle();
       final dynamic reader = tester.state(find.byType(Reader));
       expect(reader.chapter, 2);
+      final chapterTwoPageTwoKey = ReaderImageProvider(
+        (reader.images as List)[1] as String,
+        null,
+        comic.id,
+        chapters.ids.elementAt(1),
+        2,
+        enableResize: true,
+      ).key;
+      for (var i = 0; i < 20; i++) {
+        if ((reader.debugPrefetchDecodeKeys as Set<String>).contains(
+          chapterTwoPageTwoKey,
+        )) {
+          break;
+        }
+        await settle();
+      }
+      expect(reader.debugPrefetchDecodeKeys, contains(chapterTwoPageTwoKey));
       final list = tester.widget<ScrollablePositionedList>(
         find.byType(ScrollablePositionedList),
       );
@@ -155,6 +170,27 @@ void main() {
       await settle();
       expect(reader.chapter, 1);
       expect(reader.page, 1);
+      final chapterOnePageTwoKey = ReaderImageProvider(
+        (reader.images as List)[1] as String,
+        null,
+        comic.id,
+        chapters.ids.elementAt(0),
+        2,
+        enableResize: true,
+      ).key;
+      for (var i = 0; i < 20; i++) {
+        if ((reader.debugPrefetchDecodeKeys as Set<String>).contains(
+          chapterOnePageTwoKey,
+        )) {
+          break;
+        }
+        await settle();
+      }
+      expect(reader.debugPrefetchDecodeKeys, contains(chapterOnePageTwoKey));
+      expect(
+        reader.debugPrefetchDecodeKeys,
+        isNot(contains(chapterTwoPageTwoKey)),
+      );
       list.itemScrollController!.jumpTo(index: 5);
       await settle();
       expect(reader.chapter, 2);

@@ -78,14 +78,13 @@ class _HistoryPageState extends State<HistoryPage> {
     }
     if (events.isEmpty) return;
     void apply() {
-      if (events.any((event) => event.reset)) {
-        _all = [];
-        _searchText = [];
-        _index.clear();
-      } else {
-        for (final event in events) {
-          _applyHistoryChanges(event.changes);
+      for (final event in events) {
+        if (event.reset) {
+          _all = [];
+          _searchText = [];
+          _index.clear();
         }
+        _applyHistoryChanges(event.changes);
       }
       comics = _filteredHistory();
       _pruneSelection();

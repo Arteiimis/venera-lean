@@ -28,7 +28,7 @@ Future<void> runHeadlessMode(List<String> args) async {
     exit(1);
   }
 
-  await init();
+  await init(headless: true);
 
   var command = args[commandIndex];
   var subCommand = (commandIndex + 1 < args.length)

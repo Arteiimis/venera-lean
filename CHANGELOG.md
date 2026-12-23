@@ -35,6 +35,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 - App updates and verification: file hashes and database checks run in background workers instead of freezing the window.
 - Comic details: preview images cropped from a sprite sheet show one page per frame instead of overlapping pages or blank frames.
 - Android: the app no longer stops updating the screen after launch when background sync starts, so taps no longer need a rotation to show their result.
+- Settings: switching categories slides the new page in over the previous one instead of letting the outgoing page cover it, and detail rows fill the whole pane on wide windows.
 
 ## [2026.12.9] - 2026-12-23
 

@@ -162,8 +162,7 @@ class _SettingsPageState extends State<SettingsPage> {
         AdaptiveDetailItem(
           key: 'settings:$selected',
           builder: (context) => ContentLayout(
-            builder: (context, _) =>
-                _constrainForm(_buildSettingsContent(selected)),
+            builder: (context, _) => _buildSettingsContent(selected),
           ),
         ),
     ];
@@ -313,21 +312,6 @@ class _SettingsPageState extends State<SettingsPage> {
         itemCount: categories.length,
         itemBuilder: (context, index) => buildItem(categories[index].tl, index),
       ),
-    );
-  }
-
-  Widget _constrainForm(Widget child) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: math.min(constraints.maxWidth, AppLayout.formMeasure),
-            height: constraints.maxHeight,
-            child: child,
-          ),
-        );
-      },
     );
   }
 

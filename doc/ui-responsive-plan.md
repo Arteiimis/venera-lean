@@ -240,7 +240,7 @@ PaneController
 - 详情从“窄屏推 `_SettingsDetailPage` 根路由”改为面板内的详情层：窄屏点分类只是把详情放入 `detailStack`，宽屏只是换右侧内容。返回由 `PopScope` 处理，不再靠 `currentPage` 与推入路由两套机制并存。
 - 并排时无选中默认第一个分类；跨阈值时当前分类和详情不丢；窄屏返回后回到分类列表，不出现空白右栏。
 - 分类切换使用 300ms 横向 shared-axis（与单页详情推入一致）；设置内部的嵌套子页（如果后续有）沿用同一动效。
-- `SelectSetting` 的 450 单/双行断点保留为控件级 token；详情内容区最大宽度 840（`AppLayout.formMeasure`），左对齐在内容区内，不再让开关和输入框横跨 1200px。
+- `SelectSetting` 的 450 单/双行断点保留为控件级 token；详情内容区铺满右侧面板，不再限制 840 表单量度。
 
 ## 6. 页面适配规范
 
@@ -248,7 +248,7 @@ PaneController
 2. **顶栏样式集中在 `AppHeader`**，删除收藏各页 8 处 `context.width < changePoint ? shadow : blur`。
 3. **宽度常量全部走 `AppLayout`**，页面里不再出现裸的 600 / 720 / 1300。组件私有的量度断点（如 `SelectSetting` 的 450）也命名后放进 token。
 4. **浮层明确豁免**：`PopUpWidget`、对话框、菜单、`Flyout`、`SideBarRoute`、阅读器按窗口尺寸；只在文件内注释一次，并在代码审查清单里标为允许读 `MediaQuery.size` 的位置。
-5. **大屏内容量度**：设置 / 表单类详情最大宽 840，左对齐；纯网格与阅读区不限宽；页面横向留白 compact 16、regular / wide 24。
+5. **大屏内容量度**：设置详情铺满右侧详情面板；纯网格与阅读区不限宽；页面横向留白 compact 16、regular / wide 24。
 6. **头部高度**：`Appbar`、`SliverAppbar`、shell 顶栏统一 52。
 
 需要改到的具体位置（按审计清单）：
@@ -325,7 +325,7 @@ PaneController
 
 - 字体沿用现有 Noto Sans CJK / 系统回退，不换字体。
 - 标题 20 / w600；分区标题 18 / w600；导航与列表行 14 / w500（选中 w600）；辅助说明 12 / w400，取 `textSecondary`；不再增加全大写或字距标签。
-- 关键尺寸：shell 侧栏 72 / 224；二级栏 256；头部 52；底部导航 58；导航行 48；页面留白 16 / 24；表单量度 840；桌面最小窗口 500×600（已存在）。
+- 关键尺寸：shell 侧栏 72 / 224；二级栏 256；头部 52；底部导航 58；导航行 48；页面留白 16 / 24；桌面最小窗口 500×600（已存在）。
 - 命中区不小于 48×48；折叠侧栏动作项必须有 `Tooltip`；选中项带 `selected` 语义；窄屏隐藏的侧栏移出语义与焦点；2 倍文字缩放下侧栏可滚动（已有测试）。
 
 ## 9. 实施路线
@@ -336,7 +336,7 @@ PaneController
 | --- | --- | --- | --- |
 | 1. 基础 | 新增 `AppLayout` token、`ShellMode` / `ContentSize`、迟滞解析、`ContentLayout`、`AppMotion` 补充；测试边界 | 新建 `lib/foundation/app_layout.dart`、改 `consts.dart`、`motion.dart`、`context.dart` | 纯单元测试通过；页面尚未改，旧行为不变 |
 | 2. Shell | 离散模式取代 0..3 控制器；删除启动动画与逐帧重建；统一 52px 头部与 `ShellChrome`；修正侧栏语义和 tooltip | `lib/components/navigation_bar.dart`、`appbar.dart`、`lib/pages/main_page.dart`、`lib/foundation/motion.dart` | 启动无动画；跨 600 / 1300 无中间帧翻转；头部始终只有一个 |
-| 3. 共享面板 + 设置 | 新建自适应 master–detail；设置迁入，280 → 256，详情不再推根路由，默认选中与 840 量度 | 新建 `lib/components/adaptive_split_view.dart`；改 `settings/settings_page.dart`、`setting_components.dart` | 设置跨 720 保留详情；不再出现空白右栏 |
+| 3. 共享面板 + 设置 | 新建自适应 master–detail；设置迁入，280 → 256，详情不再推根路由，默认选中与铺满详情面板 | 新建 `lib/components/adaptive_split_view.dart`；改 `settings/settings_page.dart`、`setting_components.dart` | 设置跨 720 保留详情；不再出现空白右栏 |
 | 4. 收藏迁移 | 删除面板动画和按宽切 key；`FavoritesController` 去掉 `setWide` 对栈的改写；详情状态跨阈值保留 | `favorites_page.dart`、`favorites_controller.dart`、`side_bar.dart`、`favorites_overview.dart`、`local_favorites_page.dart`、`network_favorites_page.dart` | 文件夹搜索 / 多选 / 滚动跨阈值不丢；旧几何测试改写 |
 | 5. 页面清理 | 各页改用 `ContentSize`；顶栏样式集中；浮层 token；概览列数限宽；大屏量度 | 第 6 节表格中的文件 | 布局代码内不再有裸阈值；视觉回归检查通过 |
 
@@ -383,14 +383,14 @@ pwsh tool/test_performance_windows.ps1
 - **二级栏宽度统一 256**，设置从 280 收窄；**头部统一 52**，`Appbar` 从 56 收窄。两者都会带来少量像素变化，但换来同一套 rhythm。
 - **收藏单页 master 保留现有概览页**，并排 master 保留侧栏列表；两者暂时不合并，先保证详情状态不丢。
 - **设置作为全窗口根路由保持不变**；它和收藏都按“自己的可用宽度”套 720，而不是同一时刻套同一个窗口值。
-- **大屏表单量度 840**、页面留白 16 / 24 是视觉建议值，可单独调，不影响架构。
+- 页面留白 16 / 24 是视觉建议值，可单独调，不影响架构。
 
 ## 12. 实施备注
 
 - 共享自适应面板落在 `lib/components/adaptive_split_view.dart`：`AdaptiveWidthBuilder` 负责 720 / 696 迟滞，`AdaptivePaneScaffold` 让单页 master、并排 master 与详情层同时挂载并复用缓存的详情 widget；设置与收藏都改用它。
 - shell 的 rail 与主视图放在 `Stack` 的固定槽位，`_NaviMainView` 的顶栏 / 内容 / 底栏也保持固定槽位与控件类型，因此跨 600 / 1300 不会重建 `Navigator` 或页面状态。窄屏隐藏的侧栏不再挂载，rail 仍保留 Tooltip 与 `selected` 语义。
 - `SliverAppbar` 在构建期解析 `DetailPaneScope` 与 `ContentSize`，样式切换通过背景层与内容层分离实现，避免跨越 720 时重挂载菜单等有状态操作项。
-- 设置详情按 `AppLayout.formMeasure`（840）限宽并左对齐；左侧分类在窄屏被详情覆盖时隐藏顶栏，避免出现两条 `Back`。
+- 设置详情铺满右侧详情面板；左侧分类在窄屏被详情覆盖时隐藏顶栏，避免出现两条 `Back`。
 - 自动化测试：新增 `test/app_layout_test.dart`、`test/responsive_shell_test.dart`、`test/settings_layout_test.dart`、`test/header_layout_test.dart`，并改写 `test/favorites_navigation_test.dart` 的旧面板几何断言。收藏侧覆盖搜索词与详情 element 跨阈值保持；多选与滚动位置的跨阈值保持尚未单独写测试。
 
 ## 13. 审核后的补充修复

@@ -121,4 +121,46 @@ void main() {
       expect(Directory(outside.baseDir).existsSync(), isTrue);
     },
   );
+
+  test(
+    'sync batch delete skips a comic directory replaced by a symlink',
+    () async {
+      final comic = await createComic('linked-batch');
+      final outside = Directory('${root.path}/outside-batch')..createSync();
+      final sentinel = File('${outside.path}/keep.txt')
+        ..writeAsStringSync('keep');
+      Directory(comic.baseDir).renameSync('${root.path}/original-batch');
+      Link(comic.baseDir).createSync(outside.path);
+
+      manager.batchDeleteComics([comic], true, false);
+
+      expect(BackgroundTasks.instance.tasks, isEmpty);
+      expect(sentinel.readAsStringSync(), 'keep');
+      expect(Directory(comic.baseDir).existsSync(), isTrue);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symlinks may require privileges on Windows.'
+        : false,
+  );
+
+  test(
+    'sync single delete skips a comic directory replaced by a symlink',
+    () async {
+      final comic = await createComic('linked-single');
+      final outside = Directory('${root.path}/outside-single')..createSync();
+      final sentinel = File('${outside.path}/keep.txt')
+        ..writeAsStringSync('keep');
+      Directory(comic.baseDir).renameSync('${root.path}/original-single');
+      Link(comic.baseDir).createSync(outside.path);
+
+      manager.deleteComic(comic);
+
+      expect(BackgroundTasks.instance.tasks, isEmpty);
+      expect(sentinel.readAsStringSync(), 'keep');
+      expect(Directory(comic.baseDir).existsSync(), isTrue);
+    },
+    skip: Platform.isWindows
+        ? 'Creating symlinks may require privileges on Windows.'
+        : false,
+  );
 }

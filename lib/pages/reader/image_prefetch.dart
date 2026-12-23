@@ -232,6 +232,8 @@ class _ReaderPagePrefetcher {
 
   int? _lastCenter;
 
+  List<String>? _lastImages;
+
   bool _refreshScheduled = false;
 
   bool _disposed = false;
@@ -239,8 +241,12 @@ class _ReaderPagePrefetcher {
   void updateWindow({bool force = false}) {
     if (_disposed) return;
     final center = currentPage();
-    if (!force && center == _lastCenter) return;
+    final images = reader.images;
+    if (!force && center == _lastCenter && identical(images, _lastImages)) {
+      return;
+    }
     _lastCenter = center;
+    _lastImages = images;
     _applyWindow(center);
   }
 
@@ -457,6 +463,7 @@ class _ReaderPagePrefetcher {
       if (_disposed) return;
       final center = currentPage();
       _lastCenter = center;
+      _lastImages = reader.images;
       _applyWindow(center);
     });
   }

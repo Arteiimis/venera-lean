@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/log.dart';
 import 'package:venera/init.dart';
@@ -107,4 +108,46 @@ void main() {
       expect(idleRequests, 1);
     },
   );
+
+  test(
+    'UI first-frame wait does not treat a missing rootElement as headless',
+    () async {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      expect(binding.rootElement, isNull);
+      var completed = false;
+      unawaited(waitForFirstFrameRasterized().then((_) => completed = true));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(completed, isFalse);
+    },
+  );
+
+  testWidgets(
+    'UI first-frame wait stays pending before runApp even without a rootElement',
+    (tester) async {
+      var completed = false;
+      late Future<void> wait;
+      await tester.runAsync(() async {
+        wait = waitForFirstFrameRasterized().then((_) => completed = true);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      expect(completed, isFalse);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 2));
+      await tester.runAsync(() => wait);
+      expect(completed, isTrue);
+    },
+  );
+
+  testWidgets('headless first-frame wait completes without a frame', (
+    tester,
+  ) async {
+    var completed = false;
+    await tester.runAsync(() async {
+      await waitForFirstFrameRasterized(
+        headless: true,
+      ).then((_) => completed = true);
+    });
+    expect(completed, isTrue);
+  });
 }

@@ -36,8 +36,6 @@ abstract final class AppLayout {
 
   static const double pageGutter = 24;
 
-  static const double formMeasure = 840;
-
   // Overlays cover the window rather than a shell content box; these measure
   // MediaQuery size on purpose.
   static const double overlayCompactMax = 500;

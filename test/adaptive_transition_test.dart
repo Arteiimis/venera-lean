@@ -54,7 +54,7 @@ void main() {
     );
 
     testWidgets(
-      '${inline ? 'inline' : 'compact'} detail replacement slides horizontally',
+      '${inline ? 'inline' : 'compact'} detail replacement slides over the old page',
       (tester) async {
         await tester.pumpWidget(_stack(['a'], inline: inline));
         await tester.pumpAndSettle();
@@ -62,16 +62,18 @@ void main() {
         await tester.pumpWidget(_stack(['b'], inline: inline));
         await tester.pump();
         final start = _translationOf(tester, 'b');
-        expect(start, greaterThan(0));
-        expect(start, lessThanOrEqualTo(1));
+        expect(start, 1);
+        expect(_translationOf(tester, 'a'), 0);
 
         await tester.pump(const Duration(milliseconds: 150));
         final mid = _translationOf(tester, 'b');
         expect(mid, greaterThan(0));
         expect(mid, lessThan(start));
+        expect(_translationOf(tester, 'a'), lessThan(0));
 
         await tester.pumpAndSettle();
         expect(_translationOf(tester, 'b'), 0);
+        expect(find.byKey(const ValueKey('adaptive-detail-a')), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

@@ -230,12 +230,17 @@ Future<void> _waitForStartupIdle() async {
   }
 }
 
-Future<void> _whenFirstFrameRasterized() {
+@visibleForTesting
+Future<void> waitForFirstFrameRasterized({bool headless = false}) {
   final completer = Completer<void>();
   void complete() {
     if (!completer.isCompleted) completer.complete();
   }
 
+  if (headless) {
+    Timer.run(complete);
+    return completer.future;
+  }
   WidgetsBinding.instance.addPostFrameCallback((_) {
     if (WidgetsBinding.instance.firstFrameRasterized) {
       complete();
@@ -251,18 +256,10 @@ Future<void> _whenFirstFrameRasterized() {
       );
     }
   });
-  // Headless mode runs init() without runApp; no frame will arrive there.
-  // runApp attaches its root in a zero-duration timer, so a second timer sees
-  // the attached root in the UI path and still waits for the frame.
-  Timer.run(() {
-    Timer.run(() {
-      if (WidgetsBinding.instance.rootElement == null) complete();
-    });
-  });
   return completer.future;
 }
 
-Future<InitializationFailure?> init() async {
+Future<InitializationFailure?> init({bool headless = false}) async {
   try {
     await StartupTrace.trackAsync('app.init', App.init);
   } catch (e, s) {
@@ -309,7 +306,7 @@ Future<InitializationFailure?> init() async {
     },
   );
 
-  final firstFrame = _whenFirstFrameRasterized();
+  final firstFrame = waitForFirstFrameRasterized(headless: headless);
   final deferred = StartupDeferredQueue(firstFrame: firstFrame);
   // Home, Favorites and an empty Explore render no tag chips on the first
   // frame; their maps start empty and fill here before source content loads.

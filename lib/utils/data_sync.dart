@@ -91,7 +91,11 @@ List<String> backupFilesToPrune({
 class DataSync with ChangeNotifier {
   DataSync._() {
     if (isEnabled) {
-      downloadData();
+      // Defer the initial download until after the current frame. Starting a
+      // background task synchronously notifies its listeners (e.g. the shell's
+      // background-task icon); doing that while widgets are being built or
+      // laid out triggers setState during build.
+      scheduleMicrotask(downloadData);
     }
     LocalFavoritesManager().addListener(onDataChanged);
     ComicSourceManager().addListener(onDataChanged);

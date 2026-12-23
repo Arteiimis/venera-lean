@@ -34,6 +34,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 - Loading dialogs: cancelling an archive extraction or CBZ import no longer blocks the window and cleans up temporary files.
 - App updates and verification: file hashes and database checks run in background workers instead of freezing the window.
 - Comic details: preview images cropped from a sprite sheet show one page per frame instead of overlapping pages or blank frames.
+- Android: the app no longer stops updating the screen after launch when background sync starts, so taps no longer need a rotation to show their result.
 
 ## [2026.12.9] - 2026-12-23
 

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/background_tasks.dart';
@@ -49,8 +50,24 @@ class _BackgroundTaskEntryIconState extends State<BackgroundTaskEntryIcon>
     super.dispose();
   }
 
+  bool _changePending = false;
+
   void _handleChange() {
     if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // Background task state can change synchronously while widgets are
+      // being built or laid out (for example when a task is started from an
+      // initState). Defer the rebuild to the end of the frame so setState is
+      // never called during build/layout.
+      if (_changePending) return;
+      _changePending = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _changePending = false;
+        if (mounted) setState(_updateSpin);
+      });
+      return;
+    }
     setState(_updateSpin);
   }
 

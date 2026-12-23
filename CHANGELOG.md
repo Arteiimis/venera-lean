@@ -4,6 +4,27 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.11] - 2026-12-24
+
+### Changed
+
+- Settings: detail rows fill the whole detail pane instead of stopping at 840px on wide windows.
+- Navigation: opening a page from a wide sidebar and switching between sibling pages in a detail pane fade instead of sliding, while opening a detail from a list keeps the slide transition.
+- Tabs: category and Explore tab switches crossfade over an opaque surface instead of sliding, so the pages no longer overlap mid-switch.
+- Favorites: switching to another tab and back returns to the same folder, and tapping the Favorites tab while already on it returns to the folder list.
+
+### Fixed
+
+- Comic details: preview images cropped from a sprite sheet show one page per frame instead of overlapping pages or blank frames.
+- Android: the app no longer stops updating the screen after launch when background sync starts, so taps no longer need a rotation to show their result.
+- Settings: switching categories slides the new page in over the previous one instead of letting the outgoing page cover it.
+- Settings and Favorites: on a narrow window the list page no longer shifts when a detail page opens over it.
+- Favorites: a Favorites tab hidden in a background tab no longer hides the Home shell header.
+- Startup: tag data, the cookie jar and cache and favorites maintenance wait for the first rendered frame instead of starting during startup.
+- History: clearing history while the History tab is in the background no longer drops the entries added right after the clear.
+- Reader: changing chapters prefetches the new chapter's pages instead of keeping the previous chapter's prefetch state when the page number stays the same.
+- Local comics: deleting a comic whose folder was replaced by a symlink no longer deletes the linked folder outside the library.
+
 ## [2026.12.10] - 2026-12-23
 
 ### Added
@@ -33,9 +54,6 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 - WebView login: progress and title updates no longer rebuild the whole login page.
 - Loading dialogs: cancelling an archive extraction or CBZ import no longer blocks the window and cleans up temporary files.
 - App updates and verification: file hashes and database checks run in background workers instead of freezing the window.
-- Comic details: preview images cropped from a sprite sheet show one page per frame instead of overlapping pages or blank frames.
-- Android: the app no longer stops updating the screen after launch when background sync starts, so taps no longer need a rotation to show their result.
-- Settings: switching categories slides the new page in over the previous one instead of letting the outgoing page cover it, and detail rows fill the whole pane on wide windows.
 
 ## [2026.12.9] - 2026-12-23
 
@@ -257,6 +275,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.11]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.10...v2026.12.11
 [2026.12.10]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.9...v2026.12.10
 [2026.12.9]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.8...v2026.12.9
 [2026.12.8]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.7...v2026.12.8

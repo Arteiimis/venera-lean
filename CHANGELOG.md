@@ -33,6 +33,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 - WebView login: progress and title updates no longer rebuild the whole login page.
 - Loading dialogs: cancelling an archive extraction or CBZ import no longer blocks the window and cleans up temporary files.
 - App updates and verification: file hashes and database checks run in background workers instead of freezing the window.
+- Comic details: preview images cropped from a sprite sheet show one page per frame instead of overlapping pages or blank frames.
 
 ## [2026.12.9] - 2026-12-23
 

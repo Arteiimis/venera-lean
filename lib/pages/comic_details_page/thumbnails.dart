@@ -154,7 +154,12 @@ class _ComicThumbnailsState extends State<_ComicThumbnails> {
                               image: CachedImageProvider(
                                 url,
                                 sourceKey: state.widget.sourceKey,
-                                decodeBudget: ImageDecodeBudget.briefCover,
+                                // ImagePart offsets are in source pixels from a
+                                // sprite sheet; decoding at a smaller budget
+                                // would crop neighboring previews.
+                                decodeBudget: part == null
+                                    ? ImageDecodeBudget.briefCover
+                                    : ImageDecodeBudget.original,
                               ),
                               fit: BoxFit.contain,
                               width: double.infinity,

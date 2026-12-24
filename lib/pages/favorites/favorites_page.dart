@@ -140,7 +140,11 @@ class _FavoritesPageState extends State<FavoritesPage> {
             final stack = _controller.stack;
             final hasDetail = stack.isNotEmpty;
             final hidesHeader = !inline && hasDetail && shellCompact;
-            final statusTop = MediaQuery.viewPaddingOf(context).top;
+            final pageIndex = ShellPageScope.maybeIndexOf(context);
+            final chromeHidesHeader =
+                shellCompact &&
+                pageIndex != null &&
+                shell!.chrome.hidesHeaderFor(pageIndex);
             final viewedStack = inline && stack.isEmpty
                 ? <FavoritesLocation>[_controller.inlineSelection]
                 : stack;
@@ -170,8 +174,14 @@ class _FavoritesPageState extends State<FavoritesPage> {
               child: AdaptivePaneScaffold(
                 inline: inline,
                 compactRoot: Padding(
+                  // Hiding the shell top bar for a compact detail lowers
+                  // MediaQuery.padding.top by headerHeight; keep the overview
+                  // at the same offset so it does not jump while covered.
                   padding: EdgeInsets.only(
-                    top: shellCompact ? statusTop + AppLayout.headerHeight : 0,
+                    top: shellCompact
+                        ? MediaQuery.paddingOf(context).top +
+                              (chromeHidesHeader ? AppLayout.headerHeight : 0)
+                        : 0,
                   ),
                   child: ContentLayout(
                     builder: (context, _) => _FavoritesOverview(

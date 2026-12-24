@@ -506,6 +506,123 @@ void main() {
     }
   });
 
+  testWidgets('compact favorites content clears the desktop title bar', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(tester, width: 360);
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(padding: const EdgeInsets.only(top: 36)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: NaviPane(
+              paneItems: [
+                PaneItemEntry(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                ),
+                PaneItemEntry(
+                  label: 'Favorites',
+                  icon: Icons.local_activity_outlined,
+                  activeIcon: Icons.local_activity,
+                ),
+              ],
+              paneActions: const [],
+              pageBuilder: (index) =>
+                  index == 1 ? const FavoritesPage() : const SizedBox(),
+              initialPage: 1,
+              observer: NaviObserver(),
+              navigatorKey: GlobalKey<NavigatorState>(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final barBottom = tester
+          .getBottomLeft(find.byKey(const ValueKey('shell-top-bar')))
+          .dy;
+      final menuTop = tester
+          .getTopLeft(find.byKey(const Key('favorites-overview-menu')))
+          .dy;
+      expect(barBottom, 36 + 52);
+      expect(menuTop, greaterThanOrEqualTo(barBottom));
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
+  testWidgets('compact overview keeps its top offset when a detail opens', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 500,
+      folders: const ['Album'],
+    );
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(padding: const EdgeInsets.only(top: 36)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: NaviPane(
+              paneItems: [
+                PaneItemEntry(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                ),
+                PaneItemEntry(
+                  label: 'Favorites',
+                  icon: Icons.local_activity_outlined,
+                  activeIcon: Icons.local_activity,
+                ),
+              ],
+              paneActions: const [],
+              pageBuilder: (index) =>
+                  index == 1 ? const FavoritesPage() : const SizedBox(),
+              initialPage: 1,
+              observer: NaviObserver(),
+              navigatorKey: GlobalKey<NavigatorState>(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final overviewMenu = find.byKey(const Key('favorites-overview-menu'));
+      final before = tester.getTopLeft(overviewMenu);
+
+      await tester.tap(find.text('Album'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getTopLeft(overviewMenu).dy, before.dy);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(overviewMenu).dy, before.dy);
+
+      await tester.tap(find.byTooltip('Back').hitTestable());
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getTopLeft(overviewMenu).dy, before.dy);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(overviewMenu).dy, before.dy);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
   testWidgets('resizing keeps the folder and exposes back to root', (
     tester,
   ) async {

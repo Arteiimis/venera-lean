@@ -44,6 +44,33 @@ void main() {
       ..addAll(implicitSnapshot);
   });
 
+  testWidgets('shell only exposes background tasks and settings actions', (
+    tester,
+  ) async {
+    appdata.settings['initialPage'] = '0';
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: MainPage()));
+    await tester.pumpAndSettle();
+    for (final width in [1200.0, 360.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Background tasks'), findsOneWidget);
+      expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(find.byTooltip('Customize home'), findsNothing);
+      expect(find.byTooltip('Search'), findsNothing);
+    }
+    await tester.tap(find.byIcon(Icons.explore_outlined).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Background tasks'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byTooltip('Search'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('wide MainPage starts on Home without missing Material', (
     tester,
   ) async {

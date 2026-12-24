@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/pages/categories_page.dart';
-import 'package:venera/pages/search_page.dart';
 import 'package:venera/pages/settings/settings_page.dart';
-import 'package:venera/pages/settings/home_layout_page.dart';
 import 'package:venera/utils/translations.dart';
 import 'package:venera/utils/app_links.dart';
 
@@ -51,7 +49,8 @@ class _MainPageState extends State<MainPage> {
         setAppLinkNavigatorMounted(_navigatorKey?.currentState != null);
       }
     });
-    index = int.tryParse(appdata.settings['initialPage'].toString()) ?? 0;
+    _initialPage =
+        int.tryParse(appdata.settings['initialPage'].toString()) ?? 0;
     super.initState();
   }
 
@@ -71,12 +70,12 @@ class _MainPageState extends State<MainPage> {
     const CategoriesPage(key: PageStorageKey('categories')),
   ];
 
-  var index = 0;
+  late final int _initialPage;
 
   @override
   Widget build(BuildContext context) {
     return NaviPane(
-      initialPage: index,
+      initialPage: _initialPage,
       observer: _observer,
       navigatorKey: _navigatorKey!,
       paneItems: [
@@ -101,11 +100,6 @@ class _MainPageState extends State<MainPage> {
           activeIcon: Icons.category,
         ),
       ],
-      onPageChanged: (i) {
-        setState(() {
-          index = i;
-        });
-      },
       paneActions: [
         PaneActionEntry(
           icon: Icons.task_alt,
@@ -115,22 +109,6 @@ class _MainPageState extends State<MainPage> {
             showBackgroundTasks(context);
           },
         ),
-        if (index == 0)
-          PaneActionEntry(
-            icon: Icons.tune,
-            label: 'Customize home'.tl,
-            onTap: () {
-              to(() => const HomeLayoutPage(), preventDuplicate: true);
-            },
-          ),
-        if (index != 0)
-          PaneActionEntry(
-            icon: Icons.search,
-            label: "Search".tl,
-            onTap: () {
-              to(() => const SearchPage(), preventDuplicate: true);
-            },
-          ),
         PaneActionEntry(
           icon: Icons.settings,
           label: "Settings".tl,

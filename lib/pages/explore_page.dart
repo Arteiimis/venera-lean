@@ -67,11 +67,11 @@ class _ExplorePageState extends State<ExplorePage>
   }
 
   void onNaviItemTapped(int index) {
-    if (index == 2 && pages.isNotEmpty) {
-      int page = controller.index;
-      String currentPageId = pages[page];
-      GlobalState.find<_SingleExplorePageState>(currentPageId).toTop();
-    }
+    if (index != 2 || pages.isEmpty) return;
+    if (naviPane?.currentPage != 2) return;
+    int page = controller.index;
+    String currentPageId = pages[page];
+    GlobalState.find<_SingleExplorePageState>(currentPageId).toTop();
   }
 
   void addPage() {

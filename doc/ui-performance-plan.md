@@ -114,7 +114,7 @@
 **做法。**
 - 用常驻的页面宿主替换按 key 替换：首次访问某 tab 时才构建（懒挂载），之后保留 Element；非当前页用 `Offstage` + `TickerMode(enabled: false)` + `IgnorePointer` 保持状态但不参与布局、绘制和动画。过渡期间只让当前页与离场页可见，用 `AnimatedOpacity`/`FadeTransition` 承载 `AppMotion.standard` 的 200ms 与既有曲线，不动 `AppMotion` token。
 - 注意 `Offstage` 子树若仍响应 `MediaQuery`/全局通知会产生无谓重建：常驻后必须配合 W1.2、W1.7、W1.8、W2.2，让后台页的监听只在可见时工作（`TickerMode`/当前 tab 判断）。
-- 首页根滚动挂 `PageStorageKey`（或自己持有 controller 并在切回时恢复）。合并重复的重建触发：`NaviPaneState.updatePage`、`_NaviMainViewState` 与 `MainPage` 的 `index` 更新目前各触发一次 setState（`MainPage.onPageChanged` 还被 `paneActions` 的 `index == 0` 判断使用，不能直接删除）；目标是一次切页只重建 chrome（顶/底栏、pane actions、指示器），页面内容由常驻宿主按可见性切换，不再随 `index` 重建。
+- 首页根滚动挂 `PageStorageKey`（或自己持有 controller 并在切回时恢复）。合并重复的重建触发：`NaviPaneState.updatePage` 与 `_NaviMainViewState` 目前各触发一次 setState（`MainPage.onPageChanged` 的 `index` 更新已随条件 pane actions 一起删除）；目标是一次切页只重建 chrome（顶/底栏、pane actions、指示器），页面内容由常驻宿主按可见性切换，不再随 `index` 重建。
 - 验证：L1 测试切 tab 后 `FavoritesController`、Explore 数据与 Home 滚动 offset 不变；切页首帧不触发 SQLite 查询；`test/responsive_shell_test.dart` 等现有结构测试保持通过。
 
 #### W1.2 MediaQuery 按 aspect 订阅（Phase 1，S）

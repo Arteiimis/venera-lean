@@ -87,9 +87,14 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
 
   void addDragListener() async {
     if (!mounted) return;
-    var readerMode = context.reader.mode;
+    final readerMode = context.reader.mode;
 
-    if (appdata.settings['quickCollectImage'] == 'Swipe') {
+    if (appdata.settings.getReaderSetting(
+          context.reader.cid,
+          context.reader.type.sourceKey,
+          'quickCollectImage',
+        ) ==
+        'Swipe') {
       if (_imageFavoriteDragListener == null) {
         double distance = 0;
         _imageFavoriteDragListener = _DragListener(
@@ -203,7 +208,15 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     } else {
       _toolbarMounted.value = false;
-      if (!appdata.settings['showSystemStatusBar']) {
+      final showSystemStatusBar = mounted
+          ? appdata.settings.getReaderSetting(
+                  context.reader.cid,
+                  context.reader.type.sourceKey,
+                  'showSystemStatusBar',
+                ) ==
+                true
+          : appdata.settings['showSystemStatusBar'] == true;
+      if (!showSystemStatusBar) {
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
       } else {
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -301,7 +314,12 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
               child: ColoredBox(color: _nightOverlay(context)!),
             ),
           ),
-        if (appdata.settings['showPageNumberInReader'] == true &&
+        if (appdata.settings.getReaderSetting(
+                  context.reader.cid,
+                  context.reader.type.sourceKey,
+                  'showPageNumberInReader',
+                ) ==
+                true &&
             !isOnChapterCommentsPage)
           buildPageInfoText(),
         if (showStatusInfo && !isOnChapterCommentsPage) buildStatusInfo(),

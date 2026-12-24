@@ -291,7 +291,13 @@ mixin _ComicPageActions on State<ComicPage> {
       var downloaded = <int>[];
       final visible = ChapterVisibility.flat(
         comic.chapters!,
-        hideDuplicates: appdata.settings['hideDuplicateChapters'] == true,
+        hideDuplicates:
+            appdata.settings.getReaderSetting(
+              comic.id,
+              comic.sourceKey,
+              'hideDuplicateChapters',
+            ) ==
+            true,
       );
       var localComic = LocalManager().find(comic.id, comic.comicType);
       if (localComic != null) {

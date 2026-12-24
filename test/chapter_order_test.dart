@@ -95,6 +95,33 @@ void main() {
     expect(const ChapterSequence().adjacent(null, 1, forward: true), isNull);
   });
 
+  test('reverse chapter order honors device and comic overrides', () {
+    final snapshot = Map<String, dynamic>.from(
+      jsonDecode(jsonEncode(appdata.toJson())),
+    );
+    try {
+      final settings = appdata.settings;
+      settings['deviceId'] = 'device-chapter-order';
+      settings.resetDeviceReaderSettings();
+      settings['reverseChapterOrder'] = false;
+      settings.setEnabledDeviceSpecificSettings(true);
+      settings.setDeviceReaderSetting('reverseChapterOrder', true);
+      expect(ChapterOrder.forComic('comic', 'source'), ChapterOrder.reverse);
+
+      settings.setEnabledComicSpecificSettings('comic', 'source', true);
+      settings.setReaderSetting(
+        'comic',
+        'source',
+        'reverseChapterOrder',
+        false,
+      );
+      expect(ChapterOrder.forComic('comic', 'source'), ChapterOrder.source);
+      expect(ChapterOrder.forComic('other', 'source'), ChapterOrder.reverse);
+    } finally {
+      appdata.restoreMemorySnapshot(snapshot);
+    }
+  });
+
   testWidgets('chapter menu saves choice per comic and source and reloads it', (
     tester,
   ) async {

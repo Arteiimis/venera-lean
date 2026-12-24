@@ -1,575 +1,157 @@
 part of 'settings_page.dart';
 
-dynamic _readSetting(
-  String key, {
-  String? comicId,
-  String? comicSource,
-  bool useDeviceSettings = false,
-}) {
-  if (comicId != null) {
-    return appdata.settings.getReaderSetting(comicId, comicSource!, key);
-  }
-  if (useDeviceSettings) {
-    return appdata.settings.getDeviceReaderSetting(key);
-  }
-  return appdata.settings[key];
-}
-
-void _writeSetting(
-  String key,
-  dynamic value, {
-  String? comicId,
-  String? comicSource,
-  bool useDeviceSettings = false,
-}) {
-  if (comicId != null) {
-    appdata.settings.setReaderSetting(comicId, comicSource!, key, value);
-  } else if (useDeviceSettings) {
-    appdata.settings.setDeviceReaderSetting(key, value);
-  } else {
-    appdata.settings[key] = value;
-  }
-}
-
-class _SwitchSetting extends StatefulWidget {
-  const _SwitchSetting({
-    required this.title,
-    required this.settingKey,
-    this.onChanged,
-    this.subtitle,
-    this.comicId,
-    this.comicSource,
-    this.useDeviceSettings = false,
-  });
-
-  final String title;
-
-  final String settingKey;
-
-  final VoidCallback? onChanged;
-
-  final String? subtitle;
-
-  final String? comicId;
-
-  final String? comicSource;
-
-  final bool useDeviceSettings;
-
-  @override
-  State<_SwitchSetting> createState() => _SwitchSettingState();
-}
-
-class _SwitchSettingState extends State<_SwitchSetting> {
-  @override
-  Widget build(BuildContext context) {
-    var value = _readSetting(
-      widget.settingKey,
-      comicId: widget.comicId,
-      comicSource: widget.comicSource,
-      useDeviceSettings: widget.useDeviceSettings,
-    );
-
-    assert(value is bool);
-
-    return ListTile(
-      title: Text(widget.title),
-      subtitle: widget.subtitle == null ? null : Text(widget.subtitle!),
-      trailing: Switch(
-        value: value,
-        onChanged: (value) {
-          setState(() {
-            _writeSetting(
-              widget.settingKey,
-              value,
-              comicId: widget.comicId,
-              comicSource: widget.comicSource,
-              useDeviceSettings: widget.useDeviceSettings,
-            );
-          });
-          widget.onChanged?.call();
-          unawaited(appdata.saveData());
-        },
-      ),
-    );
-  }
-}
-
-class SelectSetting extends StatelessWidget {
-  const SelectSetting({
+class MultiPagesFilterPage extends StatelessWidget {
+  const MultiPagesFilterPage({
     super.key,
-    required this.title,
-    required this.settingKey,
-    required this.optionTranslation,
-    this.onChanged,
-    this.help,
-    this.comicId,
-    this.comicSource,
-    this.useDeviceSettings = false,
-  });
-
-  final String title;
-
-  final String settingKey;
-
-  final Map<String, String> optionTranslation;
-
-  final VoidCallback? onChanged;
-
-  final String? help;
-
-  final String? comicId;
-
-  final String? comicSource;
-
-  final bool useDeviceSettings;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < AppLayout.settingSelectInlineMin) {
-            return _DoubleLineSelectSettings(
-              title: title,
-              settingKey: settingKey,
-              optionTranslation: optionTranslation,
-              onChanged: onChanged,
-              help: help,
-              comicId: comicId,
-              comicSource: comicSource,
-              useDeviceSettings: useDeviceSettings,
-            );
-          } else {
-            return _EndSelectorSelectSetting(
-              title: title,
-              settingKey: settingKey,
-              optionTranslation: optionTranslation,
-              onChanged: onChanged,
-              help: help,
-              comicId: comicId,
-              comicSource: comicSource,
-              useDeviceSettings: useDeviceSettings,
-            );
-          }
-        },
-      ),
-    );
-  }
-}
-
-class _SettingTitleWithHelp extends StatelessWidget {
-  const _SettingTitleWithHelp({required this.title, this.help});
-
-  final String title;
-
-  final String? help;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: Text(title)),
-        const SizedBox(width: 4),
-        if (help != null)
-          Button.icon(
-            size: 18,
-            icon: const Icon(Icons.help_outline),
-            onPressed: () {
-              showAppDialog(
-                context: context,
-                builder: (context) {
-                  return ContentDialog(
-                    title: "Help".tl,
-                    content: Text(
-                      help!,
-                    ).paddingHorizontal(16).fixWidth(double.infinity),
-                    actions: [
-                      Button.filled(
-                        onPressed: context.pop,
-                        child: Text("OK".tl),
-                      ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-      ],
-    );
-  }
-}
-
-class _DoubleLineSelectSettings extends StatefulWidget {
-  const _DoubleLineSelectSettings({
-    required this.title,
-    required this.settingKey,
-    required this.optionTranslation,
-    this.onChanged,
-    this.help,
-    this.comicId,
-    this.comicSource,
-    this.useDeviceSettings = false,
-  });
-
-  final String title;
-
-  final String settingKey;
-
-  final Map<String, String> optionTranslation;
-
-  final VoidCallback? onChanged;
-
-  final String? help;
-
-  final String? comicId;
-
-  final String? comicSource;
-
-  final bool useDeviceSettings;
-
-  @override
-  State<_DoubleLineSelectSettings> createState() =>
-      _DoubleLineSelectSettingsState();
-}
-
-class _DoubleLineSelectSettingsState extends State<_DoubleLineSelectSettings> {
-  @override
-  Widget build(BuildContext context) {
-    var value = _readSetting(
-      widget.settingKey,
-      comicId: widget.comicId,
-      comicSource: widget.comicSource,
-      useDeviceSettings: widget.useDeviceSettings,
-    );
-
-    return ListTile(
-      title: _SettingTitleWithHelp(title: widget.title, help: widget.help),
-      subtitle: Text(widget.optionTranslation[value] ?? "None"),
-      trailing: const Icon(Icons.arrow_drop_down),
-      onTap: () {
-        var renderBox = context.findRenderObject() as RenderBox;
-        var offset = renderBox.localToGlobal(Offset.zero);
-        var size = renderBox.size;
-        var rect = offset & size;
-        showMenu(
-          elevation: 3,
-          color: context.brightness == Brightness.light
-              ? const Color(0xFFF6F6F6)
-              : const Color(0xFF1E1E1E),
-          context: context,
-          popUpAnimationStyle: AppMotion.standardStyleFor(context),
-          position: RelativeRect.fromRect(
-            rect,
-            Offset.zero & MediaQuery.of(context).size,
-          ),
-          items: widget.optionTranslation.keys
-              .map(
-                (key) => PopupMenuItem(
-                  value: key,
-                  height: App.isMobile ? 46 : 40,
-                  child: Text(widget.optionTranslation[key]!),
-                ),
-              )
-              .toList(),
-        ).then((value) {
-          if (value != null) {
-            setState(() {
-              _writeSetting(
-                widget.settingKey,
-                value,
-                comicId: widget.comicId,
-                comicSource: widget.comicSource,
-                useDeviceSettings: widget.useDeviceSettings,
-              );
-            });
-            appdata.saveData();
-            widget.onChanged?.call();
-          }
-        });
-      },
-    );
-  }
-}
-
-class _EndSelectorSelectSetting extends StatefulWidget {
-  const _EndSelectorSelectSetting({
-    required this.title,
-    required this.settingKey,
-    required this.optionTranslation,
-    this.onChanged,
-    this.help,
-    this.comicId,
-    this.comicSource,
-    this.useDeviceSettings = false,
-  });
-
-  final String title;
-
-  final String settingKey;
-
-  final Map<String, String> optionTranslation;
-
-  final VoidCallback? onChanged;
-
-  final String? help;
-
-  final String? comicId;
-
-  final String? comicSource;
-
-  final bool useDeviceSettings;
-
-  @override
-  State<_EndSelectorSelectSetting> createState() =>
-      _EndSelectorSelectSettingState();
-}
-
-class _EndSelectorSelectSettingState extends State<_EndSelectorSelectSetting> {
-  @override
-  Widget build(BuildContext context) {
-    var options = widget.optionTranslation;
-    var value = _readSetting(
-      widget.settingKey,
-      comicId: widget.comicId,
-      comicSource: widget.comicSource,
-      useDeviceSettings: widget.useDeviceSettings,
-    );
-    return ListTile(
-      title: _SettingTitleWithHelp(title: widget.title, help: widget.help),
-      trailing: Select(
-        current: options[value],
-        values: options.values.toList(),
-        minWidth: 64,
-        onTap: (index) {
-          setState(() {
-            var value = options.keys.elementAt(index);
-            _writeSetting(
-              widget.settingKey,
-              value,
-              comicId: widget.comicId,
-              comicSource: widget.comicSource,
-              useDeviceSettings: widget.useDeviceSettings,
-            );
-          });
-          appdata.saveData();
-          widget.onChanged?.call();
-        },
-      ),
-    );
-  }
-}
-
-class _SliderSetting extends StatefulWidget {
-  const _SliderSetting({
-    required this.title,
-    required this.settingsIndex,
-    required this.interval,
-    required this.min,
-    required this.max,
-    this.onChanged,
-    this.comicId,
-    this.comicSource,
-    this.useDeviceSettings = false,
-  });
-
-  final String title;
-
-  final String settingsIndex;
-
-  final double interval;
-
-  final double min;
-
-  final double max;
-
-  final VoidCallback? onChanged;
-
-  final String? comicId;
-
-  final String? comicSource;
-
-  final bool useDeviceSettings;
-
-  @override
-  State<_SliderSetting> createState() => _SliderSettingState();
-}
-
-class _SliderSettingState extends State<_SliderSetting> {
-  double? _draft;
-
-  void _commit(double value) {
-    final storedValue = value.toInt() == value ? value.toInt() : value;
-    _writeSetting(
-      widget.settingsIndex,
-      storedValue,
-      comicId: widget.comicId,
-      comicSource: widget.comicSource,
-      useDeviceSettings: widget.useDeviceSettings,
-    );
-    unawaited(appdata.saveData());
-    widget.onChanged?.call();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final stored = _readSetting(
-      widget.settingsIndex,
-      comicId: widget.comicId,
-      comicSource: widget.comicSource,
-      useDeviceSettings: widget.useDeviceSettings,
-    ).toDouble();
-    final value = _draft ?? stored;
-    return ListTile(
-      title: Text(widget.title, softWrap: true, maxLines: 2),
-      trailing: Text(value.toString(), style: ts.s12),
-      subtitle: Slider(
-        value: value,
-        onChanged: (value) {
-          setState(() {
-            _draft = value;
-          });
-        },
-        onChangeEnd: (value) {
-          setState(() {
-            _draft = null;
-          });
-          _commit(value);
-        },
-        divisions: ((widget.max - widget.min) / widget.interval).toInt(),
-        min: widget.min,
-        max: widget.max,
-      ),
-    );
-  }
-}
-
-class _PopupWindowSetting extends StatelessWidget {
-  const _PopupWindowSetting({required this.title, required this.builder});
-
-  final Widget Function() builder;
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(title),
-      trailing: const Icon(Icons.arrow_right),
-      onTap: () {
-        showPopUpWidget(App.rootContext, builder());
-      },
-    );
-  }
-}
-
-class _MultiPagesFilter extends StatefulWidget {
-  const _MultiPagesFilter({
-    required this.title,
+    required this.titleKey,
     required this.settingsIndex,
     required this.pages,
   });
 
-  final String title;
-
+  final String titleKey;
   final String settingsIndex;
-
   final Map<String, String> pages;
 
   @override
-  State<_MultiPagesFilter> createState() => _MultiPagesFilterState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: Appbar(title: Text(titleKey.tl)),
+      body: MultiPagesFilterBody(settingsIndex: settingsIndex, pages: pages),
+    );
+  }
 }
 
-class _MultiPagesFilterState extends State<_MultiPagesFilter> {
+Widget multiPagesFilterPopup({
+  required String titleKey,
+  required String settingsIndex,
+  required Map<String, String> pages,
+}) {
+  return PopUpWidgetScaffold(
+    title: titleKey.tl,
+    body: MultiPagesFilterBody(settingsIndex: settingsIndex, pages: pages),
+  );
+}
+
+class MultiPagesFilterBody extends StatefulWidget {
+  const MultiPagesFilterBody({
+    super.key,
+    required this.settingsIndex,
+    required this.pages,
+  });
+
+  final String settingsIndex;
+  final Map<String, String> pages;
+
+  @override
+  State<MultiPagesFilterBody> createState() => _MultiPagesFilterBodyState();
+}
+
+class _MultiPagesFilterBodyState extends State<MultiPagesFilterBody> {
   late List<String> keys;
+  final _scrollController = ScrollController();
+  var reorderWidgetKey = UniqueKey();
 
   @override
   void initState() {
-    keys = List.from(appdata.settings[widget.settingsIndex]);
-    keys.remove("");
+    final stored = appdata.settings[widget.settingsIndex];
+    keys = [
+      if (stored is List)
+        for (final value in stored)
+          if (value is String && value.isNotEmpty) value,
+    ];
     super.initState();
   }
 
   @override
   void dispose() {
-    scrollController.dispose();
+    _scrollController.dispose();
     super.dispose();
-    Future.microtask(() {
-      updateSetting();
-    });
   }
 
-  var reorderWidgetKey = UniqueKey();
-  var scrollController = ScrollController();
-  final _key = GlobalKey();
+  void _persist() {
+    appdata.settings[widget.settingsIndex] = List<String>.from(keys);
+    unawaited(appdata.saveData());
+  }
 
   @override
   Widget build(BuildContext context) {
-    var tiles = keys.map((e) => buildItem(e)).toList();
-
-    var view = ReorderableBuilder<String>(
-      key: reorderWidgetKey,
-      scrollController: scrollController,
-      longPressDelay: App.isDesktop
-          ? const Duration(milliseconds: 100)
-          : const Duration(milliseconds: 500),
-      dragChildBoxDecoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 5,
-            offset: Offset(0, 2),
-            spreadRadius: 2,
-          ),
-        ],
-      ),
-      onReorder: (reorderFunc) {
-        setState(() {
-          keys = List.from(reorderFunc(keys));
-        });
-      },
-      children: tiles,
-      builder: (children) {
-        return SmoothScrollProvider(
-          controller: scrollController,
-          builder: (context, controller, physics) => GridView(
-            key: _key,
-            controller: controller,
-            physics: physics,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 1,
-              mainAxisExtent: 48,
+    final tiles = [for (final key in keys) buildItem(context, key)];
+    return Column(
+      children: [
+        Expanded(
+          child: ReorderableBuilder<String>(
+            key: reorderWidgetKey,
+            scrollController: _scrollController,
+            longPressDelay: App.isDesktop
+                ? const Duration(milliseconds: 100)
+                : const Duration(milliseconds: 500),
+            dragChildBoxDecoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 5,
+                  offset: Offset(0, 2),
+                  spreadRadius: 2,
+                ),
+              ],
             ),
-            children: children,
+            onReorder: (reorderFunc) {
+              setState(() {
+                keys = List<String>.from(reorderFunc(keys));
+              });
+              _persist();
+            },
+            children: tiles,
+            builder: (children) {
+              return SmoothScrollProvider(
+                controller: _scrollController,
+                builder: (context, controller, physics) {
+                  final textScale =
+                      MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final rowExtent =
+                      56.0 + 32.0 * (textScale - 1).clamp(0.0, 3.0);
+                  return SmoothScrollProvider(
+                    controller: _scrollController,
+                    builder: (context, controller, physics) => GridView(
+                      controller: controller,
+                      physics: physics,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 1,
+                        mainAxisExtent: rowExtent,
+                      ),
+                      children: children,
+                    ),
+                  );
+                },
+              );
+            },
           ),
-        );
-      },
-    );
-
-    return PopUpWidgetScaffold(
-      title: widget.title,
-      tailing: [
+        ),
         if (keys.length < widget.pages.length)
-          TextButton.icon(
-            label: Text("Add".tl),
-            icon: const Icon(Icons.add),
-            onPressed: showAddDialog,
+          Padding(
+            padding: EdgeInsets.fromLTRB(8, 4, 8, 8 + context.padding.bottom),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: showAddDialog,
+                icon: const Icon(Icons.add),
+                label: Text('Add'.tl),
+              ),
+            ),
           ),
       ],
-      body: view,
     );
   }
 
-  Widget buildItem(String key) {
+  Widget buildItem(BuildContext context, String key) {
     Widget removeButton = Padding(
       padding: const EdgeInsets.only(right: 8),
       child: IconButton(
+        tooltip: 'Delete'.tl,
         onPressed: () {
-          setState(() {
-            keys.remove(key);
-          });
+          setState(() => keys.remove(key));
+          _persist();
         },
         icon: const Icon(Icons.delete_outline),
       ),
@@ -586,20 +168,20 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
   }
 
   void showAddDialog() {
-    var canAdd = <String, String>{};
+    final canAdd = <String, String>{};
     widget.pages.forEach((key, value) {
       if (!keys.contains(key)) {
         canAdd[key] = value;
       }
     });
     var selected = <String>[];
-    showAppDialog(
+    showAppDialog<void>(
       context: context,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {
             return ContentDialog(
-              title: "Add".tl,
+              title: 'Add'.tl,
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: canAdd.entries
@@ -624,7 +206,7 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
               actions: [
                 if (selected.length < canAdd.length)
                   TextButton(
-                    child: Text("Select All".tl),
+                    child: Text('Select All'.tl),
                     onPressed: () {
                       setState(() {
                         selected = canAdd.keys.toList();
@@ -633,7 +215,7 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
                   )
                 else
                   TextButton(
-                    child: Text("Deselect All".tl),
+                    child: Text('Deselect All'.tl),
                     onPressed: () {
                       setState(() {
                         selected.clear();
@@ -647,10 +229,11 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
                           this.setState(() {
                             keys.addAll(selected);
                           });
+                          _persist();
                           Navigator.pop(context);
                         }
                       : null,
-                  child: Text("Add".tl),
+                  child: Text('Add'.tl),
                 ),
               ],
             );
@@ -659,70 +242,120 @@ class _MultiPagesFilterState extends State<_MultiPagesFilter> {
       },
     );
   }
-
-  void updateSetting() {
-    appdata.settings[widget.settingsIndex] = keys;
-    appdata.saveData();
-  }
 }
 
-class _CallbackSetting extends StatelessWidget {
-  const _CallbackSetting({
-    required this.title,
-    required this.callback,
-    required this.actionTitle,
-    this.subtitle,
+class BlockingWordsPage extends StatefulWidget {
+  const BlockingWordsPage({
+    super.key,
+    required this.titleKey,
+    required this.settingsKey,
   });
 
-  final String title;
-
-  final String? subtitle;
-
-  final VoidCallback callback;
-
-  final String actionTitle;
+  final String titleKey;
+  final String settingsKey;
 
   @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(title),
-      subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: Button.normal(
-        onPressed: callback,
-        child: Text(actionTitle),
-      ).fixHeight(28),
-      onTap: callback,
-    );
-  }
+  State<BlockingWordsPage> createState() => _BlockingWordsPageState();
 }
 
-class _SettingPartTitle extends StatelessWidget {
-  const _SettingPartTitle({required this.title, required this.icon});
+class _BlockingWordsPageState extends State<BlockingWordsPage> {
+  List<String> get _words {
+    final value = appdata.settings[widget.settingsKey];
+    return value is List ? value.whereType<String>().toList() : <String>[];
+  }
 
-  final String title;
-
-  final IconData icon;
+  void _save() {
+    unawaited(appdata.saveData());
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Container(
-        padding: const EdgeInsets.only(left: 16, top: 16, bottom: 8),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: context.colorScheme.onSurface.withValues(alpha: 0.1),
-            ),
+    final words = _words;
+    return Scaffold(
+      appBar: Appbar(
+        title: Text(widget.titleKey.tl),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: Text('Add'.tl),
+            onPressed: add,
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 24),
-            const SizedBox(width: 8),
-            Text(title, style: ts.s18),
-          ],
+        ],
+      ),
+      body: SmoothScrollProvider(
+        builder: (context, controller, physics) => ListView.builder(
+          controller: controller,
+          physics: physics,
+          padding: EdgeInsets.only(bottom: context.padding.bottom),
+          itemCount: words.length,
+          itemBuilder: (context, index) {
+            return ListTile(
+              title: Text(words[index]),
+              trailing: IconButton(
+                tooltip: 'Delete'.tl,
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  words.removeAt(index);
+                  appdata.settings[widget.settingsKey] = words;
+                  _save();
+                  setState(() {});
+                },
+              ),
+            );
+          },
         ),
       ),
+    );
+  }
+
+  void add() {
+    showAppDialog<void>(
+      context: App.rootContext,
+      builder: (context) {
+        final controller = TextEditingController();
+        String? error;
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return ContentDialog(
+              title: 'Add keyword'.tl,
+              content: TextField(
+                controller: controller,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  label: Text('Keyword'.tl),
+                  errorText: error,
+                ),
+                onChanged: (s) {
+                  if (error != null) {
+                    setState(() {
+                      error = null;
+                    });
+                  }
+                },
+              ).paddingHorizontal(12),
+              actions: [
+                Button.filled(
+                  onPressed: () {
+                    final words = _words;
+                    if (words.contains(controller.text)) {
+                      setState(() {
+                        error = 'Keyword already exists'.tl;
+                      });
+                      return;
+                    }
+                    words.add(controller.text);
+                    appdata.settings[widget.settingsKey] = words;
+                    _save();
+                    this.setState(() {});
+                    context.pop();
+                  },
+                  child: Text('Add'.tl),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }

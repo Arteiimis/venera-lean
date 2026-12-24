@@ -1,87 +1,137 @@
 part of 'settings_page.dart';
 
-class DebugPage extends StatefulWidget {
-  const DebugPage({super.key});
+class AdvancedSettings extends StatelessWidget {
+  const AdvancedSettings({super.key});
 
-  @override
-  State<DebugPage> createState() => DebugPageState();
-}
-
-class DebugPageState extends State<DebugPage> {
-  final controller = TextEditingController();
-
-  var result = "";
+  Future<void> _restoreDefaults(BuildContext context) async {
+    final confirmed = await confirmSettingAction(
+      context: context,
+      title: 'Restore default settings'.tl,
+      content:
+          'All app preferences will be reset to defaults on this device. Accounts, sources, favorites, history, block lists, page lists and per-comic overrides are kept.'
+              .tl,
+      confirmText: 'Restore',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    appdata.settings.resetKeys(SettingsRegistry.resettableSettingKeys);
+    appdata.settings.resetDeviceReaderSettings();
+    await appdata.saveData();
+    JsEngine().resetDio();
+    App.forceRebuildTree();
+    if (context.mounted) {
+      context.showMessage(message: 'Settings restored'.tl);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
-      slivers: [
-        SliverAppbar(title: Text("Debug".tl)),
-        _CallbackSetting(
-          title: "Reload Configs".tl,
-          actionTitle: "Reload".tl,
-          callback: () {
-            ComicSourceManager().reload();
-          },
-        ).toSliver(),
-        _CallbackSetting(
-          title: "Open Log".tl,
-          callback: () {
-            context.to(() => const LogsPage());
-          },
-          actionTitle: 'Open'.tl,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Ignore Certificate Errors".tl,
-          settingKey: "ignoreBadCertificate",
-        ).toSliver(),
-        SliverToBoxAdapter(
+    final category = SettingsRegistry.categoryById['advanced']!;
+    final builders = <String, SettingsEntryBuilder>{
+      'advanced.reloadConfigs': (context, entry) => SettingsActionTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        actionLabel: 'Reload',
+        onAction: () => ComicSourceManager().reload(),
+      ),
+      'advanced.logs': (context, entry) => SettingsNavigationTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        onTap: () => openSettingsSubpage(
+          context,
+          'advanced.logs',
+          (_) => const LogsPage(),
+        ),
+      ),
+      'advanced.jsEvaluator': (context, entry) => SettingsNavigationTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        onTap: () => openSettingsSubpage(
+          context,
+          'advanced.jsEvaluator',
+          (_) => const JsEvaluatorPage(),
+        ),
+      ),
+      'advanced.restoreDefaults': (context, entry) => SettingsActionTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        actionLabel: 'Restore',
+        destructive: true,
+        onAction: () => _restoreDefaults(context),
+      ),
+    };
+    return SettingsCategoryView(category: category, builders: builders);
+  }
+}
+
+class JsEvaluatorPage extends StatefulWidget {
+  const JsEvaluatorPage({super.key});
+
+  @override
+  State<JsEvaluatorPage> createState() => _JsEvaluatorPageState();
+}
+
+class _JsEvaluatorPageState extends State<JsEvaluatorPage> {
+  final controller = TextEditingController();
+
+  var result = '';
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void _run() {
+    try {
+      var res = JsEngine().runCode(controller.text, '<debug>');
+      setState(() {
+        result = res.toString();
+      });
+    } catch (e) {
+      setState(() {
+        result = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: Appbar(title: Text('JS Evaluator'.tl)),
+      body: SmoothScrollProvider(
+        builder: (context, scrollController, physics) => SingleChildScrollView(
+          controller: scrollController,
+          physics: physics,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 8),
-              const Text(
-                "JS Evaluator",
-                style: TextStyle(fontSize: 16),
-              ).toAlign(Alignment.centerLeft).paddingLeft(16),
               Container(
-                width: double.infinity,
                 height: 200,
-                margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: TextField(
                   controller: controller,
                   maxLines: null,
                   expands: true,
                   textAlign: TextAlign.start,
                   textAlignVertical: TextAlignVertical.top,
-                  decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    contentPadding: const EdgeInsets.all(8),
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.all(8),
                   ),
                 ),
               ),
               TextButton(
-                onPressed: () {
-                  try {
-                    var res = JsEngine().runCode(controller.text, "<debug>");
-                    setState(() {
-                      result = res.toString();
-                    });
-                  } catch (e) {
-                    setState(() {
-                      result = e.toString();
-                    });
-                  }
-                },
-                child: const Text("Run"),
+                onPressed: _run,
+                child: Text('Run'.tl),
               ).toAlign(Alignment.centerRight).paddingRight(16),
-              const Text(
-                "Result",
+              Text(
+                'Result'.tl,
                 style: TextStyle(fontSize: 16),
               ).toAlign(Alignment.centerLeft).paddingLeft(16),
               Container(
-                width: double.infinity,
                 height: 200,
-                margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 decoration: BoxDecoration(
                   border: Border.all(color: context.colorScheme.outline),
                   borderRadius: BorderRadius.circular(4),
@@ -91,14 +141,14 @@ class DebugPageState extends State<DebugPage> {
                       SingleChildScrollView(
                         controller: controller,
                         physics: physics,
-                        child: Text(result).paddingAll(4),
+                        child: SelectableText(result).paddingAll(4),
                       ),
                 ),
               ),
             ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

@@ -81,10 +81,10 @@ class _ImageFavoritesPhotoViewState extends State<ImageFavoritesPhotoView> {
   void _updatePrefetch() {
     if (_disposed || images.isEmpty) return;
     final preload =
-        ((appdata.settings['preloadImageCount'] as num?)?.toInt() ?? 2).clamp(
-          1,
-          4,
-        );
+        ((appdata.settings.getDeviceReaderSetting('preloadImageCount') as num?)
+                    ?.toInt() ??
+                2)
+            .clamp(1, 4);
     final windowKeys = <String>{};
     final requests = <ReaderPrefetchRequest>[];
     final first = (currentPage - preload).clamp(0, images.length - 1);

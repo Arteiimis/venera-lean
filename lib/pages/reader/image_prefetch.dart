@@ -254,7 +254,7 @@ class _ReaderPagePrefetcher {
     final images = reader.images;
     if (_disposed || images == null) return;
     final preload =
-        (appdata.settings['preloadImageCount'] as num?)?.toInt() ?? 0;
+        (reader.readerSetting('preloadImageCount') as num?)?.toInt() ?? 0;
     final max = maxPage();
     final windowKeys = <String>{};
     for (var page = center - preload; page <= center + preload; page++) {

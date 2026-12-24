@@ -90,7 +90,13 @@ class _NormalComicChaptersState extends State<_NormalComicChapters> {
       state.widget.id,
       state.widget.sourceKey,
     );
-    final hideDuplicates = appdata.settings['hideDuplicateChapters'] == true;
+    final hideDuplicates =
+        appdata.settings.getReaderSetting(
+          state.widget.id,
+          state.widget.sourceKey,
+          'hideDuplicateChapters',
+        ) ==
+        true;
     final readEpisode = history?.readEpisode;
     final key = (
       chapters,
@@ -300,7 +306,13 @@ class _GroupedComicChaptersState extends State<_GroupedComicChapters>
       state.widget.id,
       state.widget.sourceKey,
     );
-    final hideDuplicates = appdata.settings['hideDuplicateChapters'] == true;
+    final hideDuplicates =
+        appdata.settings.getReaderSetting(
+          state.widget.id,
+          state.widget.sourceKey,
+          'hideDuplicateChapters',
+        ) ==
+        true;
     final readEpisode = history?.readEpisode;
     final key = (
       chapters,

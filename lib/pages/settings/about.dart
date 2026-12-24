@@ -1,18 +1,61 @@
 part of 'settings_page.dart';
 
-class AboutSettings extends StatefulWidget {
+class AboutSettings extends StatelessWidget {
   const AboutSettings({super.key});
 
   @override
-  State<AboutSettings> createState() => _AboutSettingsState();
-}
-
-class _AboutSettingsState extends State<AboutSettings> {
-  @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
-      slivers: [
-        SliverAppbar(title: Text("About".tl)),
+    final category = SettingsRegistry.categoryById['about']!;
+    final builders = <String, SettingsEntryBuilder>{
+      'about.checkUpdate': (context, entry) => ListenableBuilder(
+        listenable: BackgroundTasks.instance,
+        builder: (context, _) {
+          final task = BackgroundTasks.instance.latest('app-update-check');
+          final hasUpdate =
+              task?.status == BackgroundTaskStatus.completed &&
+              task?.onOpenResult != null;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SettingsActionTile(
+                title: entry.titleKey.tl,
+                subtitle: hasUpdate ? 'New version available'.tl : null,
+                actionLabel: task?.isRunning == true
+                    ? 'Checking'
+                    : hasUpdate
+                    ? 'View update'
+                    : 'Check',
+                onAction: hasUpdate
+                    ? task!.onOpenResult!
+                    : () => checkUpdateUi(),
+              ),
+              if (!hasUpdate)
+                const TaskStatusText(
+                  taskKey: 'app-update-check',
+                ).paddingHorizontal(16),
+            ],
+          );
+        },
+      ),
+      'about.checkUpdateOnStart': (context, entry) => SettingsSwitchTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        binding: _entryBinding(entry),
+      ),
+      'about.projectNotice': (context, entry) => SettingsNavigationTile(
+        title: entry.titleKey.tl,
+        icon: Icons.info_outline,
+        onTap: () => showProjectNotice(context),
+      ),
+      'about.github': (context, entry) => SettingsNavigationTile(
+        title: entry.titleKey.tl,
+        onTap: () => launchUrlString(appUpdateRepoUrl),
+      ),
+    };
+    return SettingsCategoryView(
+      category: category,
+      builders: builders,
+      leadingSlivers: [
         SizedBox(
           height: 112,
           width: double.infinity,
@@ -25,67 +68,26 @@ class _AboutSettingsState extends State<AboutSettings> {
               ),
               clipBehavior: Clip.antiAlias,
               child: const Image(
-                image: AssetImage("assets/app_icon.png"),
+                image: AssetImage('assets/app_icon.png'),
                 filterQuality: FilterQuality.medium,
               ),
             ),
           ),
         ).paddingTop(16).toSliver(),
-        Column(
-          children: [
-            const SizedBox(height: 8),
-            Text("V${App.version}", style: const TextStyle(fontSize: 16)),
-            Text(
-              "Venera Lean is a free and open-source comic reader.".tl,
-              textAlign: TextAlign.center,
-              style: ts.secondary(context),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ).paddingHorizontal(24).toSliver(),
-        ListenableBuilder(
-          listenable: BackgroundTasks.instance,
-          builder: (context, _) {
-            final task = BackgroundTasks.instance.latest('app-update-check');
-            final hasUpdate =
-                task?.status == BackgroundTaskStatus.completed &&
-                task?.onOpenResult != null;
-            return ListTile(
-              title: Text("Check for updates".tl),
-              subtitle: hasUpdate
-                  ? Text('New version available'.tl)
-                  : const TaskStatusText(taskKey: 'app-update-check'),
-              trailing: Button.filled(
-                onPressed: hasUpdate
-                    ? task!.onOpenResult!
-                    : () => checkUpdateUi(),
-                child: Text(
-                  task?.isRunning == true
-                      ? "Checking".tl
-                      : hasUpdate
-                      ? "View update".tl
-                      : "Check".tl,
-                ),
-              ).fixHeight(32),
-            );
-          },
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Check for updates on startup".tl,
-          settingKey: "checkUpdateOnStart",
-        ).toSliver(),
-        ListTile(
-          title: Text('Project notice'.tl),
-          leading: const Icon(Icons.info_outline),
-          onTap: () => showProjectNotice(context),
-        ).toSliver(),
-        ListTile(
-          title: const Text("GitHub"),
-          trailing: const Icon(Icons.open_in_new),
-          onTap: () {
-            launchUrlString(appUpdateRepoUrl);
-          },
-        ).toSliver(),
+        SliverToBoxAdapter(
+          child: Column(
+            children: [
+              const SizedBox(height: 8),
+              Text("V${App.version}", style: const TextStyle(fontSize: 16)),
+              Text(
+                'Venera Lean is a free and open-source comic reader.'.tl,
+                textAlign: TextAlign.center,
+                style: ts.secondary(context),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ).paddingHorizontal(24),
+        ),
       ],
     );
   }

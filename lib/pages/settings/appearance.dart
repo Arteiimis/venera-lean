@@ -1,14 +1,9 @@
 part of 'settings_page.dart';
 
-class AppearanceSettings extends StatefulWidget {
+class AppearanceSettings extends StatelessWidget {
   const AppearanceSettings({super.key});
 
-  @override
-  State<AppearanceSettings> createState() => _AppearanceSettingsState();
-}
-
-class _AppearanceSettingsState extends State<AppearanceSettings> {
-  Future<void> editColor() async {
+  Future<void> _editColor(BuildContext context) async {
     final color = await showAppDialog<Color>(
       context: context,
       builder: (_) => ThemeColorDialog(
@@ -18,81 +13,101 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
         ),
       ),
     );
-    if (color == null || !mounted) return;
+    if (color == null) return;
     appdata.settings['customThemeColor'] = color.toARGB32();
     appdata.settings['color'] = 'custom';
     await appdata.saveData();
-    if (!mounted) return;
-    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
-      slivers: [
-        SliverAppbar(title: Text("Appearance".tl)),
-        ListTile(
-          leading: const Icon(Icons.dashboard_customize_outlined),
-          title: Text('Customize home'.tl),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.to(() => const HomeLayoutPage()),
-        ).toSliver(),
-        SelectSetting(
-          title: "Theme Mode".tl,
-          settingKey: "theme_mode",
-          optionTranslation: {
-            "system": "System".tl,
-            "light": "Light".tl,
-            "dark": "Dark".tl,
-          },
-        ).toSliver(),
-        SelectSetting(
-          title: "Theme Color".tl,
-          settingKey: "color",
-          optionTranslation: {
-            "system": "System".tl,
-            "red": "Red".tl,
-            "pink": "Pink".tl,
-            "purple": "Purple".tl,
-            "green": "Green".tl,
-            "orange": "Orange".tl,
-            "blue": "Blue".tl,
-            "deepPurple": "Deep purple".tl,
-            "indigo": "Indigo".tl,
-            "lightBlue": "Light blue".tl,
-            "cyan": "Cyan".tl,
-            "teal": "Teal".tl,
-            "lightGreen": "Light green".tl,
-            "lime": "Lime".tl,
-            "yellow": "Yellow".tl,
-            "amber": "Amber".tl,
-            "deepOrange": "Deep orange".tl,
-            "brown": "Brown".tl,
-            "blueGrey": "Blue grey".tl,
-            "custom": "Custom".tl,
-          },
-          onChanged: () {
-            setState(() {});
-          },
-        ).toSliver(),
-        ListTile(
-          leading: CircleAvatar(
-            radius: 14,
-            backgroundColor: resolveThemeColor(
+    final category = SettingsRegistry.categoryById['appearance']!;
+    final builders = <String, SettingsEntryBuilder>{
+      'appearance.themeMode': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'appearance.themeColor': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'appearance.customThemeColor': (context, entry) {
+        return ListenableBuilder(
+          listenable: appdata.settings.listenKeys([
+            'color',
+            'customThemeColor',
+          ]),
+          builder: (context, _) {
+            final color = resolveThemeColor(
               'custom',
               appdata.settings['customThemeColor'],
-            ),
+            );
+            return ListTile(
+              leading: CircleAvatar(radius: 14, backgroundColor: color),
+              title: Text(entry.titleKey.tl),
+              subtitle: Text(themeColorHex(color)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _editColor(context),
+            );
+          },
+        );
+      },
+      'appearance.homeLayout': (context, entry) => SettingsNavigationTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        onTap: () => openSettingsSubpage(
+          context,
+          'appearance.homeLayout',
+          (_) => const HomeLayoutPage(),
+        ),
+      ),
+      'appearance.initialPage': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'appearance.comicDisplayMode': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'appearance.comicTileScale': (context, entry) => SettingsSliderTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+        min: 0.5,
+        max: 1.5,
+        interval: 0.05,
+      ),
+      'appearance.comicListDisplayMode': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'appearance.favoriteStatusOnTile': (context, entry) => SettingsSwitchTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+      ),
+      'appearance.onlineFavoriteStatusOnTile': (context, entry) =>
+          SettingsSwitchTile(
+            title: entry.titleKey.tl,
+            binding: _entryBinding(entry),
           ),
-          title: Text('Custom theme color'.tl),
-          subtitle: Text(
-            themeColorHex(
-              resolveThemeColor('custom', appdata.settings['customThemeColor']),
-            ),
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: editColor,
-        ).toSliver(),
-      ],
-    );
+      'appearance.historyStatusOnTile': (context, entry) => SettingsSwitchTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry),
+      ),
+      'appearance.language': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry, onChanged: App.forceRebuildTree),
+        options: _entryOptions(entry),
+      ),
+      'appearance.convertTraditional': (context, entry) => SettingsSwitchTile(
+        title: entry.titleKey.tl,
+        binding: _entryBinding(entry, onChanged: App.forceRebuildTree),
+      ),
+    };
+    return SettingsCategoryView(category: category, builders: builders);
   }
 }

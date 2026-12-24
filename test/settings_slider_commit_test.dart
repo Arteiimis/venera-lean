@@ -45,7 +45,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: App.rootNavigatorKey,
-        home: const SettingsPage(),
+        home: const SettingsPage(initialCategory: 'appearance'),
       ),
     );
     await tester.pumpAndSettle();

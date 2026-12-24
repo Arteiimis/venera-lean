@@ -745,6 +745,7 @@ class Settings with ChangeNotifier {
   Settings._create();
 
   final Map<String, _SettingsKeyNotifier> _keyNotifiers = {};
+  final Map<String, Listenable> _mergedListenables = {};
   final Set<String> _changedKeys = <String>{};
   int _changeVersion = 0;
 
@@ -753,8 +754,13 @@ class Settings with ChangeNotifier {
 
   ValueListenable<T> listen<T>(String key) => _KeyListenable<T>(this, key);
 
-  Listenable listenKeys(Iterable<String> keys) =>
-      Listenable.merge([for (final key in keys.toSet()) _keyNotifier(key)]);
+  Listenable listenKeys(Iterable<String> keys) {
+    final sorted = keys.toSet().toList()..sort();
+    return _mergedListenables.putIfAbsent(
+      sorted.join('\u0000'),
+      () => Listenable.merge([for (final key in sorted) _keyNotifier(key)]),
+    );
+  }
 
   void _notifyKeyChanged(String key) {
     _keyNotifiers[key]?.notifyListeners();
@@ -779,7 +785,7 @@ class Settings with ChangeNotifier {
     notifyListeners();
   }
 
-  final _data = <String, dynamic>{
+  static final Map<String, dynamic> _defaults = <String, dynamic>{
     'comicDisplayMode': 'detailed',
     'homeLayout': <String, dynamic>{},
     'comicTileScale': 1.00,
@@ -871,6 +877,44 @@ class Settings with ChangeNotifier {
     'hideDuplicateChapters': true,
   };
 
+  final Map<String, dynamic> _data =
+      _cloneSettingValue(_defaults) as Map<String, dynamic>;
+
+  static bool hasDefault(String key) => _defaults.containsKey(key);
+
+  static Object? defaultValueFor(String key) {
+    return _cloneSettingValue(_defaults[key]);
+  }
+
+  static bool isDefaultValueFor(String key, Object? value) {
+    return _settingsValueEquals(_defaults[key], value);
+  }
+
+  static Object? _cloneSettingValue(Object? value) {
+    if (value is Map) {
+      return <String, dynamic>{
+        for (final entry in value.entries)
+          entry.key.toString(): _cloneSettingValue(entry.value),
+      };
+    }
+    if (value is List) {
+      return [for (final item in value) _cloneSettingValue(item)];
+    }
+    return value;
+  }
+
+  void resetKey(String key) {
+    if (hasDefault(key)) {
+      this[key] = defaultValueFor(key);
+    }
+  }
+
+  void resetKeys(Iterable<String> keys) {
+    for (final key in keys) {
+      resetKey(key);
+    }
+  }
+
   dynamic operator [](String key) {
     return _data[key];
   }
@@ -950,6 +994,45 @@ class Settings with ChangeNotifier {
     notifyListeners();
   }
 
+  bool _hasScopedOverride(
+    String containerKey,
+    String scopeKey,
+    String settingKey,
+  ) {
+    final scoped = _data[containerKey]?[scopeKey];
+    return scoped is Map && scoped.containsKey(settingKey);
+  }
+
+  bool hasComicReaderOverride(String comicId, String sourceKey, String key) =>
+      _hasScopedOverride('comicSpecificSettings', "$comicId@$sourceKey", key);
+
+  void _removeScopedSetting(
+    String containerKey,
+    String scopeKey,
+    String settingKey, {
+    bool dropEmptyScope = true,
+  }) {
+    final existing = _data[containerKey];
+    if (existing is! Map) return;
+    final rawScoped = existing[scopeKey];
+    if (rawScoped is! Map || !rawScoped.containsKey(settingKey)) return;
+    final container = Map<String, dynamic>.from(existing);
+    final scoped = Map<String, dynamic>.from(rawScoped)..remove(settingKey);
+    if (scoped.isEmpty && dropEmptyScope) {
+      container.remove(scopeKey);
+    } else {
+      container[scopeKey] = scoped;
+    }
+    _data[containerKey] = container;
+    _recordChange(containerKey);
+    _notifyKeyChanged(containerKey);
+    notifyListeners();
+  }
+
+  void removeReaderSetting(String comicId, String sourceKey, String key) {
+    _removeScopedSetting('comicSpecificSettings', "$comicId@$sourceKey", key);
+  }
+
   void resetComicReaderSettings(String key) {
     if ((_data['comicSpecificSettings'] as Map).remove(key) != null) {
       _recordChange('comicSpecificSettings');
@@ -1002,6 +1085,23 @@ class Settings with ChangeNotifier {
     }
     if (previousDeviceId != deviceId) _notifyKeyChanged('deviceId');
     notifyListeners();
+  }
+
+  bool hasDeviceReaderOverride(String key) {
+    final deviceId = _data['deviceId'] as String;
+    if (deviceId.isEmpty) return false;
+    return _hasScopedOverride('deviceSpecificSettings', deviceId, key);
+  }
+
+  void removeDeviceReaderSetting(String key) {
+    final deviceId = _data['deviceId'] as String;
+    if (deviceId.isEmpty) return;
+    _removeScopedSetting(
+      'deviceSpecificSettings',
+      deviceId,
+      key,
+      dropEmptyScope: false,
+    );
   }
 
   void resetDeviceReaderSettings() {

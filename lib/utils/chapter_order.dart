@@ -17,7 +17,14 @@ enum ChapterOrder {
     return values.firstWhere(
       (order) => order.name == value,
       orElse: () =>
-          appdata.settings['reverseChapterOrder'] == true ? reverse : source,
+          appdata.settings.getReaderSetting(
+                id,
+                sourceKey,
+                'reverseChapterOrder',
+              ) ==
+              true
+          ? reverse
+          : source,
     );
   }
 

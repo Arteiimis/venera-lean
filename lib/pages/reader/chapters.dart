@@ -20,7 +20,7 @@ class _ChapterEntry {
 Object _chapterListKey(_ReaderState reader) => (
   reader.widget.chapters,
   reader.chapterOrder,
-  appdata.settings['hideDuplicateChapters'] == true,
+  reader.readerSetting('hideDuplicateChapters') == true,
   appdata.settings['convertTraditionalToSimplified'] == true,
 );
 
@@ -49,7 +49,8 @@ class _ChaptersViewState extends State<_ChaptersView> {
     final visible = widget.reader.chapterOrder.apply(
       ChapterVisibility.flat(
         chapters,
-        hideDuplicates: appdata.settings['hideDuplicateChapters'] == true,
+        hideDuplicates:
+            widget.reader.readerSetting('hideDuplicateChapters') == true,
       ),
       titles,
     );
@@ -194,7 +195,8 @@ class _GroupedChaptersViewState extends State<_GroupedChaptersView>
     final groupNames = chapters.groups.toList();
     final visibleGroups = ChapterVisibility.grouped(
       chapters,
-      hideDuplicates: appdata.settings['hideDuplicateChapters'] == true,
+      hideDuplicates:
+          widget.reader.readerSetting('hideDuplicateChapters') == true,
     );
     final groups = <List<_ChapterEntry>>[];
     final starts = <int>[];

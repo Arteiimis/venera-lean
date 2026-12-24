@@ -152,6 +152,9 @@ class _ReaderState extends State<Reader>
     _overlayEntry?.markNeedsBuild();
   }
 
+  dynamic readerSetting(String key) =>
+      appdata.settings.getReaderSetting(cid, type.sourceKey, key);
+
   bool get waterfallEnabled =>
       mode == ReaderMode.continuousTopToBottom &&
       appdata.settings.getReaderSetting(

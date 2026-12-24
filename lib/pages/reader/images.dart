@@ -685,7 +685,8 @@ class _GalleryModeState extends State<_GalleryMode>
 
   @override
   void handleDoubleTap(Offset location) {
-    if (appdata.settings['quickCollectImage'] == 'DoubleTap') {
+    final quickCollect = reader.readerSetting('quickCollectImage');
+    if (quickCollect == 'DoubleTap') {
       context.readerScaffold.addImageFavorite();
       return;
     }
@@ -727,7 +728,8 @@ class _GalleryModeState extends State<_GalleryMode>
 
   @override
   void handleLongPressDown(Offset location) {
-    if (!appdata.settings['enableLongPressToZoom'] || fingers != 1) {
+    if (!(reader.readerSetting('enableLongPressToZoom') == true) ||
+        fingers != 1) {
       return;
     }
     final photoViewController = photoViewControllers[reader.page];
@@ -1562,7 +1564,7 @@ class _ContinuousModeState extends State<_ContinuousMode>
 
   @override
   void handleDoubleTap(Offset location) {
-    if (appdata.settings['quickCollectImage'] == 'DoubleTap') {
+    if (reader.readerSetting('quickCollectImage') == 'DoubleTap') {
       context.readerScaffold.addImageFavorite();
       return;
     }
@@ -1588,7 +1590,8 @@ class _ContinuousModeState extends State<_ContinuousMode>
 
   @override
   void handleLongPressDown(Offset location) {
-    if (!appdata.settings['enableLongPressToZoom'] || delayedIsScrolling) {
+    if (!(reader.readerSetting('enableLongPressToZoom') == true) ||
+        delayedIsScrolling) {
       return;
     }
     final initial = photoViewController.getInitialScale?.call();
@@ -1706,7 +1709,7 @@ Future<Uint8List?> _loadImageBytes(
 }
 
 Offset _longPressZoomOffset(_ReaderState reader, Offset location) {
-  if (appdata.settings['longPressZoomPosition'] == 'center') {
+  if (reader.readerSetting('longPressZoomPosition') == 'center') {
     return Offset.zero;
   }
   var size = reader.size;

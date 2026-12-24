@@ -1,86 +1,90 @@
 part of 'settings_page.dart';
 
-class LocalFavoritesSettings extends StatefulWidget {
-  const LocalFavoritesSettings({super.key});
+class FavoritesSettings extends StatelessWidget {
+  const FavoritesSettings({super.key});
 
-  @override
-  State<LocalFavoritesSettings> createState() => _LocalFavoritesSettingsState();
-}
+  Future<void> _deleteInvalid(BuildContext context) async {
+    final confirmed = await confirmSettingAction(
+      context: context,
+      title: 'Delete all unavailable local favorite items'.tl,
+      content: 'Delete all unavailable local favorite items'.tl,
+      confirmText: 'Delete',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    final controller = showLoadingDialog(
+      context,
+      allowCancel: false,
+      allowBackground: true,
+      message: 'Delete all unavailable local favorite items'.tl,
+    );
+    try {
+      final count = await LocalFavoritesManager().removeInvalid();
+      final message = 'Deleted @a favorite items'.tlParams({'a': count});
+      controller.setMessage(message);
+      if (context.mounted) context.showMessage(message: message);
+    } catch (error) {
+      controller.fail(error);
+      if (context.mounted) {
+        context.showMessage(message: error.toString());
+      }
+    } finally {
+      controller.close();
+    }
+  }
 
-class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
   @override
   Widget build(BuildContext context) {
-    return SmoothCustomScrollView(
-      slivers: [
-        SliverAppbar(title: Text("Local Favorites".tl)),
-        _SwitchSetting(
-          title: "Show local favorites before network favorites".tl,
-          settingKey: "localFavoritesFirst",
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Auto close favorite panel after operation".tl,
-          settingKey: "autoCloseFavoritePanel",
-        ).toSliver(),
-        SelectSetting(
-          title: "Add new favorite to".tl,
-          settingKey: "newFavoriteAddTo",
-          optionTranslation: {"start": "Start".tl, "end": "End".tl},
-        ).toSliver(),
-        SelectSetting(
-          title: "Move favorite after reading".tl,
-          settingKey: "moveFavoriteAfterRead",
-          optionTranslation: {
-            "none": "None".tl,
-            "end": "End".tl,
-            "start": "Start".tl,
-          },
-        ).toSliver(),
-        SelectSetting(
-          title: "Quick Favorite".tl,
-          settingKey: "quickFavorite",
-          help:
-              "Long press on the favorite button to quickly add to this folder"
-                  .tl,
-          optionTranslation: {
-            for (var e in LocalFavoritesManager().folderNames) e: e,
-          },
-        ).toSliver(),
-        _CallbackSetting(
-          title: "Delete all unavailable local favorite items".tl,
-          callback: () async {
-            final controller = showLoadingDialog(
-              context,
-              allowCancel: false,
-              allowBackground: true,
-              message: 'Delete all unavailable local favorite items'.tl,
-            );
-            try {
-              final count = await LocalFavoritesManager().removeInvalid();
-              final message = "Deleted @a favorite items".tlParams({
-                'a': count,
-              });
-              controller.setMessage(message);
-              if (context.mounted) context.showMessage(message: message);
-            } catch (error) {
-              controller.fail(error);
-              if (context.mounted) {
-                context.showMessage(message: error.toString());
-              }
-            } finally {
-              controller.close();
-            }
-          },
-          actionTitle: 'Delete'.tl,
-        ).toSliver(),
-        SelectSetting(
-          title: "Click favorite".tl,
-          settingKey: "onClickFavorite",
-          optionTranslation: {
-            "viewDetail": "View Detail".tl,
-            "read": "Read".tl,
-          },
-        ).toSliver(),
-      ],
-    );
+    final category = SettingsRegistry.categoryById['favorites']!;
+    final builders = <String, SettingsEntryBuilder>{
+      'favorites.localFirst': (context, entry) => SettingsSwitchTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        binding: _entryBinding(entry),
+      ),
+      'favorites.autoClosePanel': (context, entry) => SettingsSwitchTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        binding: _entryBinding(entry),
+      ),
+      'favorites.newFavoriteAddTo': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'favorites.moveAfterRead': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'favorites.quickFavorite': (context, entry) {
+        final folders = LocalFavoritesManager().folderNames;
+        return SettingsSelectTile(
+          title: entry.titleKey.tl,
+          subtitle: entry.subtitleKey?.tl,
+          help: entry.helpKey?.tl,
+          binding: _entryBinding(entry),
+          options: [for (final name in folders) SettingOption(name, name)],
+          enabled: folders.isNotEmpty,
+          disabledReason: folders.isEmpty ? 'No favorite folders' : null,
+        );
+      },
+      'favorites.onClick': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        binding: _entryBinding(entry),
+        options: _entryOptions(entry),
+      ),
+      'favorites.deleteInvalid': (context, entry) => SettingsActionTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        actionLabel: 'Delete',
+        destructive: true,
+        onAction: () => _deleteInvalid(context),
+      ),
+    };
+    return SettingsCategoryView(category: category, builders: builders);
   }
 }

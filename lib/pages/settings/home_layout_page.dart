@@ -67,36 +67,6 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
     await _save(layout);
   }
 
-  void _settings() {
-    showAppDialog<void>(
-      context: context,
-      builder: (context) => ContentDialog(
-        title: 'Home settings'.tl,
-        content: ListenableBuilder(
-          listenable: appdata.settings,
-          builder: (context, _) {
-            final layout = HomeLayout.fromJson(appdata.settings['homeLayout']);
-            return SwitchListTile(
-              title: Text('Compact home'.tl),
-              subtitle: Text('Reduce control height and spacing'.tl),
-              value: layout.compact,
-              onChanged: (value) {
-                layout.compact = value;
-                _save(layout);
-              },
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('OK'.tl),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: appdata.settings,
@@ -112,11 +82,6 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
               onPressed: _addFolder,
             ),
             IconButton(
-              tooltip: 'Home settings'.tl,
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: _settings,
-            ),
-            IconButton(
               tooltip: 'Restore defaults'.tl,
               icon: const Icon(Icons.restore),
               onPressed: () => _save(HomeLayout.fromJson(null)),
@@ -130,6 +95,16 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
                   scrollController: controller,
                   physics: physics,
                   buildDefaultDragHandles: false,
+                  header: SwitchListTile(
+                    key: const ValueKey('compact-home'),
+                    title: Text('Compact home'.tl),
+                    subtitle: Text('Reduce control height and spacing'.tl),
+                    value: layout.compact,
+                    onChanged: (value) {
+                      layout.compact = value;
+                      _save(layout);
+                    },
+                  ),
                   itemCount: layout.order.length,
                   onReorderItem: (oldIndex, newIndex) {
                     layout.order.insert(

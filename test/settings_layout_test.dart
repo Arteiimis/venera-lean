@@ -19,13 +19,13 @@ Future<void> _pump(
   WidgetTester tester, {
   double width = 1100,
   double height = 900,
-  int initialPage = -1,
+  String? initialCategory,
 }) async {
   _setSize(tester, Size(width, height));
   await tester.pumpWidget(
     MaterialApp(
       navigatorKey: App.rootNavigatorKey,
-      home: SettingsPage(initialPage: initialPage),
+      home: SettingsPage(initialCategory: initialCategory),
     ),
   );
   await tester.pumpAndSettle();
@@ -57,13 +57,13 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    expect(find.byType(ExploreSettings), findsOneWidget);
+    expect(find.byType(ReaderSettings), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('adaptive-detail-settings:0')),
+      find.byKey(const ValueKey('adaptive-detail-settings:reading')),
       findsOneWidget,
     );
-    expect(tester.getSize(find.byType(ExploreSettings)).width, greaterThan(0));
+    expect(tester.getSize(find.byType(ReaderSettings)).width, greaterThan(0));
     expect(tester.takeException(), isNull);
   });
 
@@ -96,10 +96,11 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    await tester.tap(find.text('Reading').first);
-    await tester.pumpAndSettle();
-    expect(find.byType(ExploreSettings), findsNothing);
     expect(find.byType(ReaderSettings), findsOneWidget);
+    await tester.tap(find.text('Appearance').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReaderSettings), findsNothing);
+    expect(find.byType(AppearanceSettings), findsOneWidget);
 
     await tester.tap(find.text('About').first);
     await tester.pumpAndSettle();
@@ -112,7 +113,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, width: 360);
-    expect(find.byType(ExploreSettings), findsNothing);
+    expect(find.byType(ReaderSettings), findsNothing);
     expect(find.text('Settings'), findsOneWidget);
 
     await tester.tap(find.text('About'));
@@ -179,7 +180,7 @@ void main() {
 
     tester.view.physicalSize = const Size(1100, 900);
     await tester.pumpAndSettle();
-    expect(find.byType(ExploreSettings), findsOneWidget);
+    expect(find.byType(ReaderSettings), findsOneWidget);
     expect(find.byType(AboutSettings), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -187,7 +188,7 @@ void main() {
   testWidgets('initial category opens directly in compact mode', (
     tester,
   ) async {
-    await _pump(tester, width: 360, initialPage: 6);
+    await _pump(tester, width: 360, initialCategory: 'about');
     expect(find.byType(AboutSettings), findsOneWidget);
     expect(find.byTooltip('Back').hitTestable(), findsOneWidget);
     await tester.tap(find.byTooltip('Back').hitTestable());
@@ -200,7 +201,7 @@ void main() {
   testWidgets('inline detail fills the wide detail pane', (tester) async {
     await _pump(tester, width: 1600);
     final scroll = find.descendant(
-      of: find.byType(ExploreSettings),
+      of: find.byType(ReaderSettings),
       matching: find.byType(CustomScrollView),
     );
     expect(tester.getSize(scroll).width, 1600 - AppLayout.secondaryPaneWidth);
@@ -212,7 +213,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    final detail = find.byType(ExploreSettings);
+    final detail = find.byType(ReaderSettings);
     final before = tester.element(detail);
 
     tester.view.physicalSize = const Size(500, 900);

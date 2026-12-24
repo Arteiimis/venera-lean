@@ -19,663 +19,437 @@ class ReaderSettings extends StatefulWidget {
 class _ReaderSettingsState extends State<ReaderSettings> {
   static const _whiteRefreshSettingKey = 'flashWhiteScreenOnPageTurn';
 
-  bool _isChapterCommentsAtEndSupported() {
-    String? readerMode;
-    bool? showChapterComments;
+  bool get _hasComic => widget.comicId != null && widget.comicSource != null;
 
-    if (widget.comicId != null &&
-        widget.comicSource != null &&
-        appdata.settings.isComicSpecificSettingsEnabled(
-          widget.comicId,
-          widget.comicSource,
-        )) {
-      readerMode = appdata.settings.getReaderSetting(
-        widget.comicId!,
-        widget.comicSource!,
-        'readerMode',
+  bool get _comicSpecificEnabled =>
+      _hasComic &&
+      appdata.settings.isComicSpecificSettingsEnabled(
+        widget.comicId,
+        widget.comicSource,
       );
-      showChapterComments = appdata.settings.getReaderSetting(
-        widget.comicId!,
-        widget.comicSource!,
-        'showChapterComments',
-      );
-    } else {
-      readerMode = appdata.settings['readerMode'] as String?;
-      showChapterComments = appdata.settings['showChapterComments'] as bool?;
-    }
 
-    if (showChapterComments != true) return false;
+  bool get _deviceSpecificEnabled =>
+      appdata.settings.isDeviceSpecificSettingsEnabled();
 
-    return readerMode == 'galleryLeftToRight' ||
-        readerMode == 'galleryRightToLeft';
+  SettingScope get _scope {
+    if (_comicSpecificEnabled) return SettingScope.comic;
+    if (_deviceSpecificEnabled) return SettingScope.device;
+    return SettingScope.global;
   }
 
-  void _onShowChapterCommentsChanged() {
-    bool? showChapterComments;
+  SettingBinding _scopedBinding(
+    String key, {
+    bool scoped = true,
+    VoidCallback? onChanged,
+  }) {
+    final scope = scoped ? _scope : SettingScope.global;
+    return SettingBinding(
+      key: key,
+      scope: scope,
+      comicId: scope == SettingScope.comic ? widget.comicId : null,
+      comicSource: scope == SettingScope.comic ? widget.comicSource : null,
+      onChanged: onChanged,
+    );
+  }
 
-    if (widget.comicId != null &&
-        widget.comicSource != null &&
-        appdata.settings.isComicSpecificSettingsEnabled(
-          widget.comicId,
-          widget.comicSource,
-        )) {
-      showChapterComments = appdata.settings.getReaderSetting(
-        widget.comicId!,
-        widget.comicSource!,
-        'showChapterComments',
-      );
-      if (showChapterComments != true) {
-        appdata.settings.setReaderSetting(
-          widget.comicId!,
-          widget.comicSource!,
-          'showChapterCommentsAtEnd',
-          false,
-        );
+  dynamic _readReaderValue(String key) => _scopedBinding(key).read();
+
+  void _writeReaderValue(String key, dynamic value) {
+    _scopedBinding(key).write(value);
+  }
+
+  SettingBinding _binding(
+    SettingsEntrySpec entry, {
+    bool scoped = true,
+    VoidCallback? onChanged,
+  }) {
+    return _scopedBinding(
+      entry.settingKey!,
+      scoped: scoped,
+      onChanged:
+          onChanged ??
+          (scoped ? () => _handleChanged(entry.settingKey!) : null),
+    );
+  }
+
+  Listenable _readerListenable(Iterable<String> keys) {
+    return appdata.settings.listenKeys({
+      ...keys,
+      'comicSpecificSettings',
+      'deviceSpecificSettings',
+    });
+  }
+
+  void _notifyReaderKeys() {
+    if (widget.onChanged == null) return;
+    for (final key in const [
+      'readerMode',
+      'enableTurnPageByVolumeKey',
+      'quickCollectImage',
+      ReaderOrientationBehavior.settingKey,
+      'showChapterComments',
+      'showChapterCommentsAtEnd',
+    ]) {
+      widget.onChanged!(key);
+    }
+  }
+
+  void _handleChanged(String key) {
+    if (key == 'readerMode') {
+      final mode = _readReaderValue('readerMode')?.toString();
+      if (mode?.toLowerCase().startsWith('continuous') ?? false) {
+        _writeReaderValue('readerScreenPicNumberForLandscape', 1);
+        _writeReaderValue('readerScreenPicNumberForPortrait', 1);
+        widget.onChanged?.call('readerScreenPicNumberForLandscape');
+        widget.onChanged?.call('readerScreenPicNumberForPortrait');
       }
-    } else {
-      showChapterComments = appdata.settings['showChapterComments'] as bool?;
-      if (showChapterComments != true) {
-        appdata.settings['showChapterCommentsAtEnd'] = false;
+    } else if (key == 'showChapterComments') {
+      if (_readReaderValue('showChapterComments') != true) {
+        _writeReaderValue('showChapterCommentsAtEnd', false);
+        widget.onChanged?.call('showChapterCommentsAtEnd');
       }
     }
+    widget.onChanged?.call(key);
+  }
 
-    setState(() {});
-    widget.onChanged?.call("showChapterComments");
+  bool _isChapterCommentsAtEndSupported() =>
+      _chapterCommentsAtEndVisible(_readReaderValue);
+
+  Future<void> _clearScopeOverrides() async {
+    final isComic = _scope == SettingScope.comic && _hasComic;
+    final title = isComic
+        ? 'Clear specific reader settings for this comic'.tl
+        : 'Clear specific reader settings for this device'.tl;
+    final confirmed = await confirmSettingAction(
+      context: context,
+      title: title,
+      content: title,
+      confirmText: 'Clear',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    if (isComic) {
+      appdata.settings.resetComicReaderSettings(
+        '${widget.comicId}@${widget.comicSource}',
+      );
+    } else {
+      appdata.settings.resetDeviceReaderSettings();
+    }
+    await appdata.saveData();
+    _notifyReaderKeys();
+    if (mounted) setState(() {});
+  }
+
+  Widget _withVisibility(
+    List<String> keys,
+    bool Function() visible,
+    Widget child,
+  ) {
+    return ListenableBuilder(
+      listenable: _readerListenable(keys),
+      builder: (context, _) =>
+          SettingsAnimatedVisibility(visible: visible(), child: child),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final comicId = widget.comicId;
-    final sourceKey = widget.comicSource;
-    final key = "$comicId@$sourceKey";
+    final category = SettingsRegistry.categoryById['reading']!;
+    final highlight = SettingsNavigationScope.maybeOf(context)?.highlight;
+    final scopeLabel = switch (_scope) {
+      SettingScope.comic => 'This comic'.tl,
+      SettingScope.device => 'This device'.tl,
+      SettingScope.global => 'Global'.tl,
+    };
+    final scopeEnabled = _hasComic
+        ? _comicSpecificEnabled
+        : _deviceSpecificEnabled;
 
-    bool isEnabledSpecificSettings =
-        comicId != null &&
-        appdata.settings.isComicSpecificSettingsEnabled(comicId, sourceKey);
-    bool useDeviceSpecificSettings =
-        !isEnabledSpecificSettings &&
-        appdata.settings.isDeviceSpecificSettingsEnabled();
+    Widget switchTile(SettingsEntrySpec entry) => SettingsSwitchTile(
+      title: entry.titleKey.tl,
+      subtitle: entry.subtitleKey?.tl,
+      help: entry.helpKey?.tl,
+      binding: _binding(entry),
+    );
 
-    final specificComicId = isEnabledSpecificSettings ? widget.comicId : null;
-    final specificComicSource = isEnabledSpecificSettings
-        ? widget.comicSource
-        : null;
+    Widget selectTile(SettingsEntrySpec entry) => SettingsSelectTile(
+      title: entry.titleKey.tl,
+      subtitle: entry.subtitleKey?.tl,
+      help: entry.helpKey?.tl,
+      binding: _binding(entry),
+      options: _entryOptions(entry),
+    );
 
-    dynamic readerSetting(String name) => comicId != null && sourceKey != null
-        ? appdata.settings.getReaderSetting(comicId, sourceKey, name)
-        : appdata.settings.getDeviceReaderSetting(name);
-    final effectiveMode = readerSetting('readerMode') as String;
-    final horizontalGallery =
-        effectiveMode == 'galleryLeftToRight' ||
-        effectiveMode == 'galleryRightToLeft';
-    final twoPageSpread =
-        horizontalGallery && readerSetting('readerTwoPageSpread') == true;
+    Widget sliderTile(
+      SettingsEntrySpec entry, {
+      required double min,
+      required double max,
+      required double interval,
+      String Function(double value)? formatter,
+    }) => SettingsSliderTile(
+      title: entry.titleKey.tl,
+      subtitle: entry.subtitleKey?.tl,
+      help: entry.helpKey?.tl,
+      binding: _binding(entry),
+      min: min,
+      max: max,
+      interval: interval,
+      formatter: formatter,
+    );
 
-    return SmoothCustomScrollView(
-      slivers: [
-        SliverAppbar(title: Text("Reading".tl)),
-        if (comicId != null && sourceKey != null)
-          SliverMainAxisGroup(
-            slivers: [
-              SwitchListTile(
-                title: Text("Enable comic specific settings".tl),
-                value: isEnabledSpecificSettings,
-                onChanged: (b) {
-                  setState(() {
-                    appdata.settings.setEnabledComicSpecificSettings(
-                      comicId,
-                      sourceKey,
-                      b,
-                    );
-                  });
-                },
-              ).toSliver(),
-              if (isEnabledSpecificSettings)
-                Center(
-                  child: TextButton(
-                    onPressed: () {
-                      setState(() {
-                        appdata.settings.resetComicReaderSettings(key);
-                      });
-                    },
-                    child: Text(
-                      "Clear specific reader settings for this comic".tl,
-                    ),
-                  ),
-                ).toSliver(),
-              Divider().toSliver(),
-            ],
-          ),
-        if (comicId == null)
-          SliverMainAxisGroup(
-            slivers: [
-              SwitchListTile(
-                title: Text("Enable device specific settings".tl),
-                value: useDeviceSpecificSettings,
-                onChanged: (b) {
-                  setState(() {
-                    appdata.settings.setEnabledDeviceSpecificSettings(b);
-                  });
-                  appdata.saveData();
-                },
-              ).toSliver(),
-              if (useDeviceSpecificSettings)
-                Center(
-                  child: TextButton(
-                    onPressed: () {
-                      setState(() {
-                        appdata.settings.resetDeviceReaderSettings();
-                      });
-                      appdata.saveData();
-                    },
-                    child: Text(
-                      "Clear specific reader settings for this device".tl,
-                    ),
-                  ),
-                ).toSliver(),
-              Divider().toSliver(),
-            ],
-          ),
-        if (App.isAndroid)
-          SliverMainAxisGroup(
-            slivers: [
-              SelectSetting(
-                title: "Reader screen orientation behavior".tl,
-                settingKey: ReaderOrientationBehavior.settingKey,
-                optionTranslation: {
-                  ReaderOrientationBehavior.keepAfterExit.storageValue:
-                      "Keep rotation after leaving reader".tl,
-                  ReaderOrientationBehavior.sessionOnly.storageValue:
-                      "Restore pre-rotation state after leaving reader".tl,
-                  ReaderOrientationBehavior.rememberGlobally.storageValue:
-                      "Remember for all comics".tl,
-                  ReaderOrientationBehavior.rememberPerComic.storageValue:
-                      "Remember separately for each comic".tl,
-                },
-                help:
-                    "Except for keeping rotation after exit, all modes restore the screen orientation from before entering the reader when leaving."
-                        .tl,
-                onChanged: () {
-                  widget.onChanged?.call(ReaderOrientationBehavior.settingKey);
-                },
-              ).toSliver(),
-              Divider().toSliver(),
-            ],
-          ),
-        _SwitchSetting(
-          title: "Tap to turn Pages".tl,
-          settingKey: "enableTapToTurnPages",
-          onChanged: () {
-            widget.onChanged?.call("enableTapToTurnPages");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SelectSetting(
-          title: 'Reader background'.tl,
-          settingKey: 'readerBackground',
-          optionTranslation: {
-            'theme': 'Theme'.tl,
-            'white': 'White'.tl,
-            'gray': 'Gray'.tl,
-            'black': 'Black'.tl,
-            'sepia': 'Sepia'.tl,
-          },
-          onChanged: () => widget.onChanged?.call('readerBackground'),
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SelectSetting(
-          title: 'Night mode'.tl,
-          settingKey: 'readerNightMode',
-          optionTranslation: {
-            'none': 'Off'.tl,
-            'warm': 'Warm'.tl,
-            'dark': 'Dark'.tl,
-            'red': 'Red'.tl,
-          },
-          onChanged: () {
-            setState(() {});
-            widget.onChanged?.call('readerNightMode');
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SliverAnimatedVisibility(
-          visible:
-              appdata.settings.getReaderSetting(
-                widget.comicId ?? '',
-                widget.comicSource ?? 'global',
-                'readerNightMode',
-              ) !=
-              'none',
-          child: _SliderSetting(
-            title: 'Night mode intensity'.tl,
-            settingsIndex: 'readerNightModeIntensity',
-            interval: 0.05,
-            min: 0.0,
-            max: 0.8,
-            onChanged: () => widget.onChanged?.call('readerNightModeIntensity'),
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
+    final builders = <String, SettingsEntryBuilder>{
+      'reading.mode': (context, entry) => selectTile(entry),
+      'reading.twoPageSpread': (context, entry) => _withVisibility(
+        ['readerMode'],
+        () => _twoPageSpreadVisible(_readReaderValue),
+        switchTile(entry),
+      ),
+      'reading.screenPicLandscape': (context, entry) => _withVisibility(
+        ['readerMode', 'readerTwoPageSpread'],
+        () => _screenPicVisible(_readReaderValue),
+        sliderTile(entry, min: 1, max: 5, interval: 1),
+      ),
+      'reading.screenPicPortrait': (context, entry) => _withVisibility(
+        ['readerMode', 'readerTwoPageSpread'],
+        () => _screenPicVisible(_readReaderValue),
+        sliderTile(entry, min: 1, max: 5, interval: 1),
+      ),
+      'reading.singleFirstPage': (context, entry) => _withVisibility(
+        [
+          'readerMode',
+          'readerTwoPageSpread',
+          'readerScreenPicNumberForLandscape',
+          'readerScreenPicNumberForPortrait',
+        ],
+        () => _singleFirstPageVisible(_readReaderValue),
+        switchTile(entry),
+      ),
+      'reading.waterfall': (context, entry) => switchTile(entry),
+      'reading.limitWidth': (context, entry) => switchTile(entry),
+      'reading.scrollSpeed': (context, entry) => _withVisibility(
+        ['readerMode'],
+        () => _scrollSpeedVisible(_readReaderValue),
+        sliderTile(
+          entry,
+          min: 0.5,
+          max: 3,
+          interval: 0.1,
+          formatter: (value) => value.toStringAsFixed(1),
         ),
-        _SwitchSetting(
-          title: "Reverse tap to turn Pages".tl,
-          settingKey: "reverseTapToTurnPages",
-          onChanged: () {
-            widget.onChanged?.call("reverseTapToTurnPages");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Page animation".tl,
-          settingKey: "enablePageAnimation",
-          onChanged: () {
-            widget.onChanged?.call("enablePageAnimation");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Flash white screen on page turn".tl,
-          subtitle: "Useful for reducing ghosting on e-ink screens.".tl,
-          settingKey: _whiteRefreshSettingKey,
-          onChanged: () {
-            widget.onChanged?.call(_whiteRefreshSettingKey);
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        if (comicId == null)
-          SwitchListTile(
-            title: Text("Sync white flash setting with WebDAV".tl),
-            subtitle: Text(
-              "Turn off to keep this e-ink preference local to this device.".tl,
-            ),
+      ),
+      'reading.autoTurnInterval': (context, entry) =>
+          sliderTile(entry, min: 1, max: 20, interval: 1),
+      'reading.tapToTurn': (context, entry) => switchTile(entry),
+      'reading.reverseTap': (context, entry) => switchTile(entry),
+      'reading.doubleTapZoom': (context, entry) => switchTile(entry),
+      'reading.longPressZoom': (context, entry) => switchTile(entry),
+      'reading.longPressZoomPosition': (context, entry) => ListenableBuilder(
+        listenable: _readerListenable(['enableLongPressToZoom']),
+        builder: (context, _) {
+          final enabled = _readReaderValue('enableLongPressToZoom') == true;
+          return SettingsSelectTile(
+            title: entry.titleKey.tl,
+            subtitle: entry.subtitleKey?.tl,
+            help: entry.helpKey?.tl,
+            binding: _binding(entry),
+            options: _entryOptions(entry),
+            enabled: enabled,
+            disabledReason: enabled
+                ? null
+                : 'Turn on "Long press to zoom" first',
+          );
+        },
+      ),
+      'reading.volumeKeys': (context, entry) => switchTile(entry),
+      'reading.quickCollect': (context, entry) => selectTile(entry),
+      'reading.orientationBehavior': (context, entry) => SettingsSelectTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        help: entry.helpKey?.tl,
+        binding: _binding(
+          entry,
+          scoped: false,
+          onChanged: () =>
+              widget.onChanged?.call(ReaderOrientationBehavior.settingKey),
+        ),
+        options: _entryOptions(entry),
+      ),
+      'reading.background': (context, entry) => selectTile(entry),
+      'reading.nightMode': (context, entry) => selectTile(entry),
+      'reading.nightModeIntensity': (context, entry) => _withVisibility(
+        ['readerNightMode'],
+        () => _nightModeIntensityVisible(_readReaderValue),
+        sliderTile(entry, min: 0, max: 0.8, interval: 0.05),
+      ),
+      'reading.pageAnimation': (context, entry) => switchTile(entry),
+      'reading.whiteFlash': (context, entry) => switchTile(entry),
+      'reading.whiteFlashSync': (context, entry) {
+        if (_hasComic) return const SizedBox.shrink();
+        return ListenableBuilder(
+          listenable: appdata.settings.listenKeys(['disableSyncFields']),
+          builder: (context, _) => SettingsSwitchTile(
+            title: entry.titleKey.tl,
+            subtitle: entry.subtitleKey?.tl,
+            help: entry.helpKey?.tl,
             value: !appdata.isSyncFieldDisabled(_whiteRefreshSettingKey),
+            showReset: false,
             onChanged: (value) {
-              setState(() {
-                appdata.setSyncFieldDisabled(_whiteRefreshSettingKey, !value);
-              });
-              appdata.saveData();
+              appdata.setSyncFieldDisabled(_whiteRefreshSettingKey, !value);
+              unawaited(appdata.saveData());
             },
-          ).toSliver(),
-        SelectSetting(
-          title: "Reading mode".tl,
-          settingKey: "readerMode",
-          optionTranslation: {
-            "galleryLeftToRight": "Gallery (Left to Right)".tl,
-            "galleryRightToLeft": "Gallery (Right to Left)".tl,
-            "galleryTopToBottom": "Gallery (Top to Bottom)".tl,
-            "continuousLeftToRight": "Continuous (Left to Right)".tl,
-            "continuousRightToLeft": "Continuous (Right to Left)".tl,
-            "continuousTopToBottom": "Continuous (Top to Bottom)".tl,
-          },
-          onChanged: () {
-            setState(() {});
-            var readerMode = appdata.settings['readerMode'];
-            if (readerMode?.toLowerCase().startsWith('continuous') ?? false) {
-              appdata.settings['readerScreenPicNumberForLandscape'] = 1;
-              widget.onChanged?.call('readerScreenPicNumberForLandscape');
-              appdata.settings['readerScreenPicNumberForPortrait'] = 1;
-              widget.onChanged?.call('readerScreenPicNumberForPortrait');
-            }
-            widget.onChanged?.call("readerMode");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SliverAnimatedVisibility(
-          visible: horizontalGallery,
-          child: _SwitchSetting(
-            title: "Two-page spread".tl,
-            subtitle:
-                "Show two pages side by side in portrait and landscape".tl,
-            settingKey: 'readerTwoPageSpread',
-            onChanged: () {
-              setState(() {});
-              widget.onChanged?.call('readerTwoPageSpread');
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
           ),
-        ),
-        _SliderSetting(
-          title: "Auto page turning interval".tl,
-          settingsIndex: "autoPageTurningInterval",
-          interval: 1,
-          min: 1,
-          max: 20,
-          onChanged: () {
-            setState(() {});
-            widget.onChanged?.call("autoPageTurningInterval");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SliverAnimatedVisibility(
-          visible: effectiveMode.startsWith('gallery') && !twoPageSpread,
-          child: _SliderSetting(
-            title:
-                "The number of pic in screen for landscape (Only Gallery Mode)"
-                    .tl,
-            settingsIndex: "readerScreenPicNumberForLandscape",
-            interval: 1,
-            min: 1,
-            max: 5,
-            onChanged: () {
-              setState(() {});
-              widget.onChanged?.call("readerScreenPicNumberForLandscape");
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
+        );
+      },
+      'reading.pageNumber': (context, entry) => switchTile(entry),
+      'reading.clockBattery': (context, entry) => switchTile(entry),
+      'reading.statusBar': (context, entry) => switchTile(entry),
+      'reading.chapterComments': (context, entry) => switchTile(entry),
+      'reading.chapterCommentsAtEnd': (context, entry) => _withVisibility(
+        ['showChapterComments', 'readerMode'],
+        _isChapterCommentsAtEndSupported,
+        switchTile(entry),
+      ),
+      'reading.hideDuplicateChapters': (context, entry) => switchTile(entry),
+      'reading.removeReadLaterOnComplete': (context, entry) =>
+          switchTile(entry),
+      'reading.reverseChapterOrder': (context, entry) => switchTile(entry),
+      'reading.preloadImages': (context, entry) =>
+          sliderTile(entry, min: 1, max: 16, interval: 1),
+      'reading.customImageProcessing': (context, entry) =>
+          SettingsNavigationTile(
+            title: entry.titleKey.tl,
+            subtitle: entry.subtitleKey?.tl,
+            help: entry.helpKey?.tl,
+            onTap: () => openSettingsSubpage(
+              context,
+              'reading.customImageProcessing',
+              (_) => const CustomImageProcessingPage(),
+            ),
           ),
-        ),
-        SliverAnimatedVisibility(
-          visible: effectiveMode.startsWith('gallery') && !twoPageSpread,
-          child: _SliderSetting(
-            title:
-                "The number of pic in screen for portrait (Only Gallery Mode)"
-                    .tl,
-            settingsIndex: "readerScreenPicNumberForPortrait",
-            interval: 1,
-            min: 1,
-            max: 5,
-            onChanged: () {
-              widget.onChanged?.call("readerScreenPicNumberForPortrait");
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
-        SliverAnimatedVisibility(
-          visible:
-              effectiveMode.startsWith('gallery') &&
-              (twoPageSpread ||
-                  readerSetting('readerScreenPicNumberForLandscape') > 1 ||
-                  readerSetting('readerScreenPicNumberForPortrait') > 1),
-          child: _SwitchSetting(
-            title: "Show single image on first page".tl,
-            settingKey: "showSingleImageOnFirstPage",
-            onChanged: () {
-              widget.onChanged?.call("showSingleImageOnFirstPage");
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
-        SliverAnimatedVisibility(
-          visible: appdata.settings['readerMode']!.startsWith('continuous'),
-          child: _SliderSetting(
-            title: "Mouse scroll speed".tl,
-            settingsIndex: "readerScrollSpeed",
-            interval: 0.1,
-            min: 0.5,
-            max: 3,
-            onChanged: () {
-              widget.onChanged?.call("readerScrollSpeed");
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
-        _SwitchSetting(
-          title: 'Double tap to zoom'.tl,
-          settingKey: 'enableDoubleTapToZoom',
-          onChanged: () {
-            setState(() {});
-            widget.onChanged?.call('enableDoubleTapToZoom');
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: 'Long press to zoom'.tl,
-          settingKey: 'enableLongPressToZoom',
-          onChanged: () {
-            setState(() {});
-            widget.onChanged?.call('enableLongPressToZoom');
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SliverAnimatedVisibility(
-          visible: appdata.settings['enableLongPressToZoom'] == true,
-          child: SelectSetting(
-            title: "Long press zoom position".tl,
-            settingKey: "longPressZoomPosition",
-            optionTranslation: {
-              "press": "Press position".tl,
-              "center": "Screen center".tl,
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
-        ),
-        _SwitchSetting(
-          title: 'Waterfall reading (across chapters)'.tl,
-          subtitle:
-              'Automatically connect chapters in vertical continuous mode'.tl,
-          settingKey: 'readerWaterfall',
-          onChanged: () => widget.onChanged?.call('readerWaterfall'),
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: 'Limit image width'.tl,
-          subtitle: 'When using Continuous(Top to Bottom) mode'.tl,
-          settingKey: 'limitImageWidth',
-          onChanged: () {
-            widget.onChanged?.call('limitImageWidth');
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        if (App.isAndroid)
-          _SwitchSetting(
-            title: 'Turn page by volume keys'.tl,
-            settingKey: 'enableTurnPageByVolumeKey',
-            onChanged: () {
-              widget.onChanged?.call('enableTurnPageByVolumeKey');
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ).toSliver(),
-        _SwitchSetting(
-          title: "Display time & battery info in reader".tl,
-          settingKey: "enableClockAndBatteryInfoInReader",
-          onChanged: () {
-            widget.onChanged?.call("enableClockAndBatteryInfoInReader");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Show system status bar".tl,
-          settingKey: "showSystemStatusBar",
-          onChanged: () {
-            widget.onChanged?.call("showSystemStatusBar");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SelectSetting(
-          title: "Quick collect image".tl,
-          settingKey: "quickCollectImage",
-          optionTranslation: {
-            "No": "Not enable".tl,
-            "DoubleTap": "Double Tap".tl,
-            "Swipe": "Swipe".tl,
-          },
-          onChanged: () {
-            widget.onChanged?.call("quickCollectImage");
-          },
-          help:
-              "On the image browsing page, you can quickly collect images by sliding horizontally or vertically according to your reading mode"
-                  .tl,
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _CallbackSetting(
-          title: "Custom Image Processing".tl,
-          callback: () => context.to(() => _CustomImageProcessing()),
-          actionTitle: "Edit".tl,
-        ).toSliver(),
-        _SliderSetting(
-          title: "Number of images preloaded".tl,
-          settingsIndex: "preloadImageCount",
-          interval: 1,
-          min: 1,
-          max: 16,
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Show Page Number".tl,
-          settingKey: "showPageNumberInReader",
-          onChanged: () {
-            widget.onChanged?.call("showPageNumberInReader");
-          },
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Remove from Read Later when complete".tl,
-          settingKey: "removeReadLaterOnComplete",
-          onChanged: () => widget.onChanged?.call("removeReadLaterOnComplete"),
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Show Chapter Comments".tl,
-          settingKey: "showChapterComments",
-          onChanged: _onShowChapterCommentsChanged,
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        _SwitchSetting(
-          title: "Hide Duplicate Chapters".tl,
-          settingKey: "hideDuplicateChapters",
-          onChanged: () => widget.onChanged?.call("hideDuplicateChapters"),
-          comicId: specificComicId,
-          comicSource: specificComicSource,
-          useDeviceSettings: useDeviceSpecificSettings,
-        ).toSliver(),
-        SliverAnimatedVisibility(
-          visible: _isChapterCommentsAtEndSupported(),
-          child: _SwitchSetting(
-            title: "Show Comments at Chapter End".tl,
-            settingKey: "showChapterCommentsAtEnd",
-            onChanged: () {
-              widget.onChanged?.call("showChapterCommentsAtEnd");
-            },
-            comicId: specificComicId,
-            comicSource: specificComicSource,
-            useDeviceSettings: useDeviceSpecificSettings,
-          ),
+    };
+
+    return SettingsCategoryView(
+      category: category,
+      builders: builders,
+      leadingSlivers: [
+        SettingsScopeBanner(scopeLabel: scopeLabel),
+        SettingsSection(
+          title: 'Settings scope'.tl,
+          icon: Icons.tune,
+          highlight: highlight,
+          children: [
+            SettingsSwitchTile(
+              title: _hasComic
+                  ? 'Enable comic specific settings'.tl
+                  : 'Enable device specific settings'.tl,
+              value: scopeEnabled,
+              showReset: false,
+              onChanged: (value) {
+                if (_hasComic) {
+                  appdata.settings.setEnabledComicSpecificSettings(
+                    widget.comicId!,
+                    widget.comicSource!,
+                    value,
+                  );
+                } else {
+                  appdata.settings.setEnabledDeviceSpecificSettings(value);
+                }
+                unawaited(appdata.saveData());
+                _notifyReaderKeys();
+                setState(() {});
+              },
+            ),
+            if (scopeEnabled)
+              SettingsActionTile(
+                title: _hasComic
+                    ? 'Clear specific reader settings for this comic'.tl
+                    : 'Clear specific reader settings for this device'.tl,
+                actionLabel: 'Clear',
+                destructive: true,
+                onAction: _clearScopeOverrides,
+              ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _CustomImageProcessing extends StatefulWidget {
-  const _CustomImageProcessing();
+class CustomImageProcessingPage extends StatefulWidget {
+  const CustomImageProcessingPage({super.key});
 
   @override
-  State<_CustomImageProcessing> createState() => __CustomImageProcessingState();
+  State<CustomImageProcessingPage> createState() =>
+      _CustomImageProcessingPageState();
 }
 
-class __CustomImageProcessingState extends State<_CustomImageProcessing> {
+class _CustomImageProcessingPageState extends State<CustomImageProcessingPage>
+    with _UnsavedSettingsGuard<CustomImageProcessingPage> {
   var current = '';
+  int resetKey = 0;
 
   @override
   void initState() {
     super.initState();
-    current = appdata.settings['customImageProcessing'];
+    current = appdata.settings['customImageProcessing']?.toString() ?? '';
   }
 
-  @override
-  void dispose() {
+  Future<void> _save() async {
     appdata.settings['customImageProcessing'] = current;
-    appdata.saveData();
-    super.dispose();
+    await appdata.saveData();
+    if (!mounted) return;
+    setState(() => _dirty = false);
+    context.showMessage(message: 'Saved'.tl);
   }
-
-  int resetKey = 0;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: Appbar(
-        title: Text("Custom Image Processing".tl),
-        actions: [
-          TextButton(
-            onPressed: () {
-              current = defaultCustomImageProcessing;
-              appdata.settings['customImageProcessing'] = current;
-              resetKey++;
-              setState(() {});
-            },
-            child: Text("Reset".tl),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _SwitchSetting(
-            title: "Enable".tl,
-            settingKey: "enableCustomImageProcessing",
-          ),
-          Expanded(
-            child: Container(
-              margin: EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: context.colorScheme.outlineVariant),
-              ),
-              child: SizedBox.expand(
-                child: CodeEditor(
-                  key: ValueKey(resetKey),
-                  initialValue: appdata.settings['customImageProcessing'],
-                  onChanged: (value) {
-                    current = value;
-                  },
+    return guardUnsavedPage(
+      Scaffold(
+        appBar: Appbar(
+          title: Text('Custom Image Processing'.tl),
+          actions: [
+            TextButton(
+              onPressed: () {
+                current = defaultCustomImageProcessing;
+                _dirty = true;
+                resetKey++;
+                setState(() {});
+              },
+              child: Text('Reset'.tl),
+            ),
+            TextButton(onPressed: _save, child: Text('Save'.tl)),
+          ],
+        ),
+        body: Column(
+          children: [
+            SettingsSwitchTile(
+              title: 'Enable'.tl,
+              binding: const SettingBinding(key: 'enableCustomImageProcessing'),
+            ),
+            Expanded(
+              child: Container(
+                margin: EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: context.colorScheme.outlineVariant),
+                ),
+                child: SizedBox.expand(
+                  child: CodeEditor(
+                    key: ValueKey(resetKey),
+                    initialValue: current,
+                    onChanged: (value) {
+                      current = value;
+                      _dirty = true;
+                    },
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
+      onLeave: () => context.pop(),
     );
   }
 }

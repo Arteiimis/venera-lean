@@ -90,10 +90,8 @@ void main() {
       expect(HomeLayout.fromJson(appdata.settings['homeLayout']).hidden, {
         'search',
       });
-      await tester.tap(find.byIcon(Icons.settings_outlined));
-      await tester.pumpAndSettle();
       await tester.runAsync(() async {
-        await tester.tap(find.byType(SwitchListTile));
+        await tester.tap(find.byKey(const ValueKey('compact-home')));
         await appdata.saveData(false);
       });
       await tester.pumpAndSettle();
@@ -101,8 +99,6 @@ void main() {
         HomeLayout.fromJson(appdata.settings['homeLayout']).compact,
         isTrue,
       );
-      Navigator.of(tester.element(find.byType(ContentDialog))).pop();
-      await tester.pumpAndSettle();
       final list = tester.widget<ReorderableListView>(
         find.byType(ReorderableListView),
       );

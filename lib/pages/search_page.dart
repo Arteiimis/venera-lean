@@ -350,12 +350,16 @@ class _SearchPageState extends State<SearchPage> {
         .where((e) => e.searchPageData != null)
         .map((e) => e.key)
         .toList();
-    var settings = appdata.settings['searchSources'] as List;
+    var settings = appdata.settings['searchSources'];
     var sources = <String>[];
-    for (var source in settings) {
-      if (all.contains(source)) {
-        sources.add(source);
+    if (settings is List) {
+      for (var source in settings) {
+        if (all.contains(source)) {
+          sources.add(source);
+        }
       }
+    } else {
+      sources = all;
     }
     searchSources = sources;
     if (!searchSources.contains(searchTarget)) {

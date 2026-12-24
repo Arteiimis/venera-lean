@@ -127,7 +127,6 @@ class _FavoritesPageState extends State<FavoritesPage> {
   Widget build(BuildContext context) {
     final shell = ShellScope.maybeOf(context);
     final shellCompact = shell?.mode == ShellMode.compact;
-    final active = TickerMode.valuesOf(context).enabled;
     return AdaptiveWidthBuilder(
       builder: (context, layoutInline) {
         final inline = layoutInline && !_controller.standalone;
@@ -136,10 +135,12 @@ class _FavoritesPageState extends State<FavoritesPage> {
           _rememberInlineSelection();
         }
         return ListenableBuilder(
-          listenable: Listenable.merge([_controller, ?shell?.chrome]),
+          listenable: _controller,
           builder: (context, _) {
             final stack = _controller.stack;
             final hasDetail = stack.isNotEmpty;
+            final hidesHeader = !inline && hasDetail && shellCompact;
+            final statusTop = MediaQuery.viewPaddingOf(context).top;
             final viewedStack = inline && stack.isEmpty
                 ? <FavoritesLocation>[_controller.inlineSelection]
                 : stack;
@@ -170,10 +171,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 inline: inline,
                 compactRoot: Padding(
                   padding: EdgeInsets.only(
-                    top: shellCompact && !shell!.chrome.showsTopBar
-                        ? MediaQuery.paddingOf(context).top +
-                              AppLayout.headerHeight
-                        : 0,
+                    top: shellCompact ? statusTop + AppLayout.headerHeight : 0,
                   ),
                   child: ContentLayout(
                     builder: (context, _) => _FavoritesOverview(
@@ -188,10 +186,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 onDetailBack: _detailBack,
               ),
             );
-            return ShellHeaderOverride(
-              active: active && !inline && hasDetail && shellCompact,
-              child: body,
-            );
+            return ShellHeaderOverride(active: hidesHeader, child: body);
           },
         );
       },

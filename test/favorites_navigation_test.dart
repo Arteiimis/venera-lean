@@ -763,6 +763,89 @@ void main() {
       await harness.dispose(tester);
     }
   });
+  testWidgets('compact tab switch into an open folder crossfades in place', (
+    tester,
+  ) async {
+    final harness = await setUpFavoritesHarness(
+      tester,
+      width: 360,
+      folders: const ['Album'],
+    );
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: App.rootNavigatorKey,
+          home: Scaffold(
+            body: NaviPane(
+              observer: NaviObserver(),
+              navigatorKey: GlobalKey<NavigatorState>(),
+              paneItems: [
+                PaneItemEntry(
+                  label: 'Home',
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home,
+                ),
+                PaneItemEntry(
+                  label: 'Favorites',
+                  icon: Icons.local_activity_outlined,
+                  activeIcon: Icons.local_activity,
+                ),
+              ],
+              paneActions: const [],
+              pageBuilder: (index) => index == 0
+                  ? Builder(
+                      builder: (context) => Align(
+                        alignment: Alignment.topLeft,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: MediaQuery.paddingOf(context).top,
+                          ),
+                          child: const Text('Home page'),
+                        ),
+                      ),
+                    )
+                  : const FavoritesPage(),
+              initialPage: 0,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final homeText = find.text('Home page');
+      final homePosition = tester.getTopLeft(homeText);
+
+      await tester.tap(find.byIcon(Icons.local_activity_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Album'));
+      await tester.pumpAndSettle();
+      final folderMenu = find.byKey(const Key('favorites-folder-menu'));
+      final folderPosition = tester.getTopLeft(folderMenu);
+
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(homeText), homePosition);
+
+      await tester.tap(find.byIcon(Icons.local_activity_outlined));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('shell-top-bar')), findsNothing);
+      expect(tester.getTopLeft(homeText), homePosition);
+      expect(tester.getTopLeft(folderMenu), folderPosition);
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(tester.getTopLeft(homeText), homePosition);
+      expect(tester.getTopLeft(folderMenu), folderPosition);
+      final fades = find
+          .ancestor(of: folderMenu, matching: find.byType(FadeTransition))
+          .evaluate()
+          .map((element) => (element.widget as FadeTransition).opacity.value);
+      expect(fades.any((opacity) => opacity > 0 && opacity < 1), isTrue);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await harness.dispose(tester);
+    }
+  });
+
   testWidgets('hidden favorites detail does not hide home shell header', (
     tester,
   ) async {

@@ -35,20 +35,28 @@ class PaneActionEntry {
 
 class ShellChrome extends ChangeNotifier {
   ShellMode mode;
-  final _headerOwners = <Object>{};
+
+  int currentPage = 0;
+
+  final _headerOwners = <Object, int>{};
   bool _notifyScheduled = false;
   bool _disposed = false;
 
   ShellChrome(this.mode);
 
-  bool get showsTopBar => mode == ShellMode.compact && _headerOwners.isEmpty;
+  bool get showsTopBar =>
+      mode == ShellMode.compact && !hidesHeaderFor(currentPage);
 
-  void addHeaderOwner(Object owner) {
-    if (_headerOwners.add(owner)) _scheduleNotify();
+  bool hidesHeaderFor(int page) => _headerOwners.containsValue(page);
+
+  void addHeaderOwner(Object owner, int page) {
+    if (_headerOwners[owner] == page) return;
+    _headerOwners[owner] = page;
+    _scheduleNotify();
   }
 
   void removeHeaderOwner(Object owner) {
-    if (_headerOwners.remove(owner)) _scheduleNotify();
+    if (_headerOwners.remove(owner) != null) _scheduleNotify();
   }
 
   void _scheduleNotify() {
@@ -92,6 +100,19 @@ class ShellScope extends InheritedWidget {
   }
 }
 
+class ShellPageScope extends InheritedWidget {
+  const ShellPageScope({super.key, required this.index, required super.child});
+
+  final int index;
+
+  static int? maybeIndexOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<ShellPageScope>()?.index;
+  }
+
+  @override
+  bool updateShouldNotify(ShellPageScope oldWidget) => index != oldWidget.index;
+}
+
 class ShellHeaderOverride extends StatefulWidget {
   const ShellHeaderOverride({
     super.key,
@@ -108,31 +129,39 @@ class ShellHeaderOverride extends StatefulWidget {
 
 class _ShellHeaderOverrideState extends State<ShellHeaderOverride> {
   ShellChrome? _chrome;
+  int? _page;
 
-  void _sync(ShellChrome? chrome) {
-    if (identical(chrome, _chrome)) {
+  void _sync(ShellChrome? chrome, int? page) {
+    if (identical(chrome, _chrome) && page == _page) {
+      if (page == null) return;
       if (widget.active) {
-        _chrome?.addHeaderOwner(this);
+        chrome?.addHeaderOwner(this, page);
       } else {
-        _chrome?.removeHeaderOwner(this);
+        chrome?.removeHeaderOwner(this);
       }
       return;
     }
     _chrome?.removeHeaderOwner(this);
     _chrome = chrome;
-    if (widget.active) _chrome?.addHeaderOwner(this);
+    _page = page;
+    if (widget.active && page != null) {
+      chrome?.addHeaderOwner(this, page);
+    }
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _sync(ShellScope.maybeOf(context)?.chrome);
+    _sync(
+      ShellScope.maybeOf(context)?.chrome,
+      ShellPageScope.maybeIndexOf(context),
+    );
   }
 
   @override
   void didUpdateWidget(covariant ShellHeaderOverride oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active) _sync(_chrome);
+    if (oldWidget.active != widget.active) _sync(_chrome, _page);
   }
 
   @override
@@ -198,6 +227,7 @@ class NaviPaneState extends State<NaviPane> {
   void initState() {
     super.initState();
     _pageIndex = ValueNotifier<int>(_currentPage);
+    _chrome.currentPage = _currentPage;
     _observers = [widget.observer];
   }
 
@@ -215,6 +245,7 @@ class NaviPaneState extends State<NaviPane> {
   set currentPage(int value) {
     if (value == _currentPage) return;
     _currentPage = value;
+    _chrome.currentPage = value;
     _pageIndex.value = value;
     widget.onPageChanged?.call(value);
   }
@@ -897,23 +928,29 @@ class _NaviMainViewState extends State<_NaviMainView> {
       listenable: shell.chrome,
       builder: (context, _) {
         final showTopBar = compact && shell.chrome.showsTopBar;
-        // Slot wrappers keep the same widget types in every mode so the
-        // middle page slot is not remounted when bars appear or disappear.
+        // The top bar overlays the page host so showing or hiding it never
+        // resizes the pages; each slot pads its own content for the bar.
         return Column(
           children: [
-            Padding(
-              padding: EdgeInsets.only(
-                top: showTopBar ? context.padding.top : 0,
-              ),
-              child: showTopBar ? state.buildTop() : const SizedBox.shrink(),
-            ),
             Expanded(
-              child: _MediaQueryChrome(
-                removeTop: showTopBar,
-                child: _NaviPageHost(
-                  currentPage: state.currentPage,
-                  pageBuilder: state.widget.pageBuilder,
-                ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _NaviPageHost(
+                    currentPage: state.currentPage,
+                    pageBuilder: state.widget.pageBuilder,
+                  ),
+                  if (showTopBar)
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      right: 0,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: context.padding.top),
+                        child: state.buildTop(),
+                      ),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -925,23 +962,6 @@ class _NaviMainViewState extends State<_NaviMainView> {
           ],
         );
       },
-    );
-  }
-}
-
-class _MediaQueryChrome extends StatelessWidget {
-  const _MediaQueryChrome({required this.removeTop, required this.child});
-
-  final bool removeTop;
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return MediaQuery.removePadding(
-      context: context,
-      removeTop: removeTop,
-      child: child,
     );
   }
 }
@@ -1094,18 +1114,32 @@ class _NaviPageHostState extends State<_NaviPageHost>
 
   @override
   Widget build(BuildContext context) {
+    final shell = ShellScope.of(context);
+    final compact = shell.mode == ShellMode.compact;
+    final media = MediaQuery.of(context);
     final current = _entries[_currentPage]!;
     return Stack(
       alignment: Alignment.center,
       children: [
         for (final entry in _entries.values)
-          if (!identical(entry, current)) _buildSlot(entry, current: false),
-        _buildSlot(current, current: true),
+          if (!identical(entry, current))
+            _buildSlot(entry, current: false, compact: compact, media: media),
+        _buildSlot(current, current: true, compact: compact, media: media),
       ],
     );
   }
 
-  Widget _buildSlot(_NaviPageEntry entry, {required bool current}) {
+  Widget _buildSlot(
+    _NaviPageEntry entry, {
+    required bool current,
+    required bool compact,
+    required MediaQueryData media,
+  }) {
+    final chrome = ShellScope.of(context).chrome;
+    final hidesHeader = chrome.hidesHeaderFor(entry.index);
+    final topPadding =
+        media.padding.top +
+        (compact && !hidesHeader ? AppLayout.headerHeight : 0);
     return Offstage(
       key: ValueKey('shell-page-${entry.index}'),
       offstage: !entry.visible,
@@ -1115,7 +1149,15 @@ class _NaviPageHostState extends State<_NaviPageHost>
           ignoring: !current,
           child: ExcludeSemantics(
             excluding: !current,
-            child: FadeTransition(opacity: entry.opacity, child: entry.page),
+            child: MediaQuery(
+              data: media.copyWith(
+                padding: media.padding.copyWith(top: topPadding),
+              ),
+              child: FadeTransition(
+                opacity: entry.opacity,
+                child: ShellPageScope(index: entry.index, child: entry.page),
+              ),
+            ),
           ),
         ),
       ),

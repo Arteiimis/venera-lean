@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flex_seed_scheme/flex_seed_scheme.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:venera/foundation/app_page_route.dart';
 import 'package:venera/foundation/context.dart';
 import 'package:venera/foundation/motion.dart';
 
@@ -97,6 +98,18 @@ ThemeData buildAppTheme(
     fontFamily: key.fontFamily,
     fontFamilyFallback: key.fontFamilyFallback,
     tooltipTheme: const TooltipThemeData(waitDuration: AppMotion.tooltipWait),
+    // Fallback for routes created outside AppPageRoute; AppPageRoute uses the
+    // same builder directly.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: SlidePageTransitionBuilder(),
+        TargetPlatform.iOS: SlidePageTransitionBuilder(),
+        TargetPlatform.fuchsia: SlidePageTransitionBuilder(),
+        TargetPlatform.linux: SlidePageTransitionBuilder(),
+        TargetPlatform.macOS: SlidePageTransitionBuilder(),
+        TargetPlatform.windows: SlidePageTransitionBuilder(),
+      },
+    ),
   );
   final result = theme.copyWith(
     listTileTheme: ListTileThemeData(

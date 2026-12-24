@@ -94,7 +94,7 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
 
   Widget? _child;
 
-  final _slideTransitionBuilder = SlidePageTransitionBuilder();
+  final _slideTransitionBuilder = const SlidePageTransitionBuilder();
 
   @override
   Widget buildPage(
@@ -501,7 +501,12 @@ class StaticPageTransitionBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return Material(child: child);
+    return Material(
+      child: _SecondarySlideTransition(
+        animation: secondaryAnimation,
+        child: child,
+      ),
+    );
   }
 }
 
@@ -531,11 +536,7 @@ class FadePageTransitionBuilder extends PageTransitionsBuilder {
 }
 
 class SlidePageTransitionBuilder extends PageTransitionsBuilder {
-  Animation<double>? _primarySource;
-  Animation<double>? _secondarySource;
-  Animation<Offset>? _primaryPosition;
-  Animation<Offset>? _secondaryPosition;
-  bool? _ios;
+  const SlidePageTransitionBuilder();
 
   @override
   Widget buildTransitions<T>(
@@ -545,50 +546,98 @@ class SlidePageTransitionBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // ModalRoute calls buildTransitions on every animation tick; keep the
-    // derived animations and tweens stable so they are not recreated each frame.
-    final ios = App.isIOS;
-    if (ios != _ios) {
-      _ios = ios;
-      _primarySource = null;
-      _secondarySource = null;
-    }
-    if (!identical(animation, _primarySource)) {
-      _primarySource = animation;
-      final primaryAnimation = ios
-          ? animation
-          : AppMotion.directional(animation, curve: AppMotion.pageCurve);
+    return _SlidePageTransition(
+      animation: animation,
+      secondaryAnimation: secondaryAnimation,
+      child: child,
+    );
+  }
+}
+
+// ModalRoute calls buildTransitions on every animation tick; the State keeps
+// the derived animations and tweens stable so they are not recreated each frame.
+class _SlidePageTransition extends StatefulWidget {
+  const _SlidePageTransition({
+    required this.animation,
+    required this.secondaryAnimation,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+
+  final Animation<double> secondaryAnimation;
+
+  final Widget child;
+
+  @override
+  State<_SlidePageTransition> createState() => _SlidePageTransitionState();
+}
+
+class _SlidePageTransitionState extends State<_SlidePageTransition> {
+  Animation<double>? _primarySource;
+  Animation<Offset>? _primaryPosition;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!identical(widget.animation, _primarySource)) {
+      _primarySource = widget.animation;
+      final primaryCurve = App.isIOS
+          ? widget.animation
+          : AppMotion.directional(widget.animation, curve: AppMotion.pageCurve);
       _primaryPosition = Tween<Offset>(
         begin: const Offset(1, 0),
         end: Offset.zero,
-      ).animate(primaryAnimation);
-    }
-    if (!identical(secondaryAnimation, _secondarySource)) {
-      _secondarySource = secondaryAnimation;
-      final secondaryCurve = ios
-          ? secondaryAnimation
-          : AppMotion.directional(
-              secondaryAnimation,
-              curve: AppMotion.pageCurve,
-            );
-      _secondaryPosition = Tween<Offset>(
-        begin: Offset.zero,
-        end: const Offset(-0.4, 0),
-      ).animate(secondaryCurve);
+      ).animate(primaryCurve);
     }
 
     return SlideTransition(
       position: _primaryPosition!,
-      child: SlideTransition(
-        position: _secondaryPosition!,
+      child: _SecondarySlideTransition(
+        animation: widget.secondaryAnimation,
         child: PhysicalModel(
           color: Colors.transparent,
           borderRadius: BorderRadius.zero,
           clipBehavior: Clip.hardEdge,
           elevation: 6,
-          child: Material(child: child),
+          child: Material(child: widget.child),
         ),
       ),
     );
+  }
+}
+
+class _SecondarySlideTransition extends StatefulWidget {
+  const _SecondarySlideTransition({
+    required this.animation,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+
+  final Widget child;
+
+  @override
+  State<_SecondarySlideTransition> createState() =>
+      _SecondarySlideTransitionState();
+}
+
+class _SecondarySlideTransitionState extends State<_SecondarySlideTransition> {
+  Animation<double>? _source;
+  Animation<Offset>? _position;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!identical(widget.animation, _source)) {
+      _source = widget.animation;
+      final curved = App.isIOS
+          ? widget.animation
+          : AppMotion.directional(widget.animation, curve: AppMotion.pageCurve);
+      _position = Tween<Offset>(
+        begin: Offset.zero,
+        end: const Offset(-0.4, 0),
+      ).animate(curved);
+    }
+
+    return SlideTransition(position: _position!, child: widget.child);
   }
 }

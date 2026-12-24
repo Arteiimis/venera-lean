@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/appdata.dart';
+import 'package:venera/foundation/theme_colors.dart';
+import 'package:venera/pages/categories_page.dart';
+import 'package:venera/pages/explore_page.dart';
 import 'package:venera/pages/home_page.dart';
 import 'package:venera/pages/main_page.dart';
 import 'package:venera/pages/settings/settings_page.dart';
@@ -14,7 +17,12 @@ Future<void> _openSettings(WidgetTester tester, double width) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(const MaterialApp(home: MainPage()));
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildAppTheme(Colors.blue, null, null, Brightness.light),
+      home: const MainPage(),
+    ),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.byIcon(Icons.settings).hitTestable());
   await tester.pump();
@@ -52,7 +60,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: MainPage()));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Colors.blue, null, null, Brightness.light),
+        home: const MainPage(),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(HomePage), findsOneWidget);
@@ -82,6 +95,14 @@ void main() {
         .evaluate()
         .map((element) => element.widget as SlideTransition);
     expect(slides.every((slide) => slide.position.value.dx == 0), isTrue);
+    final rootSlides = find
+        .ancestor(
+          of: find.byType(CategoriesPage),
+          matching: find.byType(SlideTransition),
+        )
+        .evaluate()
+        .map((element) => (element.widget as SlideTransition).position.value);
+    expect(rootSlides.every((offset) => offset.dx == 0), isTrue);
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
@@ -95,7 +116,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: MainPage()));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Colors.blue, null, null, Brightness.light),
+        home: const MainPage(),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.settings).hitTestable());
     await tester.pumpAndSettle();
@@ -123,6 +149,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byType(ExplorePage), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

@@ -200,7 +200,7 @@
 - 布局要求：**详情子树在两种模式下保持同一个 Element / State**。推荐把 master 与详情层都挂在同一个 `Stack` 下，通过 `Positioned` 在并排（左 256 / 右剩余）与单页（全宽）之间切换位置，而不是换父节点或换 key。跨阈值时只改约束与位置，不重建页面。
 - 动画只来自用户动作：
   - 单页下从 master 进入详情：横向 shared-axis 300ms（`AppMotion.page`），返回反向。
-  - 并排下在 master 切换同级项：与单页一致，横向 shared-axis 300ms（`AppMotion.page`）。
+  - 并排下在 master 切换同级项（同级替换）：200ms 淡入淡出（`AppMotion.standard`），不位移。
   - 详情内部继续下钻 / 返回：横向 shared-axis 300ms，与现有多层栈一致。
   - 宽度跨阈值：零动画，直接换摆放。
 - 单页时详情占满，返回按钮出现；并排时只有存在嵌套层才有返回，回到最外层不显示返回。
@@ -239,7 +239,7 @@ PaneController
 - 左栏从 280 改为 256，行高 48，选中样式与收藏侧栏共用。
 - 详情从“窄屏推 `_SettingsDetailPage` 根路由”改为面板内的详情层：窄屏点分类只是把详情放入 `detailStack`，宽屏只是换右侧内容。返回由 `PopScope` 处理，不再靠 `currentPage` 与推入路由两套机制并存。
 - 并排时无选中默认第一个分类；跨阈值时当前分类和详情不丢；窄屏返回后回到分类列表，不出现空白右栏。
-- 分类切换使用 300ms 横向 shared-axis（与单页详情推入一致）；设置内部的嵌套子页（如果后续有）沿用同一动效。
+- 分类切换属于同级替换，使用 200ms 淡入淡出（`AppMotion.standard`）；详情内下钻沿用 300ms 横向 shared-axis。
 - `SelectSetting` 的 450 单/双行断点保留为控件级 token；详情内容区铺满右侧面板，不再限制 840 表单量度。
 
 ## 6. 页面适配规范
@@ -289,8 +289,10 @@ PaneController
 | 窗口拖拽、分屏、旋转导致 shell / 内容类 / 二级栏形态变化 | 尺寸变化 | **无补间**；结构当帧落位；最多允许标签或分隔线的 ≤120ms 透明度淡入，不动位置和尺寸 |
 | 顶栏 / 底栏显隐、头部归属、内容 padding | 尺寸变化 | 无动画，单帧完成 |
 | 主导航 tab 切换 | 用户点按 | 200ms fade-through（`standard`） |
-| 单页进入 / 返回详情 | 用户点按 / 系统返回 | 300ms 横向 shared-axis（`page`） |
-| 并排切换同级详情 | 用户点选 | 300ms 横向 shared-axis（`page`） |
+| 宽屏从主界面顶栏 / 侧栏进入设置、搜索、首页定制等页面 | 用户点按 | 200ms fade-through（`standard`），不位移 |
+| compact 进入 / 返回二级页（含从 tab 根页推入与根级全屏页） | 用户点按 / 系统返回 | 300ms 横向 shared-axis（`page`）：新页从右滑入，旧页（直接承载页）左移 0.4 视差 |
+| 单页进入 / 返回详情（自适应面板） | 用户点按 / 系统返回 | 300ms 横向 shared-axis（`page`），master 作为旧页左移 0.4 视差 |
+| 并排切换同级详情 / 设置分类 | 用户点选 | 200ms fade-through（`standard`） |
 | 详情内继续下钻 | 用户点按 | 300ms 横向 shared-axis |
 | 收藏侧栏选择高亮 | 用户点选 | 150ms 底色 |
 | 主题切换、菜单、对话框、现有抽屉 | 用户动作 | 保持 `standard` |
@@ -298,6 +300,7 @@ PaneController
 ### 7.3 规则
 
 - **动画不参与布局判断。** 可见性、指针命中、语义、头部归属、顶栏显隐都读目标状态（`ShellMode` / `ContentSize` / 栈深），不读动画值。
+- **按导航层级与覆盖关系决定转场。** 下钻 / 返回使用 shared-axis（旧页参与 0.4 视差）；同级替换、tab 切换与宽屏侧栏进入的整页淡入淡出。覆盖层（`SideBarRoute`、菜单、对话框、`Flyout`、toast、阅读器工具栏）只播自己的动效，不驱动下层页面。
 - **同一属性只有一个驱动。** 宽度变化不驱动任何 `AnimationController`；用户动作结束后再改尺寸，不会出现两个补间追同一个位置。
 - **可打断。** 用户动作的页面过渡从当前值重定向；连续快速点击不会叠加多层动画。
 - **减少动效。** 组件内统一读 `MediaQuery.disableAnimationsOf(context)`；路由在推入时由调用方上下文传入 `AppMotion.page(context)`（`PageRoute`、`SideBarRoute`、`showAppDialog`、菜单样式同理），不再混用平台全局值。`MaterialApp` 的主题动画时长继续在启动时读取平台设置，并补一个无障碍变化监听以重建。所有新动画必须走 `AppMotion.resolve`。
@@ -360,7 +363,7 @@ PaneController
 
 **必须改写的既有测试：**
 
-- `test/adaptive_transition_test.dart` 断言并排与窄屏的详情推入 / 替换都使用横向位移，而不是淡入淡出。
+- `test/adaptive_transition_test.dart` 断言窄屏详情推入为横向位移（master 带 0.4 视差），同级替换为淡入淡出。
 - `test/favorites_navigation_test.dart` 中两条面板折叠几何断言（“collapsing the wide sidebar clips the folder content”“collapsing into a narrower window starts at clamped offset”）钉的是被删除的 200ms 夹取动画；改为断言“跨阈值无动画、详情状态保持、命中区正确”。
 - `test/favorites_menu_test.dart` 的 360 / 1100 分支保留；若单页 master 仍是概览页，菜单 key 不变。
 - `test/navigation_bar_layout_test.dart` 保留动作顺序、命中区和短视口滚动；补 600 / 1300 边界与启动首帧断言。

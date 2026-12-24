@@ -36,7 +36,7 @@ FavoritesController _controller(WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('compact entering a folder keeps root overview position', (
+  testWidgets('compact entering a folder shifts root overview with parallax', (
     tester,
   ) async {
     final harness = await setUpFavoritesHarness(
@@ -53,16 +53,20 @@ void main() {
       await tester.pump();
       expect(tester.getTopLeft(overviewMenu), before);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.getTopLeft(overviewMenu), before);
+      expect(tester.getTopLeft(overviewMenu).dx, lessThan(before.dx));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('favorites-folder-menu')), findsOneWidget);
-      expect(tester.getTopLeft(overviewMenu), before);
+      expect(
+        tester.getTopLeft(overviewMenu).dx,
+        closeTo(before.dx - 144, 0.01),
+      );
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.getTopLeft(overviewMenu), before);
+      expect(tester.getTopLeft(overviewMenu).dx, lessThan(before.dx));
       await tester.pumpAndSettle();
       expect(find.text('Favorites'), findsOneWidget);
+      expect(tester.getTopLeft(overviewMenu), before);
       expect(tester.takeException(), isNull);
     } finally {
       await harness.dispose(tester);
@@ -1093,10 +1097,13 @@ void main() {
       await tester.pump();
       expect(tester.getTopLeft(overviewMenu), before);
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.getTopLeft(overviewMenu), before);
+      expect(tester.getTopLeft(overviewMenu).dx, lessThan(before.dx));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Back'), findsOneWidget);
-      expect(tester.getTopLeft(overviewMenu), before);
+      expect(
+        tester.getTopLeft(overviewMenu).dx,
+        closeTo(before.dx - 144, 0.01),
+      );
       expect(_controller(tester).stack, hasLength(1));
 
       await tester.tap(find.byIcon(Icons.local_activity));

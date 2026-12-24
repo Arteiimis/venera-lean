@@ -20,6 +20,36 @@ Widget _stack(List<String> keys, {required bool inline}) {
   );
 }
 
+class _RootProbe extends StatefulWidget {
+  const _RootProbe();
+
+  @override
+  State<_RootProbe> createState() => _RootProbeState();
+}
+
+class _RootProbeState extends State<_RootProbe> {
+  int count = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: TextButton(
+        key: const ValueKey('root-probe'),
+        onPressed: () => setState(() => count++),
+        child: Text('root-$count'),
+      ),
+    );
+  }
+}
+
+double _backgroundDx(WidgetTester tester) {
+  final translation = find.descendant(
+    of: find.byKey(const ValueKey('adaptive-background')),
+    matching: find.byType(FractionalTranslation),
+  );
+  return tester.widget<FractionalTranslation>(translation).translation.dx;
+}
+
 double _translationOf(WidgetTester tester, String key) {
   final entry = find.byKey(ValueKey('adaptive-detail-$key'));
   final translation = find.descendant(
@@ -218,6 +248,207 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(_translationOf(tester, 'c'), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact master shifts with parallax under a pushed detail', (
+    tester,
+  ) async {
+    Widget scaffold(List<String> keys) {
+      return MaterialApp(
+        home: AdaptivePaneScaffold(
+          inline: false,
+          compactRoot: const Center(child: Text('master-root')),
+          inlineMaster: const SizedBox(),
+          details: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => Center(child: Text('detail-$key')),
+              ),
+          ],
+        ),
+      );
+    }
+
+    double backgroundDx() => _backgroundDx(tester);
+
+    await tester.pumpWidget(scaffold(const []));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(scaffold(const ['a']));
+    await tester.pump();
+    expect(backgroundDx(), 0);
+
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(backgroundDx(), lessThan(0));
+    expect(backgroundDx(), greaterThan(-0.4));
+
+    await tester.pumpAndSettle();
+    expect(backgroundDx(), closeTo(-0.4, 0.0001));
+
+    await tester.pumpWidget(scaffold(const []));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(backgroundDx(), lessThan(0));
+    await tester.pumpAndSettle();
+    expect(backgroundDx(), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('inline nested push only gives the top detail a back action', (
+    tester,
+  ) async {
+    Widget stack(List<String> keys) {
+      return MaterialApp(
+        home: AdaptiveDetailStack(
+          inline: true,
+          items: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => Builder(
+                  builder: (context) {
+                    final onBack = DetailPaneScope.maybeOf(context)?.onBack;
+                    return Center(child: Text('back-$key-${onBack != null}'));
+                  },
+                ),
+              ),
+          ],
+          onBack: () {},
+        ),
+      );
+    }
+
+    await tester.pumpWidget(stack(const ['a']));
+    await tester.pumpAndSettle();
+    expect(find.text('back-a-false'), findsOneWidget);
+
+    await tester.pumpWidget(stack(const ['a', 'b']));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('back-a-false'), findsOneWidget);
+    expect(find.text('back-b-true'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('back-a-false'), findsOneWidget);
+    expect(find.text('back-b-true'), findsOneWidget);
+
+    await tester.pumpWidget(stack(const ['a']));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('back-a-false'), findsOneWidget);
+    expect(find.text('back-b-true'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('back-a-false'), findsOneWidget);
+    expect(find.text('back-b-true'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pushing during master exit redirects parallax without jumping', (
+    tester,
+  ) async {
+    Widget scaffold(List<String> keys) {
+      return MaterialApp(
+        home: AdaptivePaneScaffold(
+          inline: false,
+          compactRoot: const Center(child: Text('master-root')),
+          inlineMaster: const SizedBox(),
+          details: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => Center(child: Text('detail-$key')),
+              ),
+          ],
+        ),
+      );
+    }
+
+    await tester.pumpWidget(scaffold(const []));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(scaffold(const ['a']));
+    await tester.pumpAndSettle();
+    expect(_backgroundDx(tester), closeTo(-0.4, 0.0001));
+
+    await tester.pumpWidget(scaffold(const []));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final mid = _backgroundDx(tester);
+    expect(mid, greaterThan(-0.4));
+    expect(mid, lessThan(0));
+
+    await tester.pumpWidget(scaffold(const ['b']));
+    await tester.pump();
+    expect(_backgroundDx(tester), closeTo(mid, 0.0001));
+
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(_backgroundDx(tester), lessThan(mid));
+    await tester.pumpAndSettle();
+    expect(_backgroundDx(tester), closeTo(-0.4, 0.0001));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact master keeps state across pushes and layout changes', (
+    tester,
+  ) async {
+    Widget scaffold({required bool inline, required List<String> keys}) {
+      return MaterialApp(
+        home: AdaptivePaneScaffold(
+          inline: inline,
+          compactRoot: const _RootProbe(),
+          inlineMaster: const SizedBox(),
+          details: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => Center(child: Text('detail-$key')),
+              ),
+          ],
+        ),
+      );
+    }
+
+    await tester.pumpWidget(scaffold(inline: false, keys: const []));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('root-probe')));
+    await tester.pump();
+    expect(find.text('root-1'), findsOneWidget);
+
+    final state = tester.state<_RootProbeState>(find.byType(_RootProbe));
+
+    await tester.pumpWidget(scaffold(inline: false, keys: const ['a']));
+    await tester.pumpAndSettle();
+    expect(
+      identical(
+        tester.state(find.byType(_RootProbe, skipOffstage: false)),
+        state,
+      ),
+      isTrue,
+    );
+
+    await tester.pumpWidget(scaffold(inline: true, keys: const ['a']));
+    await tester.pumpAndSettle();
+    expect(
+      identical(
+        tester.state(find.byType(_RootProbe, skipOffstage: false)),
+        state,
+      ),
+      isTrue,
+    );
+
+    await tester.pumpWidget(scaffold(inline: false, keys: const ['a']));
+    await tester.pumpAndSettle();
+    expect(
+      identical(
+        tester.state(find.byType(_RootProbe, skipOffstage: false)),
+        state,
+      ),
+      isTrue,
+    );
+
+    await tester.pumpWidget(scaffold(inline: false, keys: const []));
+    await tester.pumpAndSettle();
+    expect(find.text('root-1'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

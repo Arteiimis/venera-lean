@@ -13,6 +13,7 @@ import 'package:window_manager/window_manager.dart';
 import 'components/components.dart';
 import 'components/window_frame.dart';
 import 'foundation/app.dart';
+import 'foundation/app_page_route.dart';
 import 'foundation/app_update_service.dart';
 import 'foundation/appdata.dart';
 import 'foundation/theme_colors.dart';
@@ -320,11 +321,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     Brightness brightness,
   ) => buildAppTheme(primary, secondary, tertiary, brightness);
 
-  @override
-  Widget build(BuildContext context) {
-    Widget home;
+  Widget _buildHome() {
     if (_initializationFailure != null) {
-      home = InitializationFailurePage(
+      return InitializationFailurePage(
         failure: _initializationFailure!,
         onRetry: () async {
           final failure = await init();
@@ -337,7 +336,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         },
       );
     } else if (appdata.settings['authorizationRequired']) {
-      home = AuthPage(
+      return AuthPage(
         onSuccessfulAuth: () {
           _authenticated = true;
           App.rootContext.toReplacement(() => const MainPage());
@@ -345,8 +344,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         },
       );
     } else {
-      home = const MainPage();
+      return const MainPage();
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final dynamicScheme = widget.dynamicColor?.value;
     Color? primary, secondary, tertiary;
     if (appdata.settings['color'] != 'system' || dynamicScheme == null) {
@@ -358,7 +361,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
     return MaterialApp(
       title: "Venera Lean",
-      home: home,
+      // MaterialPageRoute refuses to drive the previous route's secondary
+      // animation for routes outside MaterialRouteTransitionMixin, so the
+      // shell home route has to be an AppPageRoute to shift under pushes.
+      onGenerateRoute: (settings) {
+        if (settings.name == Navigator.defaultRouteName) {
+          return AppPageRoute<void>(
+            settings: settings,
+            preventRebuild: false,
+            builder: (_) => _buildHome(),
+          );
+        }
+        return null;
+      },
       debugShowCheckedModeBanner: false,
       themeAnimationDuration: AppMotion.reduceMotion
           ? Duration.zero

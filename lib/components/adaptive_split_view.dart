@@ -64,24 +64,6 @@ class AdaptivePaneScaffold extends StatelessWidget {
       fit: StackFit.expand,
       clipBehavior: Clip.hardEdge,
       children: [
-        Positioned.fill(
-          child: Offstage(
-            offstage: !showCompactRoot,
-            child: IgnorePointer(
-              ignoring: !showCompactRoot || hasDetails,
-              child: ExcludeSemantics(
-                excluding: !showCompactRoot || hasDetails,
-                child: ExcludeFocus(
-                  excluding: !showCompactRoot || hasDetails,
-                  child: TickerMode(
-                    enabled: showCompactRoot && !hasDetails,
-                    child: compactRoot,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
         Positioned(
           left: 0,
           top: 0,
@@ -108,6 +90,22 @@ class AdaptivePaneScaffold extends StatelessWidget {
           bottom: 0,
           child: AdaptiveDetailStack(
             inline: inline,
+            background: Offstage(
+              offstage: !showCompactRoot,
+              child: IgnorePointer(
+                ignoring: !showCompactRoot || hasDetails,
+                child: ExcludeSemantics(
+                  excluding: !showCompactRoot || hasDetails,
+                  child: ExcludeFocus(
+                    excluding: !showCompactRoot || hasDetails,
+                    child: TickerMode(
+                      enabled: showCompactRoot && !hasDetails,
+                      child: compactRoot,
+                    ),
+                  ),
+                ),
+              ),
+            ),
             items: details,
             onBack: onDetailBack,
           ),
@@ -123,6 +121,7 @@ class AdaptiveDetailStack extends StatefulWidget {
     required this.inline,
     required this.items,
     this.onBack,
+    this.background,
   });
 
   final bool inline;
@@ -130,6 +129,8 @@ class AdaptiveDetailStack extends StatefulWidget {
   final List<AdaptiveDetailItem> items;
 
   final VoidCallback? onBack;
+
+  final Widget? background;
 
   @override
   State<AdaptiveDetailStack> createState() => _AdaptiveDetailStackState();
@@ -164,9 +165,16 @@ class _AdaptiveDetailStackState extends State<AdaptiveDetailStack>
     with TickerProviderStateMixin {
   final _entries = <_AdaptiveDetailEntry>[];
 
+  late final AnimationController _backgroundController;
+
   @override
   void initState() {
     super.initState();
+    _backgroundController = AnimationController(
+      vsync: this,
+      duration: AppMotion.pageDuration,
+      value: widget.items.isEmpty ? 0 : 1,
+    );
     for (var i = 0; i < widget.items.length; i++) {
       _entries.add(
         _createEntry(widget.items[i], animate: false, depth: i, fade: false),
@@ -246,6 +254,7 @@ class _AdaptiveDetailStackState extends State<AdaptiveDetailStack>
     for (final entry in _entries) {
       entry.controller.dispose();
     }
+    _backgroundController.dispose();
     super.dispose();
   }
 
@@ -267,6 +276,18 @@ class _AdaptiveDetailStackState extends State<AdaptiveDetailStack>
     final oldByKey = {for (final entry in _entries) entry.key: entry};
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final modeChanged = widget.inline != oldWidget.inline;
+    final wasEmpty = oldWidget.items.isEmpty;
+    final isEmpty = items.isEmpty;
+    if (modeChanged || reduceMotion) {
+      _backgroundController.stop();
+      _backgroundController.value = isEmpty ? 0 : 1;
+    } else if (wasEmpty != isEmpty) {
+      _backgroundController.animateTo(
+        isEmpty ? 0 : 1,
+        duration: AppMotion.pageDuration,
+        curve: isEmpty ? AppMotion.standardCurve : AppMotion.pageCurve,
+      );
+    }
     final fadeTransition =
         oldKeys.isNotEmpty &&
         nextKeys.isNotEmpty &&
@@ -403,6 +424,17 @@ class _AdaptiveDetailStackState extends State<AdaptiveDetailStack>
     });
   }
 
+  Widget _buildBackground(Widget child) {
+    return AnimatedBuilder(
+      animation: _backgroundController,
+      child: child,
+      builder: (context, child) => FractionalTranslation(
+        translation: Offset(-0.4 * _backgroundController.value, 0),
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final topKey = widget.items.isEmpty ? null : widget.items.last.key;
@@ -412,6 +444,11 @@ class _AdaptiveDetailStackState extends State<AdaptiveDetailStack>
       child: Stack(
         fit: StackFit.expand,
         children: [
+          if (widget.background != null)
+            Positioned.fill(
+              key: const ValueKey('adaptive-background'),
+              child: _buildBackground(widget.background!),
+            ),
           for (var i = 0; i < _entries.length; i++)
             Positioned.fill(
               key: ValueKey('adaptive-detail-${_entries[i].key}'),
@@ -438,7 +475,7 @@ class _AdaptiveDetailStackState extends State<AdaptiveDetailStack>
                         child: Material(
                           color: surface,
                           child: DetailPaneScope(
-                            onBack: widget.inline && widget.items.length <= 1
+                            onBack: widget.inline && entry.depth == 0
                                 ? null
                                 : widget.onBack,
                             child: RepaintBoundary(child: page),

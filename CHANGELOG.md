@@ -4,6 +4,51 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.12] - 2026-12-26
+
+### Added
+
+- Settings: a search box (Ctrl+F on desktop) finds settings by name, description and synonyms, then opens the category and highlights the matching row.
+- Settings: rows that differ from their default show a reset button.
+- Settings: Restore default settings resets app preferences on the device while keeping accounts, sources, favorites, history, block lists, page lists and per-comic overrides.
+- Sidebar: on wide windows the main sidebar collapses to an icon rail from its toggle or the Sidebar setting, and the choice is remembered.
+
+### Changed
+
+- Settings: categories are now Reading, Appearance, Browse & Search, Favorites, Local & Downloads, Backup & Sync, Network & Security, Advanced and About.
+- Settings: detail pages open inside the settings pane instead of as overlay dialogs.
+- Settings: Reading shows whether it edits global, this-device or this-comic settings.
+- Settings: setting rows share one consistent control layout.
+- Settings: switching categories or leaving an unfinished form asks before discarding unsaved changes.
+- Explore: sub-tabs slide in the direction of the selected tab instead of crossfading.
+- Explore: jumping across several tabs slides one page and skips the tabs in between.
+- Navigation: pushed pages slide in while the page beneath shifts back and darkens.
+- Navigation: pages opened from the wide sidebar or between siblings in a wide detail pane still fade.
+- Explore: returning to the Explore tab keeps its scroll position.
+- Explore: tapping the active Explore tab scrolls the page to the top.
+- Reader: local pages decode directly from the file path.
+- Reader: local pages that fit the reader's pixel budget are no longer decoded at full size and rescaled.
+- Reader: dragging the page slider combines rapid jumps so only the latest target is decoded before switching.
+- Reader: cancelling a slider drag returns to the page where the drag started.
+- Scrolling: mouse wheel and touchpad scrolling ease with a damped spring instead of restarting a tween on every event.
+
+### Removed
+
+- Main page: the Customize home and Search pane actions are removed.
+
+### Fixed
+
+- Settings: per-comic and per-device reader overrides now apply to all reader settings instead of being ignored by some of them.
+- Settings: changing or resetting per-comic and per-device reader settings saves immediately.
+- Settings: toggle rows respond to taps anywhere on the row.
+- Settings: settings that depend on another setting follow its effective value.
+- Favorites: switching tabs in the compact layout no longer flashes or shifts the fading pages.
+- Favorites: the compact favorites overview keeps its top offset when a detail opens.
+- Favorites: a detail selected in the wide layout no longer carries over into the compact layout, which now opens on the favorites overview.
+- Favorites: the folder header no longer flashes a back arrow while navigating nested folders on a wide window.
+- Tabs: switching tabs while a page is open over the tabs changes tabs without crossfading behind the closing page.
+- Scrolling: reversing the scroll direction at the top or bottom edge no longer jumps to the target position.
+
 ## [2026.12.11] - 2026-12-24
 
 ### Changed
@@ -275,6 +320,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.12]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.11...v2026.12.12
 [2026.12.11]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.10...v2026.12.11
 [2026.12.10]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.9...v2026.12.10
 [2026.12.9]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.8...v2026.12.9

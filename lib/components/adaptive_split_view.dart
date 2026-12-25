@@ -427,7 +427,12 @@ class _AdaptiveDetailStackState extends State<AdaptiveDetailStack>
   Widget _buildBackground(Widget child) {
     return AnimatedBuilder(
       animation: _backgroundController,
-      child: child,
+      child: CoveredScrim(
+        progress: widget.inline
+            ? const AlwaysStoppedAnimation<double>(0)
+            : _backgroundController,
+        child: child,
+      ),
       builder: (context, child) => FractionalTranslation(
         translation: Offset(-0.4 * _backgroundController.value, 0),
         child: child,
@@ -514,10 +519,20 @@ class _AdaptiveDetailEntryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final parallaxCurve = fade || parallax == null
+        ? null
+        : AppMotion.directional(parallax!, curve: AppMotion.pageCurve);
     final animations = <Listenable>[controller, ?parallax];
+    final content = Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (parallaxCurve != null) CoveredScrim(progress: parallaxCurve),
+      ],
+    );
     return AnimatedBuilder(
       animation: Listenable.merge(animations),
-      child: child,
+      child: content,
       builder: (context, child) {
         double opacity = 1;
         double offset = 0;
@@ -531,12 +546,7 @@ class _AdaptiveDetailEntryView extends StatelessWidget {
             controller,
             curve: AppMotion.pageCurve,
           ).value;
-          final parallaxValue = parallax == null
-              ? 0.0
-              : AppMotion.directional(
-                  parallax!,
-                  curve: AppMotion.pageCurve,
-                ).value;
+          final parallaxValue = parallaxCurve?.value ?? 0.0;
           offset = (1 - value) - 0.4 * parallaxValue;
         }
         return IgnorePointer(

@@ -86,6 +86,11 @@ void main() {
       expect(Settings.hasDefault(key), isTrue, reason: entry.id);
       expect(keys.add(key), isTrue, reason: 'duplicate key $key');
     }
+    expect(keys, contains(Appdata.mainSidebarCollapsedSettingKey));
+    expect(
+      Settings.defaultValueFor(Appdata.mainSidebarCollapsedSettingKey),
+      isFalse,
+    );
   });
 
   test('search matches title, keywords and requires all tokens', () {
@@ -105,6 +110,18 @@ void main() {
         'storage.cacheRetention',
         'storage.clearCache',
       ]),
+    );
+    expect(
+      SettingsRegistry.search('sidebar').map((result) => result.entry.id),
+      contains('appearance.collapseMainSidebar'),
+    );
+    expect(
+      SettingsRegistry.search('rail').map((result) => result.entry.id),
+      contains('appearance.collapseMainSidebar'),
+    );
+    expect(
+      SettingsRegistry.search('侧栏').map((result) => result.entry.id),
+      contains('appearance.collapseMainSidebar'),
     );
     expect(SettingsRegistry.search(''), isEmpty);
     expect(SettingsRegistry.search('   '), isEmpty);
@@ -175,6 +192,7 @@ void main() {
     expect(resettable, contains('theme_mode'));
     expect(resettable, contains('proxy'));
     expect(resettable, contains('customImageProcessing'));
+    expect(resettable, contains(Appdata.mainSidebarCollapsedSettingKey));
     expect(resettable, isNot(contains('webdav')));
     expect(resettable, isNot(contains('deviceId')));
     expect(resettable, isNot(contains('dataVersion')));
@@ -187,6 +205,7 @@ void main() {
     settings['theme_mode'] = 'dark';
     settings['proxy'] = 'direct';
     settings['customImageProcessing'] = 'script';
+    settings[Appdata.mainSidebarCollapsedSettingKey] = true;
     settings['readerMode'] = 'galleryTopToBottom';
     settings['webdav'] = ['https://example.invalid', 'user', 'pass'];
     settings['deviceId'] = 'device-keep';
@@ -201,6 +220,7 @@ void main() {
     expect(settings['theme_mode'], 'system');
     expect(settings['proxy'], 'system');
     expect(settings['customImageProcessing'], defaultCustomImageProcessing);
+    expect(settings[Appdata.mainSidebarCollapsedSettingKey], isFalse);
     expect(settings['readerMode'], 'galleryLeftToRight');
     expect(settings['webdav'], ['https://example.invalid', 'user', 'pass']);
     expect(settings['deviceId'], 'device-keep');

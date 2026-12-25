@@ -65,6 +65,17 @@ ShellMode resolveShellMode(double width, {ShellMode? previous}) {
   return ShellMode.compact;
 }
 
+double shellSidebarWidth(ShellMode mode, {required bool collapsed}) =>
+    switch (mode) {
+      ShellMode.compact => 0,
+      ShellMode.rail => AppLayout.railFoldedWidth,
+      ShellMode.expanded =>
+        collapsed ? AppLayout.railFoldedWidth : AppLayout.railExpandedWidth,
+    };
+
+bool shellSidebarShowsTitles(ShellMode mode, {required bool collapsed}) =>
+    mode == ShellMode.expanded && !collapsed;
+
 ContentSize contentSizeFor(double width) {
   if (width < AppLayout.compactMax) {
     return ContentSize.compact;

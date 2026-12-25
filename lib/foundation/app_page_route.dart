@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/covered_scrim.dart';
 import 'package:venera/foundation/motion.dart';
 
 const double _kBackGestureWidth = 20.0;
@@ -623,21 +624,25 @@ class _SecondarySlideTransition extends StatefulWidget {
 
 class _SecondarySlideTransitionState extends State<_SecondarySlideTransition> {
   Animation<double>? _source;
+  Animation<double>? _curve;
   Animation<Offset>? _position;
 
   @override
   Widget build(BuildContext context) {
     if (!identical(widget.animation, _source)) {
       _source = widget.animation;
-      final curved = App.isIOS
+      _curve = App.isIOS
           ? widget.animation
           : AppMotion.directional(widget.animation, curve: AppMotion.pageCurve);
       _position = Tween<Offset>(
         begin: Offset.zero,
         end: const Offset(-0.4, 0),
-      ).animate(curved);
+      ).animate(_curve!);
     }
 
-    return SlideTransition(position: _position!, child: widget.child);
+    return SlideTransition(
+      position: _position!,
+      child: CoveredScrim(progress: _curve!, child: widget.child),
+    );
   }
 }

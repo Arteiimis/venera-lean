@@ -692,6 +692,29 @@ class _TabViewBodyState extends State<TabViewBody> {
   }
 }
 
+Widget _tabPageHost({
+  required String prefix,
+  required int index,
+  required bool visible,
+  required bool active,
+  required Widget child,
+}) {
+  return Offstage(
+    key: ValueKey('$prefix-slot-$index'),
+    offstage: !visible,
+    child: TickerMode(
+      enabled: active,
+      child: IgnorePointer(
+        ignoring: !active,
+        child: ExcludeSemantics(
+          excluding: !active,
+          child: ExcludeFocus(excluding: !active, child: child),
+        ),
+      ),
+    ),
+  );
+}
+
 class FadeTabBarView extends StatefulWidget {
   const FadeTabBarView({
     super.key,
@@ -860,17 +883,228 @@ class _FadeTabBarViewState extends State<FadeTabBarView>
       ),
     );
     child = Opacity(opacity: opacity, child: child);
-    return Offstage(
-      key: ValueKey('fade-tab-slot-$index'),
-      offstage: !visible,
-      child: TickerMode(
-        enabled: active,
-        child: IgnorePointer(
-          ignoring: !active,
-          child: ExcludeSemantics(
-            excluding: !active,
-            child: ExcludeFocus(excluding: !active, child: child),
+    return _tabPageHost(
+      prefix: 'fade-tab',
+      index: index,
+      visible: visible,
+      active: active,
+      child: child,
+    );
+  }
+}
+
+class SlideTabBarView extends StatefulWidget {
+  const SlideTabBarView({
+    super.key,
+    required this.controller,
+    required this.children,
+  });
+
+  final TabController controller;
+
+  final List<Widget> children;
+
+  @override
+  State<SlideTabBarView> createState() => _SlideTabBarViewState();
+}
+
+class _SlideMotion {
+  const _SlideMotion(this.from, this.to);
+
+  final double from;
+  final double to;
+}
+
+class _SlideTabBarViewState extends State<SlideTabBarView>
+    with SingleTickerProviderStateMixin {
+  // Hidden pages keep the exact widget shape of visible ones so their element
+  // tree survives slot changes; this never-notifying animation keeps them
+  // unsubscribed from the slide ticker.
+  static const _idleAnimation = AlwaysStoppedAnimation<double>(1.0);
+
+  late TabController _controller;
+  late final AnimationController _slideController;
+  final _built = <int>{};
+  final _motions = <int, _SlideMotion>{};
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _slideController = AnimationController(
+      vsync: this,
+      duration: AppMotion.standardDuration,
+      value: 1,
+    )..addStatusListener(_onSlideStatus);
+    _attach(widget.controller);
+  }
+
+  int get _maxIndex => widget.children.isEmpty ? 0 : widget.children.length - 1;
+
+  void _attach(TabController controller) {
+    _controller = controller;
+    _currentIndex = controller.index.clamp(0, _maxIndex);
+    _clearSlide();
+    _built
+      ..clear()
+      ..add(_currentIndex);
+    _controller.addListener(_onControllerChanged);
+  }
+
+  void _detach() {
+    _controller.removeListener(_onControllerChanged);
+  }
+
+  void _clearSlide() {
+    _motions.clear();
+    _slideController.stop();
+    _slideController.value = 1;
+  }
+
+  void _onSlideStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _motions.isNotEmpty && mounted) {
+      setState(() => _motions.clear());
+    }
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    final index = _controller.index.clamp(0, _maxIndex);
+    if (index == _currentIndex) return;
+    final previous = _currentIndex;
+    _currentIndex = index;
+    _built.add(index);
+    if (_controller.indexIsChanging &&
+        _slideController.duration != Duration.zero) {
+      _startSlide(previous: previous, target: index);
+    } else {
+      _clearSlide();
+    }
+    setState(() {});
+  }
+
+  double _slideOffset(int index) {
+    final motion = _motions[index];
+    if (motion == null) return 0;
+    final progress = AppMotion.standardCurve.transform(_slideController.value);
+    return motion.from + (motion.to - motion.from) * progress;
+  }
+
+  void _startSlide({required int previous, required int target}) {
+    // TabController.animation sweeps through every intermediate index, which
+    // would mount unvisited tabs; a private 0..1 progress keeps a distant jump
+    // to one viewport and lets retargets resume from each visible page's offset.
+    final current = <int, double>{
+      for (final index in _motions.keys) index: _slideOffset(index),
+    };
+    if (current.isEmpty) current[previous] = 0;
+    final next = <int, _SlideMotion>{};
+    for (final entry in current.entries) {
+      final index = entry.key;
+      final offset = entry.value;
+      if (offset.abs() >= 1) continue;
+      next[index] = index == target
+          ? _SlideMotion(offset, 0)
+          : _SlideMotion(offset, index < target ? -1 : 1);
+    }
+    next.putIfAbsent(target, () => _SlideMotion(target > previous ? 1 : -1, 0));
+    _motions
+      ..clear()
+      ..addAll(next);
+    _slideController.forward(from: 0);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = AppMotion.standard(context);
+    _slideController.duration = duration;
+    if (duration == Duration.zero && _motions.isNotEmpty) {
+      _clearSlide();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SlideTabBarView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller)) {
+      _detach();
+      _attach(widget.controller);
+    } else if (oldWidget.children.length != widget.children.length) {
+      _built.removeWhere((index) => index > _maxIndex);
+      _currentIndex = _controller.index.clamp(0, _maxIndex);
+      _clearSlide();
+      _built.add(_currentIndex);
+    }
+  }
+
+  @override
+  void dispose() {
+    _detach();
+    _slideController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final children = widget.children;
+    if (children.isEmpty) return const SizedBox.shrink();
+    final flip = Directionality.of(context) == TextDirection.rtl ? -1.0 : 1.0;
+    _built
+      ..removeWhere((index) => index < 0 || index >= children.length)
+      ..add(_currentIndex);
+    final visible = <int>{_currentIndex, ..._motions.keys};
+    final hidden = [
+      for (final index in _built)
+        if (!visible.contains(index)) index,
+    ]..sort();
+    final leaving = [
+      for (final index in _motions.keys)
+        if (index != _currentIndex) index,
+    ]..sort();
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final index in hidden)
+            _buildPage(index, flip: flip, visible: false, active: false),
+          for (final index in leaving)
+            _buildPage(index, flip: flip, visible: true, active: false),
+          _buildPage(_currentIndex, flip: flip, visible: true, active: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPage(
+    int index, {
+    required double flip,
+    required bool visible,
+    required bool active,
+  }) {
+    final animated = _motions.containsKey(index);
+    return _tabPageHost(
+      prefix: 'slide-tab',
+      index: index,
+      visible: visible,
+      active: active,
+      child: AnimatedBuilder(
+        animation: animated ? _slideController : _idleAnimation,
+        // The boundary sits under the translation so each frame only moves the
+        // cached page layer instead of repainting it.
+        child: RepaintBoundary(
+          child: KeyedSubtree(
+            key: ValueKey('slide-tab-page-$index'),
+            child: ColoredBox(
+              color: Theme.of(context).colorScheme.surface,
+              child: widget.children[index],
+            ),
           ),
+        ),
+        builder: (context, child) => FractionalTranslation(
+          key: ValueKey('slide-tab-translation-$index'),
+          translation: Offset((animated ? _slideOffset(index) : 0) * flip, 0),
+          child: child,
         ),
       ),
     );

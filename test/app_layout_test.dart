@@ -42,4 +42,56 @@ void main() {
     expect(resolveInlineSecondary(695, wasInline: true), isFalse);
     expect(resolveInlineSecondary(705, wasInline: false), isFalse);
   });
+
+  test('sidebar width and titles follow shell mode and collapse state', () {
+    expect(shellSidebarWidth(ShellMode.compact, collapsed: false), 0);
+    expect(shellSidebarWidth(ShellMode.compact, collapsed: true), 0);
+    expect(
+      shellSidebarWidth(ShellMode.rail, collapsed: false),
+      AppLayout.railFoldedWidth,
+    );
+    expect(
+      shellSidebarWidth(ShellMode.rail, collapsed: true),
+      AppLayout.railFoldedWidth,
+    );
+    expect(
+      shellSidebarWidth(ShellMode.expanded, collapsed: false),
+      AppLayout.railExpandedWidth,
+    );
+    expect(
+      shellSidebarWidth(ShellMode.expanded, collapsed: true),
+      AppLayout.railFoldedWidth,
+    );
+
+    expect(shellSidebarShowsTitles(ShellMode.compact, collapsed: false), false);
+    expect(shellSidebarShowsTitles(ShellMode.compact, collapsed: true), false);
+    expect(shellSidebarShowsTitles(ShellMode.rail, collapsed: false), false);
+    expect(shellSidebarShowsTitles(ShellMode.rail, collapsed: true), false);
+    expect(shellSidebarShowsTitles(ShellMode.expanded, collapsed: false), true);
+    expect(shellSidebarShowsTitles(ShellMode.expanded, collapsed: true), false);
+  });
+
+  test('collapsed sidebar keeps wide content across the expanded range', () {
+    for (final width in [AppLayout.expandedLeave, AppLayout.expandedMin]) {
+      expect(
+        contentSizeFor(width - AppLayout.railExpandedWidth),
+        ContentSize.wide,
+      );
+      expect(
+        contentSizeFor(width - AppLayout.railFoldedWidth),
+        ContentSize.wide,
+      );
+    }
+    for (final collapsed in [false, true]) {
+      final mode = resolveShellMode(
+        AppLayout.expandedLeave,
+        previous: ShellMode.expanded,
+      );
+      expect(mode, ShellMode.expanded);
+      expect(
+        shellSidebarWidth(mode, collapsed: collapsed),
+        collapsed ? AppLayout.railFoldedWidth : AppLayout.railExpandedWidth,
+      );
+    }
+  });
 }

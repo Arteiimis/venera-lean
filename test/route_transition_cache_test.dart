@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/app_page_route.dart';
 import 'package:venera/foundation/context.dart';
+import 'package:venera/foundation/covered_scrim.dart';
 import 'package:venera/foundation/motion.dart';
 import 'package:venera/foundation/theme_colors.dart';
 
@@ -33,6 +34,15 @@ class _CountingPageState extends State<_CountingPage> {
       ),
     );
   }
+}
+
+double _scrimProgressOf(WidgetTester tester, String text) {
+  final scrims = find.ancestor(
+    of: find.text(text, skipOffstage: false),
+    matching: find.byType(CoveredScrim, skipOffstage: false),
+  );
+  expect(scrims, findsOneWidget);
+  return tester.widget<CoveredScrim>(scrims).progress.value;
 }
 
 void main() {
@@ -214,6 +224,11 @@ void main() {
       find.ancestor(of: target, matching: find.byType(SlideTransition)),
       findsNothing,
     );
+    expect(
+      find.ancestor(of: target, matching: find.byType(CoveredScrim)),
+      findsNothing,
+    );
+    expect(find.byType(CoveredScrim), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('faded target'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
@@ -298,11 +313,137 @@ void main() {
     );
     expect(fade.opacity.value, greaterThan(0));
     expect(fade.opacity.value, lessThan(1));
+    expect(_scrimProgressOf(tester, 'slide page'), 0);
+    expect(
+      find.ancestor(of: target, matching: find.byType(CoveredScrim)),
+      findsNothing,
+    );
 
     await tester.pumpAndSettle();
     expect(find.text('fade target'), findsOneWidget);
+    expect(_scrimProgressOf(tester, 'slide page'), 0);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('covered route scrim deepens on push and clears on pop', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        onGenerateRoute: (settings) => AppPageRoute<void>(
+          settings: settings,
+          preventRebuild: false,
+          builder: (_) => Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  AppPageRoute<void>(
+                    builder: (_) => const Center(child: Text('scrim target')),
+                  ),
+                ),
+                child: const Text('scrim home'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_scrimProgressOf(tester, 'scrim home'), 0);
+
+    await tester.tap(find.text('scrim home'));
+    await tester.pump();
+    expect(_scrimProgressOf(tester, 'scrim home'), 0);
+
+    await tester.pump(const Duration(milliseconds: 80));
+    final pushMid = _scrimProgressOf(tester, 'scrim home');
+    expect(pushMid, greaterThan(0));
+    expect(pushMid, lessThan(1));
+    expect(_scrimProgressOf(tester, 'scrim target'), 0);
+    final oldScrim = find.ancestor(
+      of: find.text('scrim home'),
+      matching: find.byType(CoveredScrim),
+    );
+    final oldSlides = find
+        .ancestor(of: oldScrim, matching: find.byType(SlideTransition))
+        .evaluate()
+        .map(
+          (element) => (element.widget as SlideTransition).position.value.dx,
+        );
+    expect(oldSlides.any((dx) => dx < 0 && dx > -0.4), isTrue);
+
+    await tester.pumpAndSettle();
+    expect(_scrimProgressOf(tester, 'scrim home'), 1);
+    expect(_scrimProgressOf(tester, 'scrim target'), 0);
+
+    Navigator.of(tester.element(find.text('scrim target'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final popMid = _scrimProgressOf(tester, 'scrim home');
+    expect(popMid, greaterThan(0));
+    expect(popMid, lessThan(1));
+    await tester.pumpAndSettle();
+    expect(_scrimProgressOf(tester, 'scrim home'), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('static root route scrim follows a root-level push', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        onGenerateRoute: (settings) => AppPageRoute<void>(
+          settings: settings,
+          preventRebuild: false,
+          transitionBuilder: const StaticPageTransitionBuilder(),
+          builder: (_) => Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  AppPageRoute<void>(
+                    builder: (_) => const Center(child: Text('static target')),
+                  ),
+                ),
+                child: const Text('static home'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_scrimProgressOf(tester, 'static home'), 0);
+
+    await tester.tap(find.text('static home'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final mid = _scrimProgressOf(tester, 'static home');
+    expect(mid, greaterThan(0));
+    expect(mid, lessThan(1));
+    await tester.pumpAndSettle();
+    expect(_scrimProgressOf(tester, 'static home'), 1);
+    expect(_scrimProgressOf(tester, 'static target'), 0);
+
+    Navigator.of(tester.element(find.text('static target'))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final popMid = _scrimProgressOf(tester, 'static home');
+    expect(popMid, greaterThan(0));
+    expect(popMid, lessThan(1));
+    await tester.pumpAndSettle();
+    expect(_scrimProgressOf(tester, 'static home'), 0);
     expect(tester.takeException(), isNull);
   });
 

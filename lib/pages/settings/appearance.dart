@@ -98,6 +98,11 @@ class AppearanceSettings extends StatelessWidget {
         title: entry.titleKey.tl,
         binding: _entryBinding(entry),
       ),
+      'appearance.collapseMainSidebar': (context, entry) => SettingsSwitchTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        binding: _entryBinding(entry),
+      ),
       'appearance.language': (context, entry) => SettingsSelectTile(
         title: entry.titleKey.tl,
         binding: _entryBinding(entry, onChanged: App.forceRebuildTree),

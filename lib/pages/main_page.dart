@@ -78,6 +78,8 @@ class _MainPageState extends State<MainPage> {
       initialPage: _initialPage,
       observer: _observer,
       navigatorKey: _navigatorKey!,
+      collapseSidebarLabel: 'Collapse sidebar'.tl,
+      expandSidebarLabel: 'Expand sidebar'.tl,
       paneItems: [
         PaneItemEntry(
           label: 'Home'.tl,

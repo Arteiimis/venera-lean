@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/components.dart';
+import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/context.dart';
+
+import 'support/appdata_scope.dart';
 
 class _CounterPage extends StatefulWidget {
   const _CounterPage(this.label);
@@ -247,6 +250,150 @@ void main() {
     await tester.pump();
     expect(tester.getSize(rail).width, 72);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('expanded sidebar collapses to an icon rail and expands again', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    try {
+      _setSize(tester, const Size(1400, 900));
+      await tester.pumpWidget(
+        _shell(pageBuilder: (i) => _CounterPage('page-$i')),
+      );
+      await tester.pump();
+      final rail = find.byKey(const ValueKey('shell-side-rail'));
+      final toggle = find.byKey(const ValueKey('shell-sidebar-toggle'));
+      expect(tester.getSize(rail).width, 224);
+      expect(find.text('Page 0'), findsOneWidget);
+      expect(toggle, findsOneWidget);
+      expect(find.byTooltip('Collapse sidebar'), findsOneWidget);
+
+      await tester.tap(find.text('increment'));
+      await tester.pump();
+      expect(find.text('count 1'), findsOneWidget);
+      final pageState = tester.state(find.byType(_CounterPage));
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 72);
+      expect(find.text('Page 0'), findsNothing);
+      expect(find.byTooltip('Expand sidebar'), findsOneWidget);
+      expect(find.byTooltip('Collapse sidebar'), findsNothing);
+      expect(find.text('count 1'), findsOneWidget);
+      expect(tester.state(find.byType(_CounterPage)), same(pageState));
+      expect(appdata.settings[Appdata.mainSidebarCollapsedSettingKey], isTrue);
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 224);
+      expect(find.text('Page 0'), findsOneWidget);
+      expect(find.byTooltip('Collapse sidebar'), findsOneWidget);
+      expect(find.byTooltip('Expand sidebar'), findsNothing);
+      expect(tester.state(find.byType(_CounterPage)), same(pageState));
+      expect(appdata.settings[Appdata.mainSidebarCollapsedSettingKey], isFalse);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await scope.restore(tester);
+    }
+  });
+
+  testWidgets('persisted collapsed sidebar starts as an icon rail', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    try {
+      appdata.settings[Appdata.mainSidebarCollapsedSettingKey] = true;
+      _setSize(tester, const Size(1400, 900));
+      await tester.pumpWidget(
+        _shell(pageBuilder: (i) => _CounterPage('page-$i')),
+      );
+      await tester.pump();
+      final rail = find.byKey(const ValueKey('shell-side-rail'));
+      expect(tester.getSize(rail).width, 72);
+      expect(find.text('Page 0'), findsNothing);
+      expect(find.byTooltip('Expand sidebar'), findsOneWidget);
+      expect(find.byTooltip('Collapse sidebar'), findsNothing);
+      expect(find.text('page-0'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await scope.restore(tester);
+    }
+  });
+
+  testWidgets('collapsed sidebar stays folded across rail and expanded', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    try {
+      appdata.settings[Appdata.mainSidebarCollapsedSettingKey] = true;
+      _setSize(tester, const Size(1400, 900));
+      await tester.pumpWidget(
+        _shell(pageBuilder: (i) => _CounterPage('page-$i')),
+      );
+      await tester.pump();
+      final rail = find.byKey(const ValueKey('shell-side-rail'));
+      final toggle = find.byKey(const ValueKey('shell-sidebar-toggle'));
+      expect(tester.getSize(rail).width, 72);
+      expect(toggle, findsOneWidget);
+      expect(find.byTooltip('Expand sidebar'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1270, 900);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 72);
+      expect(toggle, findsNothing);
+      expect(find.text('Page 0'), findsNothing);
+
+      tester.view.physicalSize = const Size(1290, 900);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 72);
+      expect(toggle, findsNothing);
+
+      tester.view.physicalSize = const Size(1300, 900);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 72);
+      expect(toggle, findsOneWidget);
+      expect(find.byTooltip('Expand sidebar'), findsOneWidget);
+      expect(find.text('Page 0'), findsNothing);
+      expect(find.text('page-0'), findsOneWidget);
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 224);
+      expect(find.text('Page 0'), findsOneWidget);
+      expect(find.text('page-0'), findsOneWidget);
+      expect(appdata.settings[Appdata.mainSidebarCollapsedSettingKey], isFalse);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await scope.restore(tester);
+    }
+  });
+
+  testWidgets('rail and compact shells never show the sidebar toggle', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    try {
+      appdata.settings[Appdata.mainSidebarCollapsedSettingKey] = true;
+      _setSize(tester, const Size(900, 900));
+      await tester.pumpWidget(
+        _shell(pageBuilder: (i) => _CounterPage('page-$i')),
+      );
+      await tester.pump();
+      final rail = find.byKey(const ValueKey('shell-side-rail'));
+      expect(tester.getSize(rail).width, 72);
+      expect(find.byKey(const ValueKey('shell-sidebar-toggle')), findsNothing);
+      expect(find.text('Page 0'), findsNothing);
+
+      tester.view.physicalSize = const Size(400, 900);
+      await tester.pump();
+      expect(rail, findsNothing);
+      expect(find.byKey(const ValueKey('shell-sidebar-toggle')), findsNothing);
+      expect(find.text('Page 0'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await scope.restore(tester);
+    }
   });
 
   testWidgets('folded rail scrolls on short viewports with large text', (

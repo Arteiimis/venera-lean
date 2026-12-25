@@ -1,6 +1,44 @@
+import 'dart:ui' show Tristate;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/components.dart';
+import 'package:venera/foundation/appdata.dart';
+
+import 'support/appdata_scope.dart';
+
+Widget _expandedPane({double topPadding = 0}) {
+  return MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(padding: EdgeInsets.only(top: topPadding)),
+      child: child!,
+    ),
+    home: NaviPane(
+      observer: NaviObserver(),
+      navigatorKey: GlobalKey<NavigatorState>(),
+      paneItems: [
+        for (var i = 0; i < 4; i++)
+          PaneItemEntry(
+            label: 'Page $i',
+            icon: Icons.circle_outlined,
+            activeIcon: Icons.circle,
+          ),
+      ],
+      paneActions: [
+        for (var i = 0; i < 3; i++)
+          PaneActionEntry(
+            label: 'Action $i',
+            icon: Icons.settings,
+            onTap: () {},
+          ),
+      ],
+      pageBuilder: (_) => const SizedBox.expand(),
+    ),
+  );
+}
 
 void main() {
   testWidgets('pane actions keep list order above the bottom on both layouts', (
@@ -172,4 +210,152 @@ void main() {
       }
     },
   );
+
+  testWidgets('expanded sidebar toggle exposes its hit target and semantics', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    final semantics = tester.ensureSemantics();
+    try {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_expandedPane());
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const ValueKey('shell-sidebar-toggle'));
+      expect(toggle, findsOneWidget);
+      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+      expect(find.byTooltip('Collapse sidebar'), findsOneWidget);
+      expect(find.text('Collapse sidebar'), findsOneWidget);
+      expect(find.semantics.byLabel('Collapse sidebar'), findsOneWidget);
+      expect(find.byIcon(Icons.keyboard_double_arrow_left), findsOneWidget);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(toggle).width, greaterThanOrEqualTo(48));
+      expect(find.byTooltip('Expand sidebar'), findsOneWidget);
+      expect(find.byTooltip('Collapse sidebar'), findsNothing);
+      expect(find.text('Expand sidebar'), findsNothing);
+      expect(find.semantics.byLabel('Expand sidebar'), findsOneWidget);
+      expect(find.semantics.byLabel('Collapse sidebar'), findsNothing);
+      expect(find.byIcon(Icons.keyboard_double_arrow_right), findsOneWidget);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Collapse sidebar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+      await scope.restore(tester);
+    }
+  });
+
+  testWidgets('sidebar toggle aligns with rows and divider clears title bar', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    try {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_expandedPane(topPadding: 36));
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const ValueKey('shell-sidebar-toggle'));
+      final toggleIcon = find.descendant(
+        of: toggle,
+        matching: find.byType(Icon),
+      );
+      final navIcon = find.byIcon(Icons.circle_outlined).first;
+      expect(tester.getTopLeft(toggleIcon).dx, tester.getTopLeft(navIcon).dx);
+      expect(
+        tester.getTopLeft(find.text('Collapse sidebar')).dx,
+        tester.getTopLeft(find.text('Page 0')).dx,
+      );
+
+      final border = find.byKey(const ValueKey('shell-side-border'));
+      expect(border, findsOneWidget);
+      expect(tester.getTopLeft(border), const Offset(223, 36));
+      expect(tester.getSize(border).height, 900 - 36);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.byIcon(Icons.keyboard_double_arrow_right)).dx,
+        tester.getTopLeft(navIcon).dx,
+      );
+      expect(tester.getSize(toggle).width, greaterThanOrEqualTo(48));
+      expect(tester.getTopLeft(border), const Offset(71, 36));
+      expect(tester.takeException(), isNull);
+    } finally {
+      await scope.restore(tester);
+    }
+  });
+
+  testWidgets('sidebar toggle keeps focus across Enter and Space', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    final semantics = tester.ensureSemantics();
+    try {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(_expandedPane());
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('shell-sidebar-toggle'));
+      final focusNode = Focus.of(
+        tester.element(
+          find.descendant(of: toggle, matching: find.byType(Icon)).first,
+        ),
+      );
+      focusNode.requestFocus();
+      await tester.pump();
+      await tester.pump();
+      expect(focusNode.hasFocus, isTrue);
+      expect(FocusManager.instance.primaryFocus, same(focusNode));
+      final flags = tester.getSemantics(toggle).flagsCollection;
+      expect(flags.isFocused, Tristate.isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(appdata.settings[Appdata.mainSidebarCollapsedSettingKey], isTrue);
+      expect(find.byTooltip('Expand sidebar'), findsOneWidget);
+      expect(focusNode.hasFocus, isTrue);
+      expect(FocusManager.instance.primaryFocus, same(focusNode));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(appdata.settings[Appdata.mainSidebarCollapsedSettingKey], isFalse);
+      expect(find.byTooltip('Collapse sidebar'), findsOneWidget);
+      expect(focusNode.hasFocus, isTrue);
+      expect(FocusManager.instance.primaryFocus, same(focusNode));
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+      await scope.restore(tester);
+    }
+  });
+
+  testWidgets('expanded sidebar scrolls its toggle with the pane', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 360);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(_expandedPane());
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('shell-sidebar-toggle'));
+    expect(toggle, findsOneWidget);
+    final scroll = find.byType(SingleChildScrollView);
+    expect(scroll, findsOneWidget);
+    expect(find.descendant(of: scroll, matching: toggle), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

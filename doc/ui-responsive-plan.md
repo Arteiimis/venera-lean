@@ -84,7 +84,7 @@
 | --- | --- | --- |
 | `ShellMode.compact`（窄屏） | `< 600` | 无侧栏，顶部 52px 栏 + 底部 58px 导航 |
 | `ShellMode.rail`（宽屏） | `600 ≤ W < 1300` | 72px 图标侧栏，无 shell 顶/底栏 |
-| `ShellMode.expanded`（大屏） | `≥ 1300` | 224px 带标签侧栏，无 shell 顶/底栏 |
+| `ShellMode.expanded`（大屏） | `≥ 1300` | 224px 带标签侧栏，可收起为 72px 图标栏；无 shell 顶/底栏 |
 
 **内容类（给页面与二级侧栏用）**，由所在盒子实际拿到约束得出：
 
@@ -289,6 +289,7 @@ PaneController
 | 窗口拖拽、分屏、旋转导致 shell / 内容类 / 二级栏形态变化 | 尺寸变化 | **无补间**；结构当帧落位；最多允许标签或分隔线的 ≤120ms 透明度淡入，不动位置和尺寸 |
 | 顶栏 / 底栏显隐、头部归属、内容 padding | 尺寸变化 | 无动画，单帧完成 |
 | 主导航 tab 切换 | 用户点按 | 200ms fade-through（`standard`） |
+| 发现页子 tab 切换 | 用户点按 | 200ms 按相对位置定向滑动（`standard`），跨多个 tab 只滑一屏 |
 | 宽屏从主界面顶栏 / 侧栏进入设置、搜索、首页定制等页面 | 用户点按 | 200ms fade-through（`standard`），不位移 |
 | compact 进入 / 返回二级页（含从 tab 根页推入与根级全屏页） | 用户点按 / 系统返回 | 300ms 横向 shared-axis（`page`）：新页从右滑入，旧页（直接承载页）左移 0.4 视差 |
 | 单页进入 / 返回详情（自适应面板） | 用户点按 / 系统返回 | 300ms 横向 shared-axis（`page`），master 作为旧页左移 0.4 视差 |
@@ -300,7 +301,7 @@ PaneController
 ### 7.3 规则
 
 - **动画不参与布局判断。** 可见性、指针命中、语义、头部归属、顶栏显隐都读目标状态（`ShellMode` / `ContentSize` / 栈深），不读动画值。
-- **按导航层级与覆盖关系决定转场。** 下钻 / 返回使用 shared-axis（旧页参与 0.4 视差）；同级替换、tab 切换与宽屏侧栏进入的整页淡入淡出。覆盖层（`SideBarRoute`、菜单、对话框、`Flyout`、toast、阅读器工具栏）只播自己的动效，不驱动下层页面。
+- **按导航层级与覆盖关系决定转场。** 下钻 / 返回使用 shared-axis（旧页参与 0.4 视差）；同级替换、主 tab 切换与宽屏侧栏进入的整页淡入淡出，发现页子 tab 按相对位置定向滑动。滑入 / 滑出时被覆盖的旧层叠一层 `CoveredScrim`（浅色 0.28 / 深色 0.42）。覆盖层（`SideBarRoute`、菜单、对话框、`Flyout`、toast、阅读器工具栏）只播自己的动效，不驱动下层页面。
 - **同一属性只有一个驱动。** 宽度变化不驱动任何 `AnimationController`；用户动作结束后再改尺寸，不会出现两个补间追同一个位置。
 - **可打断。** 用户动作的页面过渡从当前值重定向；连续快速点击不会叠加多层动画。
 - **减少动效。** 组件内统一读 `MediaQuery.disableAnimationsOf(context)`；路由在推入时由调用方上下文传入 `AppMotion.page(context)`（`PageRoute`、`SideBarRoute`、`showAppDialog`、菜单样式同理），不再混用平台全局值。`MaterialApp` 的主题动画时长继续在启动时读取平台设置，并补一个无障碍变化监听以重建。所有新动画必须走 `AppMotion.resolve`。
@@ -328,7 +329,7 @@ PaneController
 
 - 字体沿用现有 Noto Sans CJK / 系统回退，不换字体。
 - 标题 20 / w600；分区标题 18 / w600；导航与列表行 14 / w500（选中 w600）；辅助说明 12 / w400，取 `textSecondary`；不再增加全大写或字距标签。
-- 关键尺寸：shell 侧栏 72 / 224；二级栏 256；头部 52；底部导航 58；导航行 48；页面留白 16 / 24；桌面最小窗口 500×600（已存在）。
+- 关键尺寸：shell 侧栏 72 / 224（大屏可收起为 72 图标栏）；二级栏 256；头部 52；底部导航 58；导航行 48；页面留白 16 / 24；桌面最小窗口 500×600（已存在）。
 - 命中区不小于 48×48；折叠侧栏动作项必须有 `Tooltip`；选中项带 `selected` 语义；窄屏隐藏的侧栏移出语义与焦点；2 倍文字缩放下侧栏可滚动（已有测试）。
 
 ## 9. 实施路线
@@ -405,3 +406,6 @@ pwsh tool/test_performance_windows.ps1
 - 隐藏的 master / 非活动详情层加入 `ExcludeFocus`；`ShellChrome` 销毁后不再触发延迟通知。
 - 全局 `TooltipThemeData.waitDuration` 设为 500ms（`AppMotion.tooltipWait`）；侧栏 / 菜单 / 弹出页过渡时长从调用方 `MediaQuery` 推导，减少动效下为 0。
 - 额外回归测试：`test/adaptive_transition_test.dart`、`test/header_layout_test.dart`、`test/favorites_network_navigation_test.dart` 以及收藏 / 设置 / shell 测试中新增的断点、滚动、焦点和系统返回场景。
+- 发现页子 tab 使用 `SlideTabBarView` 按目标相对位置定向滑动；分类页保留 `FadeTabBarView`。
+- 路由滑动转场与 `AdaptiveDetailStack` 的被覆盖层使用共享 `CoveredScrim` 暗化，淡入淡出与已有 barrier 的覆盖层不叠加。
+- `ShellMode.expanded` 主侧栏可在 224px 与 72px 图标栏间切换，侧栏顶部按钮与 `Appearance > Sidebar` 共用持久化偏好 `mainSidebarCollapsed`（默认 `false`）；切换瞬时落位，页面与 `Navigator` 状态保留。侧栏与主视图在 `Stack` 中保持非重叠固定槽位，侧栏后绘制以保证读屏可达。

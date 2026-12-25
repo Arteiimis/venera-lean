@@ -24,6 +24,10 @@ class Appdata with Init, WidgetsBindingObserver {
   /// list keys, while [ArchiveLimits] reads it through this constant.
   static const archiveLimitSettingKey = 'archiveMaxExpandedMB';
 
+  /// Shared by the wide shell toggle and Appearance settings and kept synced
+  /// so the collapse choice follows the user across devices.
+  static const mainSidebarCollapsedSettingKey = 'mainSidebarCollapsed';
+
   final Settings settings = Settings._create();
 
   var searchHistory = <String>[];
@@ -792,6 +796,7 @@ class Settings with ChangeNotifier {
     'color': 'system',
     'customThemeColor': 0xff2196f3,
     'theme_mode': 'system',
+    Appdata.mainSidebarCollapsedSettingKey: false,
     'newFavoriteAddTo': 'end',
     'moveFavoriteAfterRead': 'none',
     'proxy': 'system',

@@ -181,6 +181,8 @@ class NaviPane extends StatefulWidget {
     required this.pageBuilder,
     this.initialPage = 0,
     this.onPageChanged,
+    this.collapseSidebarLabel = 'Collapse sidebar',
+    this.expandSidebarLabel = 'Expand sidebar',
     required this.observer,
     required this.navigatorKey,
     super.key,
@@ -195,6 +197,10 @@ class NaviPane extends StatefulWidget {
   final void Function(int index)? onPageChanged;
 
   final int initialPage;
+
+  final String collapseSidebarLabel;
+
+  final String expandSidebarLabel;
 
   final NaviObserver observer;
 
@@ -214,6 +220,10 @@ class NaviPaneState extends State<NaviPane> {
   final _canPop = ValueNotifier<bool>(true);
 
   late final ValueNotifier<int> _pageIndex;
+
+  late final _sidebarCollapsed = appdata.settings.listen<bool>(
+    Appdata.mainSidebarCollapsedSettingKey,
+  );
 
   late List<NavigatorObserver> _observers;
 
@@ -288,6 +298,11 @@ class NaviPaneState extends State<NaviPane> {
     mainViewUpdateHandler?.call();
   }
 
+  void _setSidebarCollapsed(bool collapsed) {
+    appdata.settings[Appdata.mainSidebarCollapsedSettingKey] = collapsed;
+    unawaited(appdata.saveData());
+  }
+
   @override
   void dispose() {
     _chrome.dispose();
@@ -330,36 +345,43 @@ class NaviPaneState extends State<NaviPane> {
   }
 
   Widget _buildShellContent(ShellMode mode, EdgeInsets sideInsets) {
-    final railWidth = switch (mode) {
-      ShellMode.compact => 0.0,
-      ShellMode.rail => AppLayout.railFoldedWidth,
-      ShellMode.expanded => AppLayout.railExpandedWidth,
-    };
     // Both slots stay mounted at fixed stack indices so switching shell
     // modes reparents nothing and keeps page navigation state.
-    Widget content = Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: railWidth,
-          child: mode == ShellMode.compact
-              ? const SizedBox.shrink()
-              : SizedBox(
-                  key: const ValueKey('shell-side-rail'),
-                  child: buildLeft(mode),
-                ),
-        ),
-        Positioned(
-          left: railWidth,
-          top: 0,
-          right: 0,
-          bottom: 0,
-          child: buildMainView(),
-        ),
-      ],
+    Widget content = ValueListenableBuilder<bool>(
+      valueListenable: _sidebarCollapsed,
+      builder: (context, collapsed, child) {
+        final sidebarWidth = shellSidebarWidth(mode, collapsed: collapsed);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned(
+              left: sidebarWidth,
+              top: 0,
+              right: 0,
+              bottom: 0,
+              child: child!,
+            ),
+            // The inner Navigator's modal barrier blocks the semantics of
+            // everything painted before it, so the non-overlapping rail is
+            // painted after the main view to stay reachable by screen readers.
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: sidebarWidth,
+              child: mode == ShellMode.compact
+                  ? const SizedBox.shrink()
+                  : SizedBox(
+                      key: const ValueKey('shell-side-rail'),
+                      child: buildLeft(mode, collapsed: collapsed),
+                    ),
+            ),
+          ],
+        );
+      },
+      // Only the sidebar chrome rebuilds on collapse; the main view subtree
+      // keeps its Navigator and page states.
+      child: buildMainView(),
     );
     if (sideInsets != EdgeInsets.zero) {
       content = Padding(padding: sideInsets, child: content);
@@ -477,96 +499,142 @@ class NaviPaneState extends State<NaviPane> {
     );
   }
 
-  Widget buildLeft(ShellMode mode) {
-    final showTitle = mode == ShellMode.expanded;
-    const paddingHorizontal = 12.0;
+  Widget buildLeft(ShellMode mode, {required bool collapsed}) {
+    final showTitle = shellSidebarShowsTitles(mode, collapsed: collapsed);
+    final showToggle = mode == ShellMode.expanded;
     return Builder(
       builder: (context) {
         final colorScheme = Theme.of(context).colorScheme;
+        final media = MediaQuery.of(context);
+        final topPadding = math.max(media.padding.top, media.viewPadding.top);
+        final bottomPadding = math.max(
+          media.padding.bottom,
+          media.viewPadding.bottom,
+        );
         return Material(
           color: colorScheme.surface,
           child: ValueListenableBuilder<int>(
             valueListenable: _pageIndex,
-            builder: (context, page, _) => Container(
-              height: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: paddingHorizontal,
-              ),
-              decoration: BoxDecoration(
-                border: Border(
-                  right: BorderSide(
-                    color: colorScheme.outlineVariant,
-                    width: 1.0,
+            builder: (context, page, _) => Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned(
+                  top: topPadding,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      key: const ValueKey('shell-side-border'),
+                      width: 1,
+                      color: colorScheme.outlineVariant,
+                    ),
                   ),
                 ),
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final padding = MediaQuery.paddingOf(context);
-                  final viewPadding = MediaQuery.viewPaddingOf(context);
-                  final topPadding = math.max(padding.top, viewPadding.top);
-                  final bottomPadding = math.max(
-                    padding.bottom,
-                    viewPadding.bottom,
-                  );
-                  final minHeight =
-                      32.0 +
-                      topPadding +
-                      bottomPadding +
-                      AppLayout.navRowHeight *
-                          (widget.paneItems.length + widget.paneActions.length);
-                  final needsScroll = constraints.maxHeight < minHeight;
-                  final children = <Widget>[
-                    const SizedBox(height: 16),
-                    SizedBox(height: topPadding),
-                    ...List<Widget>.generate(
-                      widget.paneItems.length,
-                      (index) => _SideNaviWidget(
-                        enabled: page == index,
-                        entry: widget.paneItems[index],
-                        showTitle: showTitle,
-                        onTap: () {
-                          updatePage(index);
-                        },
-                        key: ValueKey(index),
-                      ),
-                    ),
-                    if (needsScroll)
-                      const SizedBox(height: 16)
-                    else
-                      const Spacer(),
-                    ...List<Widget>.generate(
-                      widget.paneActions.length,
-                      (index) => _PaneActionWidget(
-                        entry: widget.paneActions[index],
-                        showTitle: showTitle,
-                        key: ValueKey(index + widget.paneItems.length),
-                      ),
-                    ),
-                    SizedBox(height: 16 + bottomPadding),
-                  ];
-                  final column = Column(
-                    mainAxisSize: needsScroll
-                        ? MainAxisSize.min
-                        : MainAxisSize.max,
-                    children: children,
-                  );
-                  return needsScroll
-                      ? SmoothScrollProvider(
-                          builder: (context, controller, physics) =>
-                              SingleChildScrollView(
-                                controller: controller,
-                                physics: physics,
-                                child: column,
+                Padding(
+                  padding: EdgeInsets.only(top: topPadding),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final minHeight =
+                            32.0 +
+                            bottomPadding +
+                            AppLayout.navRowHeight *
+                                (widget.paneItems.length +
+                                    widget.paneActions.length +
+                                    (showToggle ? 1 : 0));
+                        final needsScroll = constraints.maxHeight < minHeight;
+                        final children = <Widget>[
+                          const SizedBox(height: 16),
+                          if (showToggle)
+                            _SidebarToggleWidget(
+                              collapsed: collapsed,
+                              collapseLabel: widget.collapseSidebarLabel,
+                              expandLabel: widget.expandSidebarLabel,
+                              showTitle: showTitle,
+                              onTap: () => _setSidebarCollapsed(
+                                !_sidebarCollapsed.value,
                               ),
-                        )
-                      : column;
-                },
-              ),
+                            ),
+                          ...List<Widget>.generate(
+                            widget.paneItems.length,
+                            (index) => _SideNaviWidget(
+                              enabled: page == index,
+                              entry: widget.paneItems[index],
+                              showTitle: showTitle,
+                              onTap: () {
+                                updatePage(index);
+                              },
+                              key: ValueKey(index),
+                            ),
+                          ),
+                          if (needsScroll)
+                            const SizedBox(height: 16)
+                          else
+                            const Spacer(),
+                          ...List<Widget>.generate(
+                            widget.paneActions.length,
+                            (index) => _PaneActionWidget(
+                              entry: widget.paneActions[index],
+                              showTitle: showTitle,
+                              key: ValueKey(index + widget.paneItems.length),
+                            ),
+                          ),
+                          SizedBox(height: 16 + bottomPadding),
+                        ];
+                        final column = Column(
+                          mainAxisSize: needsScroll
+                              ? MainAxisSize.min
+                              : MainAxisSize.max,
+                          children: children,
+                        );
+                        return needsScroll
+                            ? SmoothScrollProvider(
+                                builder: (context, controller, physics) =>
+                                    SingleChildScrollView(
+                                      controller: controller,
+                                      physics: physics,
+                                      child: column,
+                                    ),
+                              )
+                            : column;
+                      },
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _SidebarLabelRow extends StatelessWidget {
+  const _SidebarLabelRow({
+    required this.icon,
+    required this.label,
+    required this.showTitle,
+  });
+
+  final Widget icon;
+
+  final String label;
+
+  final bool showTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!showTitle) return Align(alignment: Alignment.centerLeft, child: icon);
+    return Row(
+      children: [
+        icon,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
     );
   }
 }
@@ -601,21 +669,11 @@ class _SideNaviWidget extends StatelessWidget {
         color: enabled ? colorScheme.primaryContainer : null,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: showTitle
-          ? Row(
-              children: [
-                icon,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    entry.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            )
-          : Align(alignment: Alignment.centerLeft, child: icon),
+      child: _SidebarLabelRow(
+        icon: icon,
+        label: entry.label,
+        showTitle: showTitle,
+      ),
     );
     return Semantics(
       selected: enabled,
@@ -651,21 +709,11 @@ class _PaneActionWidget extends StatelessWidget {
       curve: AppMotion.microCurve,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       height: AppLayout.navRowHeight,
-      child: showTitle
-          ? Row(
-              children: [
-                icon,
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    entry.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            )
-          : Align(alignment: Alignment.centerLeft, child: icon),
+      child: _SidebarLabelRow(
+        icon: icon,
+        label: entry.label,
+        showTitle: showTitle,
+      ),
     );
     return Tooltip(
       message: entry.label,
@@ -673,6 +721,57 @@ class _PaneActionWidget extends StatelessWidget {
         onTap: entry.onTap,
         borderRadius: BorderRadius.circular(12),
         child: content,
+      ),
+    );
+  }
+}
+
+class _SidebarToggleWidget extends StatelessWidget {
+  const _SidebarToggleWidget({
+    required this.collapsed,
+    required this.collapseLabel,
+    required this.expandLabel,
+    required this.showTitle,
+    required this.onTap,
+  });
+
+  final bool collapsed;
+
+  final String collapseLabel;
+
+  final String expandLabel;
+
+  final bool showTitle;
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = collapsed ? expandLabel : collapseLabel;
+    final icon = Icon(
+      collapsed
+          ? Icons.keyboard_double_arrow_right
+          : Icons.keyboard_double_arrow_left,
+    );
+    final content = SizedBox(
+      height: AppLayout.navRowHeight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: _SidebarLabelRow(icon: icon, label: label, showTitle: showTitle),
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          key: const ValueKey('shell-sidebar-toggle'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: ExcludeSemantics(child: content),
+        ),
       ),
     );
   }

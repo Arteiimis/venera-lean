@@ -686,6 +686,20 @@ abstract final class SettingsRegistry {
         ],
       ),
       SettingsSectionSpec(
+        id: 'appearance.sidebar',
+        titleKey: 'Sidebar',
+        icon: Icons.view_sidebar_outlined,
+        entries: [
+          SettingsEntrySpec(
+            id: 'appearance.collapseMainSidebar',
+            titleKey: 'Collapse main sidebar',
+            subtitleKey: 'Use the icon rail on wide screens',
+            settingKey: Appdata.mainSidebarCollapsedSettingKey,
+            keywords: ['sidebar', 'rail', 'collapse', '侧栏', '收起'],
+          ),
+        ],
+      ),
+      SettingsSectionSpec(
         id: 'appearance.languageText',
         titleKey: 'Language & text',
         icon: Icons.translate,

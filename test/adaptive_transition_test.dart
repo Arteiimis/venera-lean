@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/components.dart';
+import 'package:venera/foundation/covered_scrim.dart';
 
 Widget _stack(List<String> keys, {required bool inline}) {
   return MaterialApp(
@@ -42,6 +43,30 @@ class _RootProbeState extends State<_RootProbe> {
   }
 }
 
+class _DetailProbe extends StatefulWidget {
+  const _DetailProbe(this.label);
+
+  final String label;
+
+  @override
+  State<_DetailProbe> createState() => _DetailProbeState();
+}
+
+class _DetailProbeState extends State<_DetailProbe> {
+  int count = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: TextButton(
+        key: const ValueKey('detail-probe'),
+        onPressed: () => setState(() => count++),
+        child: Text('${widget.label}-$count'),
+      ),
+    );
+  }
+}
+
 double _backgroundDx(WidgetTester tester) {
   final translation = find.descendant(
     of: find.byKey(const ValueKey('adaptive-background')),
@@ -68,6 +93,33 @@ double _fadeOpacityOf(WidgetTester tester, String key) {
   );
   expect(fade, findsOneWidget);
   return tester.widget<FadeTransition>(fade).opacity.value;
+}
+
+double _entryScrimOf(WidgetTester tester, String key) {
+  final entry = find.byKey(ValueKey('adaptive-detail-$key'));
+  final scrim = find.descendant(of: entry, matching: find.byType(CoveredScrim));
+  expect(scrim, findsOneWidget);
+  return tester.widget<CoveredScrim>(scrim).progress.value;
+}
+
+double _backgroundScrimOf(WidgetTester tester) {
+  final background = find.byKey(const ValueKey('adaptive-background'));
+  final scrim = find.descendant(
+    of: background,
+    matching: find.byType(CoveredScrim),
+  );
+  expect(scrim, findsOneWidget);
+  return tester.widget<CoveredScrim>(scrim).progress.value;
+}
+
+void _expectNoEntryScrim(WidgetTester tester, String key) {
+  expect(
+    find.descendant(
+      of: find.byKey(ValueKey('adaptive-detail-$key')),
+      matching: find.byType(CoveredScrim),
+    ),
+    findsNothing,
+  );
 }
 
 List<String> _paintOrder(WidgetTester tester) {
@@ -114,6 +166,8 @@ void main() {
     expect(_fadeOpacityOf(tester, 'b'), 0);
     expect(_translationOf(tester, 'b'), 0);
     expect(_translationOf(tester, 'a'), 0);
+    _expectNoEntryScrim(tester, 'a');
+    _expectNoEntryScrim(tester, 'b');
 
     await tester.pump(const Duration(milliseconds: 80));
     final mid = _fadeOpacityOf(tester, 'b');
@@ -174,6 +228,8 @@ void main() {
     expect(_fadeOpacityOf(tester, 'a'), 1);
     expect(_translationOf(tester, 'b'), 0);
     expect(_translationOf(tester, 'a'), 0);
+    _expectNoEntryScrim(tester, 'a');
+    _expectNoEntryScrim(tester, 'b');
 
     await tester.pump(const Duration(milliseconds: 80));
     final mid = _fadeOpacityOf(tester, 'b');
@@ -292,6 +348,229 @@ void main() {
     expect(backgroundDx(), lessThan(0));
     await tester.pumpAndSettle();
     expect(backgroundDx(), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact master scrim follows detail push and pop', (
+    tester,
+  ) async {
+    Widget scaffold(List<String> keys) {
+      return MaterialApp(
+        home: AdaptivePaneScaffold(
+          inline: false,
+          compactRoot: const Center(child: Text('master-root')),
+          inlineMaster: const SizedBox(),
+          details: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => Center(child: Text('detail-$key')),
+              ),
+          ],
+        ),
+      );
+    }
+
+    await tester.pumpWidget(scaffold(const []));
+    await tester.pumpAndSettle();
+    expect(_backgroundScrimOf(tester), 0);
+
+    await tester.pumpWidget(scaffold(const ['a']));
+    await tester.pump();
+    expect(_backgroundScrimOf(tester), 0);
+    await tester.pump(const Duration(milliseconds: 150));
+    final pushMid = _backgroundScrimOf(tester);
+    expect(pushMid, greaterThan(0));
+    expect(pushMid, lessThan(1));
+    expect(_backgroundDx(tester), lessThan(0));
+    final translation = find.descendant(
+      of: find.byKey(const ValueKey('adaptive-background')),
+      matching: find.byType(FractionalTranslation),
+    );
+    expect(
+      find.descendant(of: translation, matching: find.byType(CoveredScrim)),
+      findsOneWidget,
+    );
+    _expectNoEntryScrim(tester, 'a');
+    await tester.pumpAndSettle();
+    expect(_backgroundScrimOf(tester), 1);
+    expect(_backgroundDx(tester), closeTo(-0.4, 0.0001));
+
+    await tester.pumpWidget(scaffold(const []));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final popMid = _backgroundScrimOf(tester);
+    expect(popMid, greaterThan(0));
+    expect(popMid, lessThan(1));
+    await tester.pumpAndSettle();
+    expect(_backgroundScrimOf(tester), 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('inline nested push darkens only the lower detail', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_stack(['a'], inline: true));
+    await tester.pumpAndSettle();
+    _expectNoEntryScrim(tester, 'a');
+
+    await tester.pumpWidget(_stack(['a', 'b'], inline: true));
+    await tester.pump();
+    expect(_entryScrimOf(tester, 'a'), 0);
+    _expectNoEntryScrim(tester, 'b');
+
+    await tester.pump(const Duration(milliseconds: 150));
+    final pushMid = _entryScrimOf(tester, 'a');
+    expect(pushMid, greaterThan(0));
+    expect(pushMid, lessThan(1));
+    _expectNoEntryScrim(tester, 'b');
+    final translation = find.descendant(
+      of: find.byKey(const ValueKey('adaptive-detail-a')),
+      matching: find.byType(FractionalTranslation),
+    );
+    expect(
+      find.descendant(of: translation, matching: find.byType(CoveredScrim)),
+      findsOneWidget,
+    );
+
+    await tester.pumpAndSettle();
+    expect(_entryScrimOf(tester, 'a'), 1);
+    _expectNoEntryScrim(tester, 'b');
+
+    await tester.pumpWidget(_stack(['a'], inline: true));
+    await tester.pump();
+    expect(_entryScrimOf(tester, 'a'), 1);
+    await tester.pump(const Duration(milliseconds: 150));
+    final popMid = _entryScrimOf(tester, 'a');
+    expect(popMid, greaterThan(0));
+    expect(popMid, lessThan(1));
+    _expectNoEntryScrim(tester, 'b');
+    await tester.pumpAndSettle();
+    _expectNoEntryScrim(tester, 'a');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('inline stack background is not scrimmed', (tester) async {
+    Widget stack(List<String> keys) {
+      return MaterialApp(
+        home: AdaptiveDetailStack(
+          inline: true,
+          background: const Offstage(
+            offstage: true,
+            child: ColoredBox(color: Colors.transparent),
+          ),
+          items: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => Center(child: Text('detail-$key')),
+              ),
+          ],
+          onBack: () {},
+        ),
+      );
+    }
+
+    await tester.pumpWidget(stack(const []));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(stack(const ['a']));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    final scrim = find.descendant(
+      of: find.byKey(const ValueKey('adaptive-background')),
+      matching: find.byType(CoveredScrim),
+    );
+    expect(tester.widget<CoveredScrim>(scrim).progress.value, 0);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CoveredScrim>(scrim).progress.value, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('inline detail keeps state when a parallax layer is added', (
+    tester,
+  ) async {
+    Widget stack(List<String> keys) {
+      return MaterialApp(
+        home: AdaptiveDetailStack(
+          inline: true,
+          items: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => key == 'a'
+                    ? const _DetailProbe('probe')
+                    : Center(child: Text('detail-$key')),
+              ),
+          ],
+          onBack: () {},
+        ),
+      );
+    }
+
+    await tester.pumpWidget(stack(const ['a']));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('detail-probe')));
+    await tester.pump();
+    expect(find.text('probe-1'), findsOneWidget);
+    final state = tester.state<_DetailProbeState>(find.byType(_DetailProbe));
+
+    await tester.pumpWidget(stack(const ['a', 'b']));
+    await tester.pumpAndSettle();
+    expect(find.text('probe-1'), findsOneWidget);
+    expect(identical(tester.state(find.byType(_DetailProbe)), state), isTrue);
+    expect(_entryScrimOf(tester, 'a'), 1);
+
+    await tester.pumpWidget(stack(const ['a']));
+    await tester.pumpAndSettle();
+    expect(find.text('probe-1'), findsOneWidget);
+    expect(identical(tester.state(find.byType(_DetailProbe)), state), isTrue);
+    _expectNoEntryScrim(tester, 'a');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact fade replacement keeps entries un-scrimmed', (
+    tester,
+  ) async {
+    Widget scaffold(List<String> keys) {
+      return MaterialApp(
+        home: AdaptivePaneScaffold(
+          inline: false,
+          compactRoot: const Center(child: Text('master-root')),
+          inlineMaster: const SizedBox(),
+          details: [
+            for (final key in keys)
+              AdaptiveDetailItem(
+                key: key,
+                builder: (context) => Center(child: Text('detail-$key')),
+              ),
+          ],
+        ),
+      );
+    }
+
+    await tester.pumpWidget(scaffold(const ['a']));
+    await tester.pumpAndSettle();
+    expect(_backgroundScrimOf(tester), 1);
+    _expectNoEntryScrim(tester, 'a');
+
+    await tester.pumpWidget(scaffold(const ['b']));
+    await tester.pump();
+    expect(_fadeOpacityOf(tester, 'b'), 0);
+    expect(_fadeOpacityOf(tester, 'a'), 1);
+    _expectNoEntryScrim(tester, 'a');
+    _expectNoEntryScrim(tester, 'b');
+
+    await tester.pump(const Duration(milliseconds: 80));
+    final mid = _fadeOpacityOf(tester, 'b');
+    expect(mid, greaterThan(0));
+    expect(mid, lessThan(1));
+    _expectNoEntryScrim(tester, 'a');
+    _expectNoEntryScrim(tester, 'b');
+    expect(_backgroundScrimOf(tester), 1);
+
+    await tester.pumpAndSettle();
+    _expectNoEntryScrim(tester, 'b');
+    expect(find.byKey(const ValueKey('adaptive-detail-a')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

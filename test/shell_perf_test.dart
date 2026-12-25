@@ -8,6 +8,7 @@ import 'package:venera/foundation/appdata.dart';
 import 'package:venera/pages/favorites/favorites_page.dart';
 import 'package:venera/pages/settings/settings_page.dart';
 
+import 'support/appdata_scope.dart';
 import 'support/favorites_test_harness.dart';
 import 'support/test_translations.dart';
 
@@ -798,6 +799,64 @@ void main() {
     expect(identical(rail.observers, observers), isTrue);
     expect(pageBuilds, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('collapsing the sidebar keeps page state and navigator', (
+    tester,
+  ) async {
+    final scope = AppdataTestScope();
+    try {
+      _setSize(tester, const Size(1400, 900));
+      final navigatorKey = GlobalKey<NavigatorState>();
+      final observer = NaviObserver();
+      var pageBuilds = 0;
+      await tester.pumpWidget(
+        _shell(
+          navigatorKey: navigatorKey,
+          observer: observer,
+          pageBuilder: (index) => _ProbePage(
+            label: 'page-$index',
+            onBuild: () {
+              if (index == 0) pageBuilds++;
+            },
+          ),
+        ),
+      );
+      await tester.pump();
+      final before = tester.widget<Navigator>(find.byKey(navigatorKey));
+      await tester.tap(find.text('increment'));
+      await tester.pump();
+      expect(find.text('count 1'), findsOneWidget);
+      final state = tester.state(find.byType(_ProbePage));
+      final buildsBefore = pageBuilds;
+      final rail = find.byKey(const ValueKey('shell-side-rail'));
+      final toggle = find.byKey(const ValueKey('shell-sidebar-toggle'));
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 72);
+      expect(
+        identical(tester.widget<Navigator>(find.byKey(navigatorKey)), before),
+        isTrue,
+      );
+      expect(pageBuilds, buildsBefore);
+      expect(find.text('count 1'), findsOneWidget);
+      expect(tester.state(find.byType(_ProbePage)), same(state));
+
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.getSize(rail).width, 224);
+      expect(
+        identical(tester.widget<Navigator>(find.byKey(navigatorKey)), before),
+        isTrue,
+      );
+      expect(pageBuilds, buildsBefore);
+      expect(find.text('count 1'), findsOneWidget);
+      expect(tester.state(find.byType(_ProbePage)), same(state));
+      expect(tester.takeException(), isNull);
+    } finally {
+      await scope.restore(tester);
+    }
   });
 
   testWidgets('cached rail updates its selection when the page changes', (

@@ -56,7 +56,7 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
   late ScrollController _controller;
   late bool _ownsController;
 
-  double? _futurePosition;
+  _SpringScrollActivity? _wheelActivity;
 
   late int id;
 
@@ -79,11 +79,11 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
   void didUpdateWidget(covariant SmoothScrollProvider oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.controller, widget.controller)) {
+      _wheelActivity?.cancel();
       final old = _controller;
       final disposeOld = _ownsController;
       _ownsController = widget.controller == null;
       _controller = widget.controller ?? ScrollController();
-      _futurePosition = null;
       if (disposeOld) {
         WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       }
@@ -94,6 +94,17 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
   void didChangeDependencies() {
     parent = ScrollState.maybeOf(context);
     super.didChangeDependencies();
+  }
+
+  ScrollPosition? get _scrollPosition {
+    if (_controller.positions.length != 1) {
+      return null;
+    }
+    final position = _controller.position;
+    if (!position.hasPixels || !position.hasContentDimensions) {
+      return null;
+    }
+    return position;
   }
 
   @override
@@ -115,56 +126,75 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
       );
     }
     var child = Listener(
-      onPointerDown: (_) => _futurePosition = null,
+      onPointerDown: (_) => _wheelActivity?.cancel(),
       child: _PointerSignalInterceptor(
         onPointerSignal: (pointerSignal) {
           if (activeChildren.isNotEmpty) {
             return;
           }
-          if (pointerSignal is PointerScrollEvent) {
-            if (HardwareKeyboard.instance.isShiftPressed) {
+          if (pointerSignal is! PointerScrollEvent) {
+            return;
+          }
+          if (HardwareKeyboard.instance.isShiftPressed) {
+            return;
+          }
+          final position = _scrollPosition;
+          if (position == null) {
+            return;
+          }
+          final delta = pointerSignal.scrollDelta.dy;
+          if (delta == 0) {
+            return;
+          }
+          final activity = _wheelActivity;
+          final base = activity?.target ?? position.pixels;
+          final target = (base + delta)
+              .clamp(position.minScrollExtent, position.maxScrollExtent)
+              .toDouble();
+          if (target == base) {
+            if (activity == null) {
               return;
             }
-            var currentLocation = _controller.position.pixels;
-            var old = _futurePosition;
-            _futurePosition ??= currentLocation;
-            double k = (_futurePosition! - currentLocation).abs() / 1600 + 1;
-            _futurePosition =
-                _futurePosition! + pointerSignal.scrollDelta.dy * k;
-            var beforeOffset = (_futurePosition! - currentLocation).abs();
-            _futurePosition = _futurePosition!.clamp(
-              _controller.position.minScrollExtent,
-              _controller.position.maxScrollExtent,
-            );
-            var afterOffset = (_futurePosition! - currentLocation).abs();
-            if (_futurePosition == old) return;
-            var target = _futurePosition!;
-            var duration = const Duration(milliseconds: 160);
-            if (afterOffset < beforeOffset) {
-              duration = duration * (afterOffset / beforeOffset);
-              if (duration < Duration(milliseconds: 10)) {
-                duration = Duration(milliseconds: 10);
-              }
-            }
+            // Swallow the event so the built-in handler does not jump to the
+            // clamped target bypassing the pending animation.
             GestureBinding.instance.pointerSignalResolver.register(
               pointerSignal,
-              (_) {
-                _controller
-                    .animateTo(target, duration: duration, curve: Curves.linear)
-                    .then((_) {
-                      var current = _controller.position.pixels;
-                      if (current == target && current == _futurePosition) {
-                        _futurePosition = null;
-                      }
-                    });
-              },
+              (_) {},
             );
+            return;
           }
+          GestureBinding.instance.pointerSignalResolver.register(
+            pointerSignal,
+            (_) {
+              final current = _scrollPosition;
+              if (current is! ScrollPositionWithSingleContext) {
+                return;
+              }
+              final active = _wheelActivity;
+              if (active != null) {
+                active.setTarget(target);
+                return;
+              }
+              final next = _SpringScrollActivity(
+                current,
+                vsync: current.context.vsync,
+                target: target,
+              );
+              _wheelActivity = next;
+              next.onDisposed = () {
+                if (identical(_wheelActivity, next)) {
+                  _wheelActivity = null;
+                }
+              };
+              current.beginActivity(next);
+            },
+          );
         },
         child: ScrollState._(
           controller: _controller,
           onChildActive: (id) {
             activeChildren.add(id);
+            _wheelActivity?.cancel();
           },
           onChildInactive: (id) {
             activeChildren.remove(id);
@@ -191,6 +221,132 @@ class _SmoothScrollProviderState extends State<SmoothScrollProvider> {
     }
 
     return child;
+  }
+}
+
+class _SpringScrollActivity extends ScrollActivity {
+  // ignore: use_super_parameters
+  _SpringScrollActivity(
+    ScrollPositionWithSingleContext position, {
+    required TickerProvider vsync,
+    required double target,
+  }) : _scrollPosition = position,
+       _position = position.pixels,
+       _target = target
+           .clamp(position.minScrollExtent, position.maxScrollExtent)
+           .toDouble(),
+       _lastFrameTime = SchedulerBinding.instance.currentSystemFrameTimeStamp,
+       super(position) {
+    _ticker = vsync.createTicker(_onTick);
+    _ticker.start();
+  }
+
+  // 临界阻尼弹簧 ω = 24 rad/s：单档 100px 约 0.2s 收敛，峰值约 880 px/s；
+  // 连续输入下稳态滞后约 2v/ω 且速度随时间连续变化，不会放大输入速度。
+  static const _omega = 24.0;
+  static const _settleDistance = 0.1;
+  static const _settleSpeed = 8.0;
+
+  final ScrollPositionWithSingleContext _scrollPosition;
+  late final Ticker _ticker;
+  Duration _lastFrameTime;
+  double _position;
+  double _target;
+  double _velocity = 0;
+  bool _isDisposed = false;
+  VoidCallback? onDisposed;
+
+  double get target => _target;
+
+  void setTarget(double value) {
+    _target = value
+        .clamp(_scrollPosition.minScrollExtent, _scrollPosition.maxScrollExtent)
+        .toDouble();
+  }
+
+  void cancel() {
+    if (_isDisposed) {
+      return;
+    }
+    delegate.goIdle();
+  }
+
+  void _onTick(Duration _) {
+    // currentFrameTimeStamp 在帧外会断言失败，而 activity 在指针事件（帧外）创建；
+    // 原始帧时间戳在帧内外都可读，首个 tick 就能得到真实帧间隔。
+    final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+    final dt =
+        (now - _lastFrameTime).inMicroseconds / Duration.microsecondsPerSecond;
+    _lastFrameTime = now;
+    if (dt <= 0) {
+      return;
+    }
+
+    final position = _scrollPosition;
+    if (!position.hasContentDimensions) {
+      delegate.goIdle();
+      return;
+    }
+    final min = position.minScrollExtent;
+    final max = position.maxScrollExtent;
+    if (_target < min || _target > max) {
+      _target = _target.clamp(min, max).toDouble();
+    }
+
+    final offset = _position - _target;
+    final slope = _velocity + _omega * offset;
+    final decay = math.exp(-_omega * dt);
+    final stepped = offset + slope * dt;
+    var nextPosition = _target + stepped * decay;
+    var nextVelocity = (slope - _omega * stepped) * decay;
+
+    if (nextPosition <= min) {
+      nextPosition = min;
+      if (nextVelocity < 0) {
+        nextVelocity = 0;
+      }
+    } else if (nextPosition >= max) {
+      nextPosition = max;
+      if (nextVelocity > 0) {
+        nextVelocity = 0;
+      }
+    }
+
+    if ((_target - nextPosition).abs() < _settleDistance &&
+        nextVelocity.abs() < _settleSpeed) {
+      if (_target != position.pixels) {
+        delegate.setPixels(_target);
+      }
+      delegate.goIdle();
+      return;
+    }
+    _position = nextPosition;
+    _velocity = nextVelocity;
+    delegate.setPixels(nextPosition);
+  }
+
+  @override
+  void applyNewDimensions() {
+    if (_scrollPosition.hasPixels) {
+      _position = _scrollPosition.pixels;
+    }
+  }
+
+  @override
+  bool get shouldIgnorePointer => true;
+
+  @override
+  bool get isScrolling => true;
+
+  @override
+  double get velocity => _velocity;
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _ticker.dispose();
+    onDisposed?.call();
+    super.dispose();
   }
 }
 

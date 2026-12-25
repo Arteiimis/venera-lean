@@ -343,26 +343,18 @@ class _SettingsSectionState extends State<SettingsSection> {
     );
     final showChildren = !widget.collapsible || _expanded;
     return SliverToBoxAdapter(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppLayout.settingsContentMaxWidth,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.showHeader) header,
+          SettingsAnimatedVisibility(
+            visible: showChildren,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [...widget.children, const SizedBox(height: 4)],
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.showHeader) header,
-              SettingsAnimatedVisibility(
-                visible: showChildren,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [...widget.children, const SizedBox(height: 4)],
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -1087,38 +1079,6 @@ class SettingsInfoTile extends StatelessWidget {
   }
 }
 
-class SettingsContentLimit extends StatelessWidget {
-  const SettingsContentLimit({
-    super.key,
-    required this.child,
-    this.expand = false,
-  });
-
-  final Widget child;
-  final bool expand;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = expand
-        ? SizedBox.expand(child: child)
-        : SizedBox(width: double.infinity, child: child);
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: AppLayout.settingsContentMaxWidth,
-        ),
-        child: content,
-      ),
-    );
-  }
-}
-
-double settingsContentSideInset(double availableWidth) {
-  final excess = availableWidth - AppLayout.settingsContentMaxWidth;
-  return excess > 0 ? excess / 2 : 0;
-}
-
 class SettingsScopeBanner extends StatelessWidget {
   const SettingsScopeBanner({super.key, required this.scopeLabel});
 
@@ -1128,32 +1088,24 @@ class SettingsScopeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return SliverToBoxAdapter(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AppLayout.settingsContentMaxWidth,
-          ),
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: colors.primaryContainer.toOpacity(0.4),
-              borderRadius: BorderRadius.circular(8),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.primaryContainer.toOpacity(0.4),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.tune, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Currently editing: @scope'.tlParams({'scope': scopeLabel}),
+                style: ts.s14,
+              ),
             ),
-            child: Row(
-              children: [
-                const Icon(Icons.tune, size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Currently editing: @scope'.tlParams({'scope': scopeLabel}),
-                    style: ts.s14,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          ],
         ),
       ),
     );

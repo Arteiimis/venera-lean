@@ -46,8 +46,6 @@ abstract final class AppLayout {
 
   static const double settingSelectInlineMin = 450;
 
-  static const double settingsContentMaxWidth = 960;
-
   static const double settingsSectionGutter = 16;
 }
 

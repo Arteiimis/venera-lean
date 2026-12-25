@@ -421,39 +421,32 @@ class _CustomImageProcessingPageState extends State<CustomImageProcessingPage>
             TextButton(onPressed: _save, child: Text('Save'.tl)),
           ],
         ),
-        body: SettingsContentLimit(
-          expand: true,
-          child: Column(
-            children: [
-              SettingsSwitchTile(
-                title: 'Enable'.tl,
-                binding: const SettingBinding(
-                  key: 'enableCustomImageProcessing',
+        body: Column(
+          children: [
+            SettingsSwitchTile(
+              title: 'Enable'.tl,
+              binding: const SettingBinding(key: 'enableCustomImageProcessing'),
+            ),
+            Expanded(
+              child: Container(
+                margin: EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: context.colorScheme.outlineVariant),
                 ),
-              ),
-              Expanded(
-                child: Container(
-                  margin: EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: context.colorScheme.outlineVariant,
-                    ),
-                  ),
-                  child: SizedBox.expand(
-                    child: CodeEditor(
-                      key: ValueKey(resetKey),
-                      initialValue: current,
-                      onChanged: (value) {
-                        current = value;
-                        _dirty = true;
-                      },
-                    ),
+                child: SizedBox.expand(
+                  child: CodeEditor(
+                    key: ValueKey(resetKey),
+                    initialValue: current,
+                    onChanged: (value) {
+                      current = value;
+                      _dirty = true;
+                    },
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       onLeave: () => context.pop(),

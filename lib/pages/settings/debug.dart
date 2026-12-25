@@ -103,51 +103,49 @@ class _JsEvaluatorPageState extends State<JsEvaluatorPage> {
         builder: (context, scrollController, physics) => SingleChildScrollView(
           controller: scrollController,
           physics: physics,
-          child: SettingsContentLimit(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Container(
-                  height: 200,
-                  margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: TextField(
-                    controller: controller,
-                    maxLines: null,
-                    expands: true,
-                    textAlign: TextAlign.start,
-                    textAlignVertical: TextAlignVertical.top,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      contentPadding: EdgeInsets.all(8),
-                    ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 200,
+                margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: TextField(
+                  controller: controller,
+                  maxLines: null,
+                  expands: true,
+                  textAlign: TextAlign.start,
+                  textAlignVertical: TextAlignVertical.top,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.all(8),
                   ),
                 ),
-                TextButton(
-                  onPressed: _run,
-                  child: Text('Run'.tl),
-                ).toAlign(Alignment.centerRight).paddingRight(16),
-                Text(
-                  'Result'.tl,
-                  style: TextStyle(fontSize: 16),
-                ).toAlign(Alignment.centerLeft).paddingLeft(16),
-                Container(
-                  height: 200,
-                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: context.colorScheme.outline),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: SmoothScrollProvider(
-                    builder: (context, controller, physics) =>
-                        SingleChildScrollView(
-                          controller: controller,
-                          physics: physics,
-                          child: SelectableText(result).paddingAll(4),
-                        ),
-                  ),
+              ),
+              TextButton(
+                onPressed: _run,
+                child: Text('Run'.tl),
+              ).toAlign(Alignment.centerRight).paddingRight(16),
+              Text(
+                'Result'.tl,
+                style: TextStyle(fontSize: 16),
+              ).toAlign(Alignment.centerLeft).paddingLeft(16),
+              Container(
+                height: 200,
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                decoration: BoxDecoration(
+                  border: Border.all(color: context.colorScheme.outline),
+                  borderRadius: BorderRadius.circular(4),
                 ),
-              ],
-            ),
+                child: SmoothScrollProvider(
+                  builder: (context, controller, physics) =>
+                      SingleChildScrollView(
+                        controller: controller,
+                        physics: physics,
+                        child: SelectableText(result).paddingAll(4),
+                      ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

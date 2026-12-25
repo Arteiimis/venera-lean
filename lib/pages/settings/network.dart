@@ -191,33 +191,31 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
         builder: (context, controller, physics) => SingleChildScrollView(
           controller: controller,
           physics: physics,
-          child: SettingsContentLimit(
-            child: RadioGroup<String>(
-              groupValue: type,
-              onChanged: (v) {
-                setState(() {
-                  type = v ?? type;
-                });
-                if (type != 'manual') {
-                  appdata.settings['proxy'] = toProxyStr();
-                  unawaited(appdata.saveData());
-                  _dirty = false;
-                }
-              },
-              child: Column(
-                children: [
-                  RadioListTile<String>(
-                    title: Text('Direct'.tl),
-                    value: 'direct',
-                  ),
-                  RadioListTile<String>(
-                    title: Text('System'.tl),
-                    value: 'system',
-                  ),
-                  RadioListTile(title: Text('Manual'.tl), value: 'manual'),
-                  if (type == 'manual') buildManualProxy(),
-                ],
-              ),
+          child: RadioGroup<String>(
+            groupValue: type,
+            onChanged: (v) {
+              setState(() {
+                type = v ?? type;
+              });
+              if (type != 'manual') {
+                appdata.settings['proxy'] = toProxyStr();
+                unawaited(appdata.saveData());
+                _dirty = false;
+              }
+            },
+            child: Column(
+              children: [
+                RadioListTile<String>(
+                  title: Text('Direct'.tl),
+                  value: 'direct',
+                ),
+                RadioListTile<String>(
+                  title: Text('System'.tl),
+                  value: 'system',
+                ),
+                RadioListTile(title: Text('Manual'.tl), value: 'manual'),
+                if (type == 'manual') buildManualProxy(),
+              ],
             ),
           ),
         ),
@@ -375,40 +373,38 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
         builder: (context, controller, physics) => SingleChildScrollView(
           controller: controller,
           physics: physics,
-          child: SettingsContentLimit(
-            child: Column(
-              children: [
-                SettingsSwitchTile(
-                  title: 'Enable DNS Overrides'.tl,
-                  binding: const SettingBinding(key: 'enableDnsOverrides'),
-                ),
-                SettingsSwitchTile(
-                  title: 'Server Name Indication'.tl,
-                  binding: const SettingBinding(key: 'sni'),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  height: 1,
-                  margin: EdgeInsets.symmetric(horizontal: 8),
-                  color: context.colorScheme.outlineVariant,
-                ),
-                for (var i = 0; i < overrides.length; i++) buildOverride(i),
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _dirty = true;
-                      overrides.add((
-                        TextEditingController(),
-                        TextEditingController(),
-                      ));
-                    });
-                  },
-                  icon: const Icon(Icons.add),
-                  label: Text('Add'.tl),
-                ),
-              ],
-            ),
+          child: Column(
+            children: [
+              SettingsSwitchTile(
+                title: 'Enable DNS Overrides'.tl,
+                binding: const SettingBinding(key: 'enableDnsOverrides'),
+              ),
+              SettingsSwitchTile(
+                title: 'Server Name Indication'.tl,
+                binding: const SettingBinding(key: 'sni'),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                height: 1,
+                margin: EdgeInsets.symmetric(horizontal: 8),
+                color: context.colorScheme.outlineVariant,
+              ),
+              for (var i = 0; i < overrides.length; i++) buildOverride(i),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _dirty = true;
+                    overrides.add((
+                      TextEditingController(),
+                      TextEditingController(),
+                    ));
+                  });
+                },
+                icon: const Icon(Icons.add),
+                label: Text('Add'.tl),
+              ),
+            ],
           ),
         ),
       ),

@@ -16,10 +16,7 @@ class MultiPagesFilterPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: Appbar(title: Text(titleKey.tl)),
-      body: SettingsContentLimit(
-        expand: true,
-        child: MultiPagesFilterBody(settingsIndex: settingsIndex, pages: pages),
-      ),
+      body: MultiPagesFilterBody(settingsIndex: settingsIndex, pages: pages),
     );
   }
 }
@@ -282,38 +279,28 @@ class _BlockingWordsPageState extends State<BlockingWordsPage> {
           ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final inset = settingsContentSideInset(constraints.maxWidth);
-          return SmoothScrollProvider(
-            builder: (context, controller, physics) => ListView.builder(
-              controller: controller,
-              physics: physics,
-              padding: EdgeInsets.fromLTRB(
-                inset,
-                0,
-                inset,
-                context.padding.bottom,
+      body: SmoothScrollProvider(
+        builder: (context, controller, physics) => ListView.builder(
+          controller: controller,
+          physics: physics,
+          padding: EdgeInsets.only(bottom: context.padding.bottom),
+          itemCount: words.length,
+          itemBuilder: (context, index) {
+            return ListTile(
+              title: Text(words[index]),
+              trailing: IconButton(
+                tooltip: 'Delete'.tl,
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  words.removeAt(index);
+                  appdata.settings[widget.settingsKey] = words;
+                  _save();
+                  setState(() {});
+                },
               ),
-              itemCount: words.length,
-              itemBuilder: (context, index) {
-                return ListTile(
-                  title: Text(words[index]),
-                  trailing: IconButton(
-                    tooltip: 'Delete'.tl,
-                    icon: const Icon(Icons.close),
-                    onPressed: () {
-                      words.removeAt(index);
-                      appdata.settings[widget.settingsKey] = words;
-                      _save();
-                      setState(() {});
-                    },
-                  ),
-                );
-              },
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

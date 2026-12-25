@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/components/settings_tiles.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/app_layout.dart';
 import 'package:venera/foundation/appdata.dart';
@@ -26,9 +27,7 @@ void main() {
     appdata.restoreMemorySnapshot(snapshot);
   });
 
-  testWidgets('settings subpages keep the centered content width', (
-    tester,
-  ) async {
+  testWidgets('settings content fills the wide detail pane', (tester) async {
     const screenWidth = 1600.0;
     tester.view.physicalSize = const Size(screenWidth, 900);
     tester.view.devicePixelRatio = 1;
@@ -38,11 +37,24 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: App.rootNavigatorKey,
-        home: const SettingsPage(initialCategory: 'network'),
+        home: const SettingsPage(initialCategory: 'reading'),
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(ReaderSettings), findsOneWidget);
 
+    final detailWidth = screenWidth - AppLayout.secondaryPaneWidth;
+    final categoryTile = find
+        .descendant(
+          of: find.byType(ReaderSettings),
+          matching: find.byType(SettingsSwitchTile),
+        )
+        .first;
+    expect(tester.getSize(categoryTile).width, detailWidth);
+    expect(tester.getTopLeft(categoryTile).dx, AppLayout.secondaryPaneWidth);
+
+    await tester.tap(find.text('Network & Security'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Proxy'));
     await tester.pumpAndSettle();
     expect(find.byType(ProxySettingsPage), findsOneWidget);
@@ -52,12 +64,8 @@ void main() {
       matching: find.byType(RadioGroup<String>),
     );
     expect(content, findsOneWidget);
-    final detailWidth = screenWidth - AppLayout.secondaryPaneWidth;
-    final expectedLeft =
-        AppLayout.secondaryPaneWidth +
-        (detailWidth - AppLayout.settingsContentMaxWidth) / 2;
-    expect(tester.getSize(content).width, AppLayout.settingsContentMaxWidth);
-    expect(tester.getTopLeft(content).dx, expectedLeft);
+    expect(tester.getSize(content).width, detailWidth);
+    expect(tester.getTopLeft(content).dx, AppLayout.secondaryPaneWidth);
     expect(tester.takeException(), isNull);
   });
 }

@@ -98,6 +98,11 @@ class FavoritesController extends ChangeNotifier {
 
   final List<FavoritesLocation> _stack;
 
+  final List<FavoritesLocation> _inlineStack = [];
+
+  List<FavoritesLocation> get _activeStack =>
+      _inlineLayout && !standalone ? _inlineStack : _stack;
+
   bool _renaming = false;
 
   bool _disposed = false;
@@ -110,16 +115,22 @@ class FavoritesController extends ChangeNotifier {
 
   bool _transientCanConsume = false;
 
-  List<FavoritesLocation> get stack => List.unmodifiable(_stack);
+  List<FavoritesLocation> get stack => List.unmodifiable(_activeStack);
 
   List<FavoritesLocation> get details => stack;
 
-  FavoritesLocation? get current => _stack.isEmpty ? null : _stack.last;
+  FavoritesLocation? get current {
+    final stack = _activeStack;
+    return stack.isEmpty ? null : stack.last;
+  }
 
-  FavoritesLocation? get base => _stack.isEmpty ? null : _stack.first;
+  FavoritesLocation? get base {
+    final stack = _activeStack;
+    return stack.isEmpty ? null : stack.first;
+  }
 
   FavoritesLocation get inlineSelection =>
-      _stack.isNotEmpty ? _stack.first : _restoreWideSelection();
+      _inlineStack.isNotEmpty ? _inlineStack.first : _restoreWideSelection();
 
   bool get transientCanConsume => _transientCanConsume;
 
@@ -149,8 +160,9 @@ class FavoritesController extends ChangeNotifier {
   }
 
   void select(FavoritesLocation location) {
-    final previousKey = current?.pageKey;
-    _stack
+    final stack = _activeStack;
+    final previousKey = stack.isEmpty ? null : stack.last.pageKey;
+    stack
       ..clear()
       ..add(location);
     if (previousKey != location.pageKey) {
@@ -161,38 +173,51 @@ class FavoritesController extends ChangeNotifier {
   }
 
   void updateInlineLayout(bool inline) {
-    if (_inlineLayout && !inline && !standalone && _stack.isEmpty) {
-      _stack.add(inlineSelection);
+    if (inline == _inlineLayout) {
+      return;
     }
     _inlineLayout = inline;
+    // Wide pane selections live on a separate stack so shrinking the window
+    // lands on the compact overview instead of the auto-selected pane.
+    if (inline) {
+      if (!standalone && _stack.isNotEmpty) {
+        _inlineStack
+          ..clear()
+          ..addAll(_stack);
+      }
+    } else {
+      _inlineStack.clear();
+    }
   }
 
   void push(FavoritesLocation location) {
+    final stack = _activeStack;
     // Inline layout shows a remembered folder without putting it on the stack;
     // materialize it before pushing so the pushed page still has a parent.
-    final materialized = _stack.isEmpty && !standalone && _inlineLayout;
+    final materialized = stack.isEmpty && !standalone && _inlineLayout;
     if (materialized) {
-      _stack.add(inlineSelection);
+      stack.add(inlineSelection);
     }
-    if (current?.pageKey == location.pageKey) {
+    if (stack.isNotEmpty && stack.last.pageKey == location.pageKey) {
       if (materialized) {
         _clearBackHandler();
         notifyListeners();
       }
       return;
     }
-    _stack.add(location);
+    stack.add(location);
     _clearBackHandler();
     notifyListeners();
   }
 
   void replaceCurrent(FavoritesLocation location) {
-    if (_stack.isEmpty) {
-      _stack.add(location);
+    final stack = _activeStack;
+    if (stack.isEmpty) {
+      stack.add(location);
     } else {
-      _stack[_stack.length - 1] = location;
+      stack[stack.length - 1] = location;
     }
-    if (_stack.length == 1) {
+    if (stack.length == 1) {
       _saveWideSelection(location);
     }
     notifyListeners();
@@ -203,8 +228,9 @@ class FavoritesController extends ChangeNotifier {
     if (_transientCanConsume && handler != null && handler()) {
       return true;
     }
-    if (_stack.isNotEmpty) {
-      _stack.removeLast();
+    final stack = _activeStack;
+    if (stack.isNotEmpty) {
+      stack.removeLast();
       _clearBackHandler();
       notifyListeners();
       return true;
@@ -213,29 +239,31 @@ class FavoritesController extends ChangeNotifier {
   }
 
   void resetToBase() {
-    if (_inlineLayout) {
-      if (_stack.length <= 1) {
+    final stack = _activeStack;
+    if (_inlineLayout && !standalone) {
+      if (stack.length <= 1) {
         return;
       }
-      _stack.removeRange(1, _stack.length);
+      stack.removeRange(1, stack.length);
     } else {
-      if (_stack.isEmpty) {
+      if (stack.isEmpty) {
         return;
       }
-      _stack.clear();
+      stack.clear();
     }
     _clearBackHandler();
     notifyListeners();
   }
 
   void removeLocalFolder(String name) {
-    final index = _stack.indexWhere(
+    final stack = _activeStack;
+    final index = stack.indexWhere(
       (e) => e is LocalFolderLocation && e.folder == name,
     );
     if (index < 0) {
       return;
     }
-    _stack.removeRange(index, _stack.length);
+    stack.removeRange(index, stack.length);
     _clearBackHandler();
     notifyListeners();
   }
@@ -254,11 +282,11 @@ class FavoritesController extends ChangeNotifier {
     if (_renaming) {
       return;
     }
-    final previousTopKey = _stack.isEmpty ? null : _stack.last.pageKey;
+    final previousTopKey = current?.pageKey;
     if (!_removeInvalid()) {
       return;
     }
-    if (_stack.isEmpty || _stack.last.pageKey != previousTopKey) {
+    if (current?.pageKey != previousTopKey) {
       _clearBackHandler();
     }
     notifyListeners();
@@ -321,9 +349,11 @@ class FavoritesController extends ChangeNotifier {
   }
 
   bool _removeInvalid() {
-    final before = _stack.length;
-    _stack.removeWhere((location) => !_isValid(location));
-    return _stack.length != before;
+    final before = _stack.length + _inlineStack.length;
+    bool invalid(FavoritesLocation location) => !_isValid(location);
+    _stack.removeWhere(invalid);
+    _inlineStack.removeWhere(invalid);
+    return _stack.length + _inlineStack.length != before;
   }
 
   bool _isValid(FavoritesLocation location) {

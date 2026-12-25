@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/app_page_route.dart';
 import 'package:venera/foundation/context.dart';
 import 'package:venera/foundation/motion.dart';
+import 'package:venera/foundation/theme_colors.dart';
 
 class _CountingPage extends StatefulWidget {
   const _CountingPage({required this.onBuild});
@@ -142,6 +143,45 @@ void main() {
       },
     );
   }
+
+  testWidgets('root shell route shifts under a root-level push', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Colors.blue, null, null, Brightness.light),
+        onGenerateRoute: (settings) => AppPageRoute<void>(
+          settings: settings,
+          preventRebuild: false,
+          builder: (_) => Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => context.to(() => const Text('pushed target')),
+                child: const Text('home page'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('home page'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final slides = find
+        .ancestor(
+          of: find.text('home page'),
+          matching: find.byType(SlideTransition),
+        )
+        .evaluate()
+        .map(
+          (element) => (element.widget as SlideTransition).position.value.dx,
+        );
+    expect(slides.any((dx) => dx < 0 && dx > -0.4), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('pushed target'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('fade navigation uses standard fade without slide', (
     tester,

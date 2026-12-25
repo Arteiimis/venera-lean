@@ -111,6 +111,25 @@ void main() {
     },
   );
 
+  testWidgets('wide network folder does not carry into compact layout', (
+    tester,
+  ) async {
+    final source = _multiFolderSource();
+    await _pump(tester, 1100, source);
+    expect(find.text('Album'), findsOneWidget);
+
+    tester.view.physicalSize = const Size(400, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('Album'), findsNothing);
+    expect(find.byKey(const Key('favorites-overview-menu')), findsOneWidget);
+    expect(find.byTooltip('Back'), findsNothing);
+
+    tester.view.physicalSize = const Size(1100, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('Album'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('compact network subfolder keeps the folder list in the stack', (
     tester,
   ) async {

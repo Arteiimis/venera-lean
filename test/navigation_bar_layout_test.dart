@@ -25,11 +25,6 @@ void main() {
               onTap: () {},
             ),
             PaneActionEntry(
-              label: 'Customize home',
-              icon: Icons.tune,
-              onTap: () {},
-            ),
-            PaneActionEntry(
               label: 'Settings',
               icon: Icons.settings,
               onTap: () {},
@@ -47,24 +42,18 @@ void main() {
     await pump();
     await tester.pumpAndSettle();
     final tasks = tester.getCenter(find.byIcon(Icons.task_alt)).dy;
-    final customize = tester.getCenter(find.byIcon(Icons.tune)).dy;
     final settings = tester.getCenter(find.byIcon(Icons.settings)).dy;
-    expect(tasks, lessThan(customize));
-    expect(customize, lessThan(settings));
+    expect(tasks, lessThan(settings));
 
     tester.view.physicalSize = const Size(400, 800);
     await tester.pumpAndSettle();
     final narrowTasks = tester
         .getCenter(find.byIcon(Icons.task_alt).hitTestable())
         .dx;
-    final narrowCustomize = tester
-        .getCenter(find.byIcon(Icons.tune).hitTestable())
-        .dx;
     final narrowSettings = tester
         .getCenter(find.byIcon(Icons.settings).hitTestable())
         .dx;
-    expect(narrowTasks, lessThan(narrowCustomize));
-    expect(narrowCustomize, lessThan(narrowSettings));
+    expect(narrowTasks, lessThan(narrowSettings));
     expect(tester.takeException(), isNull);
   });
 

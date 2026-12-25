@@ -67,30 +67,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('compact settings entering a category keeps master position', (
-    tester,
-  ) async {
-    await _pump(tester, width: 360);
-    final masterList = find.byType(ListView);
-    final before = tester.getTopLeft(masterList);
+  testWidgets(
+    'compact settings entering a category shifts master with parallax',
+    (tester) async {
+      await _pump(tester, width: 360);
+      final masterList = find.byType(ListView);
+      final before = tester.getTopLeft(masterList);
 
-    await tester.tap(find.text('About'));
-    await tester.pump();
-    expect(tester.getTopLeft(masterList), before);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.getTopLeft(masterList), before);
-    await tester.pumpAndSettle();
-    expect(find.byType(AboutSettings), findsOneWidget);
-    expect(tester.getTopLeft(masterList), before);
+      await tester.tap(find.text('About'));
+      await tester.pump();
+      expect(tester.getTopLeft(masterList), before);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(masterList).dx, lessThan(before.dx));
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutSettings), findsOneWidget);
+      expect(tester.getTopLeft(masterList).dx, closeTo(before.dx - 144, 0.01));
 
-    await tester.tap(find.byTooltip('Back').hitTestable());
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.getTopLeft(masterList), before);
-    await tester.pumpAndSettle();
-    expect(find.byType(AboutSettings), findsNothing);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(find.byTooltip('Back').hitTestable());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(masterList).dx, lessThan(before.dx));
+      await tester.pumpAndSettle();
+      expect(find.byType(AboutSettings), findsNothing);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(tester.getTopLeft(masterList), before);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('inline switching categories replaces the detail pane', (
     tester,

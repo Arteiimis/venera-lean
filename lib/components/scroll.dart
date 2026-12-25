@@ -246,6 +246,9 @@ class _SpringScrollActivity extends ScrollActivity {
   static const _omega = 24.0;
   static const _settleDistance = 0.1;
   static const _settleSpeed = 8.0;
+  // 帧时间戳只在出帧时更新：activity 在帧外创建时 _lastFrameTime 是上一帧的时间戳，
+  // 空闲一段时间后的首帧会把整段空闲算作 dt，弹簧一步衰减到目标造成瞬移。
+  static const _maxFrameStep = 1 / 30;
 
   final ScrollPositionWithSingleContext _scrollPosition;
   late final Ticker _ticker;
@@ -273,14 +276,15 @@ class _SpringScrollActivity extends ScrollActivity {
 
   void _onTick(Duration _) {
     // currentFrameTimeStamp 在帧外会断言失败，而 activity 在指针事件（帧外）创建；
-    // 原始帧时间戳在帧内外都可读，首个 tick 就能得到真实帧间隔。
+    // 原始帧时间戳在帧内外都可读，但空闲后的首帧间隔包含整段空闲，由 _maxFrameStep 夹紧。
     final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
-    final dt =
+    final elapsed =
         (now - _lastFrameTime).inMicroseconds / Duration.microsecondsPerSecond;
     _lastFrameTime = now;
-    if (dt <= 0) {
+    if (elapsed <= 0) {
       return;
     }
+    final dt = math.min(elapsed, _maxFrameStep);
 
     final position = _scrollPosition;
     if (!position.hasContentDimensions) {

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
+import 'package:venera/components/settings_tiles.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/home_layout.dart';
 import 'package:venera/foundation/favorites.dart';
@@ -89,79 +90,85 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
           ],
         ),
         body: SafeArea(
-          child: SmoothScrollProvider(
-            builder: (context, controller, physics) =>
-                ReorderableListView.builder(
-                  scrollController: controller,
-                  physics: physics,
-                  buildDefaultDragHandles: false,
-                  header: SwitchListTile(
-                    key: const ValueKey('compact-home'),
-                    title: Text('Compact home'.tl),
-                    subtitle: Text('Reduce control height and spacing'.tl),
-                    value: layout.compact,
-                    onChanged: (value) {
-                      layout.compact = value;
-                      _save(layout);
-                    },
-                  ),
-                  itemCount: layout.order.length,
-                  onReorderItem: (oldIndex, newIndex) {
-                    layout.order.insert(
-                      newIndex,
-                      layout.order.removeAt(oldIndex),
-                    );
-                    _save(layout, coalesce: true);
-                  },
-                  itemBuilder: (context, index) {
-                    final id = layout.order[index];
-                    return ListTile(
-                      key: ValueKey(id),
-                      leading: ReorderableDragStartListener(
-                        index: index,
-                        child: Tooltip(
-                          message: 'Reorder'.tl,
-                          child: const SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Icon(Icons.drag_handle),
-                          ),
-                        ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final inset = settingsContentSideInset(constraints.maxWidth);
+              return SmoothScrollProvider(
+                builder: (context, controller, physics) =>
+                    ReorderableListView.builder(
+                      scrollController: controller,
+                      physics: physics,
+                      padding: EdgeInsets.symmetric(horizontal: inset),
+                      buildDefaultDragHandles: false,
+                      header: SwitchListTile(
+                        key: const ValueKey('compact-home'),
+                        title: Text('Compact home'.tl),
+                        subtitle: Text('Reduce control height and spacing'.tl),
+                        value: layout.compact,
+                        onChanged: (value) {
+                          layout.compact = value;
+                          _save(layout);
+                        },
                       ),
-                      title: Text(
-                        layout.folders.containsKey(id)
-                            ? layout.title(id)
-                            : layout.title(id).tl,
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (layout.folders.containsKey(id))
-                            IconButton(
-                              tooltip: 'Delete'.tl,
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () {
-                                layout.removeFolder(id);
-                                _save(layout);
-                              },
+                      itemCount: layout.order.length,
+                      onReorderItem: (oldIndex, newIndex) {
+                        layout.order.insert(
+                          newIndex,
+                          layout.order.removeAt(oldIndex),
+                        );
+                        _save(layout, coalesce: true);
+                      },
+                      itemBuilder: (context, index) {
+                        final id = layout.order[index];
+                        return ListTile(
+                          key: ValueKey(id),
+                          leading: ReorderableDragStartListener(
+                            index: index,
+                            child: Tooltip(
+                              message: 'Reorder'.tl,
+                              child: const SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Icon(Icons.drag_handle),
+                              ),
                             ),
-                          Switch(
-                            key: ValueKey('toggle-$id'),
-                            value: !layout.hidden.contains(id),
-                            onChanged: (enabled) {
-                              if (enabled) {
-                                layout.hidden.remove(id);
-                              } else {
-                                layout.hidden.add(id);
-                              }
-                              _save(layout);
-                            },
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                          title: Text(
+                            layout.folders.containsKey(id)
+                                ? layout.title(id)
+                                : layout.title(id).tl,
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (layout.folders.containsKey(id))
+                                IconButton(
+                                  tooltip: 'Delete'.tl,
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () {
+                                    layout.removeFolder(id);
+                                    _save(layout);
+                                  },
+                                ),
+                              Switch(
+                                key: ValueKey('toggle-$id'),
+                                value: !layout.hidden.contains(id),
+                                onChanged: (enabled) {
+                                  if (enabled) {
+                                    layout.hidden.remove(id);
+                                  } else {
+                                    layout.hidden.add(id);
+                                  }
+                                  _save(layout);
+                                },
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+              );
+            },
           ),
         ),
       );

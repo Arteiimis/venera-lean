@@ -16,7 +16,10 @@ class MultiPagesFilterPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: Appbar(title: Text(titleKey.tl)),
-      body: MultiPagesFilterBody(settingsIndex: settingsIndex, pages: pages),
+      body: SettingsContentLimit(
+        expand: true,
+        child: MultiPagesFilterBody(settingsIndex: settingsIndex, pages: pages),
+      ),
     );
   }
 }
@@ -111,17 +114,14 @@ class _MultiPagesFilterBodyState extends State<MultiPagesFilterBody> {
                       MediaQuery.textScalerOf(context).scale(14) / 14;
                   final rowExtent =
                       56.0 + 32.0 * (textScale - 1).clamp(0.0, 3.0);
-                  return SmoothScrollProvider(
-                    controller: _scrollController,
-                    builder: (context, controller, physics) => GridView(
-                      controller: controller,
-                      physics: physics,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 1,
-                        mainAxisExtent: rowExtent,
-                      ),
-                      children: children,
+                  return GridView(
+                    controller: controller,
+                    physics: physics,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 1,
+                      mainAxisExtent: rowExtent,
                     ),
+                    children: children,
                   );
                 },
               );
@@ -282,28 +282,38 @@ class _BlockingWordsPageState extends State<BlockingWordsPage> {
           ),
         ],
       ),
-      body: SmoothScrollProvider(
-        builder: (context, controller, physics) => ListView.builder(
-          controller: controller,
-          physics: physics,
-          padding: EdgeInsets.only(bottom: context.padding.bottom),
-          itemCount: words.length,
-          itemBuilder: (context, index) {
-            return ListTile(
-              title: Text(words[index]),
-              trailing: IconButton(
-                tooltip: 'Delete'.tl,
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  words.removeAt(index);
-                  appdata.settings[widget.settingsKey] = words;
-                  _save();
-                  setState(() {});
-                },
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final inset = settingsContentSideInset(constraints.maxWidth);
+          return SmoothScrollProvider(
+            builder: (context, controller, physics) => ListView.builder(
+              controller: controller,
+              physics: physics,
+              padding: EdgeInsets.fromLTRB(
+                inset,
+                0,
+                inset,
+                context.padding.bottom,
               ),
-            );
-          },
-        ),
+              itemCount: words.length,
+              itemBuilder: (context, index) {
+                return ListTile(
+                  title: Text(words[index]),
+                  trailing: IconButton(
+                    tooltip: 'Delete'.tl,
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      words.removeAt(index);
+                      appdata.settings[widget.settingsKey] = words;
+                      _save();
+                      setState(() {});
+                    },
+                  ),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }

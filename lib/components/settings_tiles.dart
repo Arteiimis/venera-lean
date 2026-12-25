@@ -1087,6 +1087,38 @@ class SettingsInfoTile extends StatelessWidget {
   }
 }
 
+class SettingsContentLimit extends StatelessWidget {
+  const SettingsContentLimit({
+    super.key,
+    required this.child,
+    this.expand = false,
+  });
+
+  final Widget child;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = expand
+        ? SizedBox.expand(child: child)
+        : SizedBox(width: double.infinity, child: child);
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppLayout.settingsContentMaxWidth,
+        ),
+        child: content,
+      ),
+    );
+  }
+}
+
+double settingsContentSideInset(double availableWidth) {
+  final excess = availableWidth - AppLayout.settingsContentMaxWidth;
+  return excess > 0 ? excess / 2 : 0;
+}
+
 class SettingsScopeBanner extends StatelessWidget {
   const SettingsScopeBanner({super.key, required this.scopeLabel});
 

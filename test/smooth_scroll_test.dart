@@ -81,4 +81,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.offset, controller.position.maxScrollExtent);
   });
+
+  testWidgets('reversing at the edge after idle does not jump to target', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_buildScrollView(controller));
+    final pointer = await _hoverMouse(tester);
+
+    for (var i = 0; i < 40; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 300)));
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    await tester.pumpAndSettle();
+    final max = controller.position.maxScrollExtent;
+    expect(controller.offset, max);
+
+    // 帧时间戳只在出帧时更新，空闲期间不产生帧，下一帧的间隔包含整段空闲。
+    (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
+      const Duration(milliseconds: 500),
+    );
+
+    for (var i = 0; i < 3; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+    }
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(controller.offset, greaterThan(max - 100));
+
+    await tester.pumpAndSettle();
+    expect(controller.offset, moreOrLessEquals(max - 300));
+  });
 }

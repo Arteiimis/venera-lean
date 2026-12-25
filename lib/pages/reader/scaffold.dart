@@ -179,6 +179,7 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
   @override
   void dispose() {
     sliderFocus.dispose();
+    _scrubGeneration++;
     _sliderPreviewPage.dispose();
     _floatingButtonRevision.dispose();
     _toolbarSlide.dispose();
@@ -887,6 +888,142 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
 
   var sliderFocus = FocusNode();
   final _sliderPreviewPage = ValueNotifier<int?>(null);
+  // Local pages decode before switching and serial decode itself coalesces
+  // rapid targets; remote pages keep a minimum gap between jumps.
+  static const _scrubJumpInterval = Duration(milliseconds: 90);
+  int _scrubGeneration = 0;
+  bool _scrubActive = false;
+  bool _scrubFinishing = false;
+  bool _scrubBusy = false;
+  int? _scrubDesiredPage;
+  int? _scrubOriginPage;
+
+  bool _isLocalPage(int page) {
+    final reader = context.reader;
+    final images = reader.images;
+    if (images == null || page < 1 || page > reader.maxPage) return false;
+    final (start, end) = reader.imageLayout.range(page);
+    if (start >= end) return false;
+    for (var index = start; index < end; index++) {
+      if (index < 0 || index >= images.length) return false;
+      if (!images[index].startsWith('file://')) return false;
+    }
+    return true;
+  }
+
+  Future<void> _precachePage(
+    int page,
+    List<String> images,
+    ReaderPageLayout layout,
+  ) async {
+    final reader = context.reader;
+    final (start, end) = layout.range(page);
+    final futures = <Future<void>>[];
+    for (var index = start; index < end && index < images.length; index++) {
+      futures.add(
+        precacheImage(
+          _readerImageProvider(reader, images[index], index + 1),
+          context,
+          onError: (Object error, StackTrace? stackTrace) {},
+        ),
+      );
+    }
+    await Future.wait(futures);
+  }
+
+  void _onSliderChanged(double page) {
+    final target = page.round();
+    if (!_scrubActive || _scrubFinishing) {
+      _scrubOriginPage = context.reader.page;
+    }
+    _sliderPreviewPage.value = target;
+    _scrubFinishing = false;
+    _scrubActive = true;
+    context.reader._setScrubbing(true);
+    if (target == _scrubDesiredPage) return;
+    _scrubDesiredPage = target;
+    if (!_scrubBusy && target != context.reader.page) {
+      unawaited(_runScrubJump(_scrubGeneration));
+    }
+  }
+
+  Future<void> _runScrubJump(int generation) async {
+    if (_scrubBusy) return;
+    _scrubBusy = true;
+    try {
+      while (mounted && generation == _scrubGeneration && _scrubActive) {
+        final target = _scrubDesiredPage;
+        if (target == null || target == context.reader.page) {
+          if (_scrubFinishing) _endScrub();
+          return;
+        }
+        final reader = context.reader;
+        final chapter = reader.chapter;
+        final images = reader.images;
+        final layout = reader.imageLayout;
+        final local = images != null && _isLocalPage(target);
+        if (local) {
+          await _precachePage(target, images, layout);
+          if (!mounted || generation != _scrubGeneration || !_scrubActive) {
+            return;
+          }
+          if (reader.chapter != chapter ||
+              !identical(reader.images, images) ||
+              !identical(reader.imageLayout, layout)) {
+            continue;
+          }
+          if (_scrubDesiredPage != target) continue;
+          if (target == reader.page) continue;
+        }
+        if (_scrubDesiredPage != target) continue;
+        reader.toPage(target, animate: false);
+        if (_scrubFinishing) {
+          _endScrub();
+          return;
+        }
+        if (local) continue;
+        await Future<void>.delayed(_scrubJumpInterval);
+      }
+    } finally {
+      if (generation == _scrubGeneration) _scrubBusy = false;
+    }
+  }
+
+  void _endScrub() {
+    _scrubActive = false;
+    _scrubFinishing = false;
+    _scrubDesiredPage = null;
+    _scrubOriginPage = null;
+    _scrubGeneration++;
+    _scrubBusy = false;
+    if (mounted) context.reader._setScrubbing(false);
+  }
+
+  void _onSliderChangeEnd(double page) {
+    _sliderPreviewPage.value = null;
+    final target = page.round();
+    _scrubDesiredPage = target;
+    _scrubFinishing = true;
+    if (target == context.reader.page) {
+      _endScrub();
+      return;
+    }
+    _scrubActive = true;
+    context.reader._setScrubbing(true);
+    if (!_scrubBusy) {
+      unawaited(_runScrubJump(_scrubGeneration));
+    }
+  }
+
+  void _onSliderChangeCancel() {
+    _sliderPreviewPage.value = null;
+    final origin = _scrubOriginPage;
+    if (_scrubActive && origin != null && origin != context.reader.page) {
+      _onSliderChangeEnd(origin.toDouble());
+      return;
+    }
+    _endScrub();
+  }
 
   Widget buildSlider() {
     final displayPage = context.reader.page.clamp(1, context.reader.maxPage);
@@ -897,19 +1034,9 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
       max: context.reader.maxPage.clamp(displayPage, 1 << 16).toDouble(),
       reversed: isReversed,
       divisions: (context.reader.maxPage - 1).clamp(2, 1 << 16),
-      onChanged: (page) {
-        _sliderPreviewPage.value = page.round();
-      },
-      onChangeEnd: (page) {
-        _sliderPreviewPage.value = null;
-        final target = page.round();
-        if (target == displayPage) return;
-        // Scrubbing must not queue overlapping positioned-list animations.
-        context.reader.toPage(target, animate: false);
-      },
-      onChangeCancel: () {
-        _sliderPreviewPage.value = null;
-      },
+      onChanged: _onSliderChanged,
+      onChangeEnd: _onSliderChangeEnd,
+      onChangeCancel: _onSliderChangeCancel,
     );
   }
 

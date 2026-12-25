@@ -340,7 +340,7 @@ class JxlNative {
         ? threads
         : (_runnerDefaultThreads?.call() ?? 0);
     if (workers <= 0) return nullptr;
-    final runner = create(nullptr, workers.clamp(1, 8));
+    final runner = create(nullptr, workers.clamp(1, 16));
     if (runner != nullptr) _runner = runner;
     return _runner;
   }
@@ -694,7 +694,7 @@ class JxlFrameDecoder {
           'set parallel runner',
         );
       }
-      final input = calloc<Uint8>(bytes.length);
+      final input = malloc<Uint8>(bytes.length);
       _input = input;
       input.asTypedList(bytes.length).setAll(0, bytes);
       _native._check(
@@ -763,7 +763,7 @@ class JxlFrameDecoder {
             );
           }
           _size = size;
-          _output = calloc<Uint8>(size);
+          _output = malloc<Uint8>(size);
         } finally {
           calloc.free(sizePointer);
         }
@@ -847,10 +847,10 @@ class JxlFrameDecoder {
     if (decoder != null) _native._destroy(decoder);
     final input = _input;
     _input = null;
-    if (input != null) calloc.free(input);
+    if (input != null) malloc.free(input);
     final output = _output;
     _output = null;
-    if (output != null) calloc.free(output);
+    if (output != null) malloc.free(output);
     final format = _format;
     _format = null;
     if (format != null) calloc.free(format);

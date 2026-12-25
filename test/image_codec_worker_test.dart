@@ -17,6 +17,20 @@ Future<({int width, int height, Uint8List rgba})> _decode(
   ui.TargetImageSizeCallback? getTargetSize,
 }) async {
   final codec = await decodeImageBytes(bytes, getTargetSize: getTargetSize);
+  return _readCodec(codec);
+}
+
+Future<({int width, int height, Uint8List rgba})> _decodeFile(
+  String path, {
+  ui.TargetImageSizeCallback? getTargetSize,
+}) async {
+  final codec = await decodeImageFile(path, getTargetSize: getTargetSize);
+  return _readCodec(codec);
+}
+
+Future<({int width, int height, Uint8List rgba})> _readCodec(
+  ui.Codec codec,
+) async {
   try {
     final frame = await codec.getNextFrame();
     try {
@@ -262,6 +276,78 @@ void main() {
     );
     final valid = _buildPng(width: 1, height: 1, colorType: 6, pixels: rgba);
     expect(decodePngPixels(valid.sublist(0, valid.length - 8)), isNull);
+  });
+
+  test('decodes engine formats from a local file path', () async {
+    final dir = await Directory.systemTemp.createTemp('image-codec-file-');
+    addTearDown(() => dir.delete(recursive: true));
+    final rgba = Uint8List.fromList([
+      10, 20, 30, 255, 40, 50, 60, 255, //
+      70, 80, 90, 255, 100, 110, 120, 255,
+    ]);
+    final path = '${dir.path}/page.png';
+    File(path).writeAsBytesSync(
+      _buildPng(width: 2, height: 2, colorType: 6, pixels: rgba),
+    );
+    final full = await _decodeFile(path);
+    expect((full.width, full.height), (2, 2));
+    expect(full.rgba, rgba);
+
+    final scaled = await _decodeFile(
+      path,
+      getTargetSize: (_, _) => const ui.TargetImageSize(width: 1, height: 1),
+    );
+    expect((scaled.width, scaled.height), (1, 1));
+
+    final png = File(path).readAsBytesSync();
+    for (final name in ['page.jxl', 'page.avif']) {
+      final disguised = '${dir.path}/$name';
+      File(disguised).writeAsBytesSync(png);
+      final decoded = await _decodeFile(disguised);
+      expect((decoded.width, decoded.height), (2, 2));
+      expect(decoded.rgba, rgba);
+    }
+  });
+
+  test('JXL worker decodes a local file path', () async {
+    final dir = await Directory.systemTemp.createTemp('image-codec-jxl-');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/page.jxl';
+    File(
+      path,
+    ).writeAsBytesSync(File('test/fixtures/tiny.jxl').readAsBytesSync());
+    final decoded = await _decodeFile(
+      path,
+      getTargetSize: (_, _) => const ui.TargetImageSize(width: 4, height: 4),
+    );
+    expect((decoded.width, decoded.height), (4, 4));
+    expect(decoded.rgba.length, 4 * 4 * 4);
+
+    final disguised = '${dir.path}/page.png';
+    File(
+      disguised,
+    ).writeAsBytesSync(File('test/fixtures/tiny.jxl').readAsBytesSync());
+    final sniffed = await _decodeFile(disguised);
+    expect((sniffed.width, sniffed.height), (8, 8));
+  }, skip: !jxlSupported);
+
+  test('AVIF worker decodes a local file path', () async {
+    final dir = await Directory.systemTemp.createTemp('image-codec-avif-');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/page.avif';
+    File(path).writeAsBytesSync(opaqueAvif());
+    final decoded = await _decodeFile(
+      path,
+      getTargetSize: (_, _) => const ui.TargetImageSize(width: 24, height: 16),
+    );
+    expect((decoded.width, decoded.height), (24, 16));
+    expect(decoded.rgba.sublist(0, 4), [220, 40, 20, 255]);
+
+    final disguised = '${dir.path}/page.jpg';
+    File(disguised).writeAsBytesSync(opaqueAvif());
+    final sniffed = await _decodeFile(disguised);
+    expect((sniffed.width, sniffed.height), (48, 32));
+    expect(sniffed.rgba.sublist(0, 4), [220, 40, 20, 255]);
   });
 
   test('downscales JXL to the target size and premultiplies alpha', () async {

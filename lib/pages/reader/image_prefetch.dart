@@ -236,10 +236,26 @@ class _ReaderPagePrefetcher {
 
   bool _refreshScheduled = false;
 
+  bool _suspended = false;
+
   bool _disposed = false;
 
-  void updateWindow({bool force = false}) {
+  void suspend() {
+    if (_disposed || _suspended) return;
+    _suspended = true;
+    scheduler.update(downloads: const [], decodes: const []);
+  }
+
+  void resume() {
     if (_disposed) return;
+    _suspended = false;
+    updateWindow(force: true);
+  }
+
+  void updateWindow({bool force = false}) {
+    if (_disposed || _suspended || reader._isScrubbingSlider) {
+      return;
+    }
     final center = currentPage();
     final images = reader.images;
     if (!force && center == _lastCenter && identical(images, _lastImages)) {
@@ -252,7 +268,7 @@ class _ReaderPagePrefetcher {
 
   void _applyWindow(int center) {
     final images = reader.images;
-    if (_disposed || images == null) return;
+    if (_disposed || _suspended || images == null) return;
     final preload =
         (reader.readerSetting('preloadImageCount') as num?)?.toInt() ?? 0;
     final max = maxPage();

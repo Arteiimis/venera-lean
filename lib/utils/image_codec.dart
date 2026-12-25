@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:isolate';
-import 'dart:io' show ZLibEncoder;
+import 'dart:io' show File, RandomAccessFile, ZLibEncoder;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -34,11 +34,98 @@ Future<ui.Codec> decodeImageBytes(
   // ResizeImage and other wrappers express their sizing through this callback.
   // Preserve it with a lossless PNG frame only for custom callbacks; ordinary
   // providers use raw pixels without a PNG encode/decode round trip.
-  final customDecode =
-      decode != ui.instantiateImageCodecWithSize &&
-      decode != PaintingBinding.instance.instantiateImageCodecWithSize;
+  final customDecode = _usesCustomDecode(decode);
   final connection = _AvifWorkerConnection.instance;
   final handle = await connection.open(bytes, encodePng: customDecode);
+  return _avifCodec(
+    connection,
+    handle,
+    decode,
+    getTargetSize,
+    customDecode: customDecode,
+  );
+}
+
+/// Decodes a local image file without materialising compressed bytes in the
+/// UI isolate. Ordinary formats let the engine read the file directly; the
+/// JXL/AVIF workers read the path on their own isolate.
+Future<ui.Codec> decodeImageFile(
+  String path, {
+  ImageDecoderCallback decode = ui.instantiateImageCodecWithSize,
+  ui.TargetImageSizeCallback? getTargetSize,
+}) async {
+  final extension = _fileExtension(path);
+  final format = await _detectLocalFormat(path, extension);
+  if (format == 'jxl') {
+    final customDecode = _usesCustomDecode(decode);
+    final result = await _JxlStillWorker.instance.decodeFile(
+      path,
+      encodePng: customDecode,
+      getTargetSize: customDecode ? null : getTargetSize,
+    );
+    return _jxlFrameCodec(
+      result.frame,
+      customDecode,
+      decode,
+      result.target,
+      getTargetSize,
+    );
+  }
+  if (format == 'avif') {
+    final customDecode = _usesCustomDecode(decode);
+    final connection = _AvifWorkerConnection.instance;
+    final handle = await connection.openFile(path, encodePng: customDecode);
+    return _avifCodec(
+      connection,
+      handle,
+      decode,
+      getTargetSize,
+      customDecode: customDecode,
+    );
+  }
+  final buffer = await ui.ImmutableBuffer.fromFilePath(path);
+  return decode(buffer, getTargetSize: getTargetSize);
+}
+
+bool _usesCustomDecode(ImageDecoderCallback decode) =>
+    decode != ui.instantiateImageCodecWithSize &&
+    decode != PaintingBinding.instance.instantiateImageCodecWithSize;
+
+/// Routes by the file header because a misnamed page still decides which
+/// worker reads it; a small read avoids materialising ordinary pages.
+Future<String> _detectLocalFormat(String path, String extension) async {
+  RandomAccessFile? file;
+  try {
+    file = await File(path).open();
+    final header = await file.read(4096);
+    final mime = detectFileType(header).mime;
+    if (mime == 'image/jxl') return 'jxl';
+    if (mime == 'image/avif') return 'avif';
+    if (mime == 'application/octet-stream') return extension;
+    return 'engine';
+  } catch (_) {
+    return extension;
+  } finally {
+    await file?.close();
+  }
+}
+
+String _fileExtension(String path) {
+  final dot = path.lastIndexOf('.');
+  if (dot < 0) return '';
+  final slash = path.lastIndexOf('/');
+  final backslash = path.lastIndexOf(r'\');
+  if (dot < slash || dot < backslash) return '';
+  return path.substring(dot + 1).toLowerCase();
+}
+
+Future<ui.Codec> _avifCodec(
+  _AvifWorkerConnection connection,
+  _AvifHandle handle,
+  ImageDecoderCallback decode,
+  ui.TargetImageSizeCallback? getTargetSize, {
+  required bool customDecode,
+}) async {
   try {
     final target = customDecode
         ? null
@@ -78,9 +165,7 @@ Future<ui.Codec> _jxlCodec(
 ) async {
   // ResizeImage and other wrappers replace the decoder callback, so the engine
   // has to receive a real image file rather than raw pixels.
-  final customDecode =
-      decode != ui.instantiateImageCodecWithSize &&
-      decode != PaintingBinding.instance.instantiateImageCodecWithSize;
+  final customDecode = _usesCustomDecode(decode);
   final result = await _JxlStillWorker.instance.decode(
     bytes,
     encodePng: customDecode,
@@ -261,6 +346,20 @@ class _JxlStillWorker {
     return completer.future;
   }
 
+  Future<_JxlWorkerResult> decodeFile(
+    String path, {
+    required bool encodePng,
+    ui.TargetImageSizeCallback? getTargetSize,
+  }) async {
+    final commands = await _ensureStarted();
+    final id = _nextId++;
+    final completer = Completer<_JxlWorkerResult>();
+    final negotiate = !encodePng && getTargetSize != null;
+    _pending[id] = _JxlPending(completer, negotiate ? getTargetSize : null);
+    commands.send(['decodeFile', id, path, encodePng, negotiate]);
+    return completer.future;
+  }
+
   Future<void> shutdown() async {
     final commands = _commands;
     final port = _port;
@@ -359,15 +458,15 @@ void _jxlStillWorkerMain(SendPort parent) {
     final request = message as List;
     final command = request[0] as String;
     idle?.cancel();
-    if (command == 'decode') {
+    if (command == 'decode' || command == 'decodeFile') {
       final id = request[1] as int;
-      final bytes = (request[2] as TransferableTypedData)
-          .materialize()
-          .asUint8List();
-      final encodePng = request[3] as bool;
-      final negotiate = request[4] as bool;
+      final bool encodePng = request[3] as bool;
+      final bool negotiate = request[4] as bool;
       final JxlFrameDecoder decoder;
       try {
+        final Uint8List bytes = command == 'decodeFile'
+            ? File(request[2] as String).readAsBytesSync()
+            : (request[2] as TransferableTypedData).materialize().asUint8List();
         decoder = openJxlFrameDecoder(bytes);
       } catch (error, stack) {
         parent.send(['result', id, '$error', '$stack']);
@@ -692,6 +791,17 @@ class _AvifWorkerConnection {
     );
   }
 
+  Future<_AvifHandle> openFile(String path, {required bool encodePng}) async {
+    final payload = await _send(['openFile', path, encodePng]);
+    return _AvifHandle(
+      payload![0] as int,
+      payload[1] as int,
+      payload[2] as int,
+      payload[3] as int,
+      payload[4] as int,
+    );
+  }
+
   Future<_DecodedFrame> next(
     _AvifHandle handle, {
     ui.TargetImageSize? target,
@@ -781,11 +891,11 @@ void _avifWorkerMain(SendPort parent) {
     final command = request[1] as String;
     idle?.cancel();
     try {
-      if (command == 'open') {
-        final bytes = (request[2] as TransferableTypedData)
-            .materialize()
-            .asUint8List();
+      if (command == 'open' || command == 'openFile') {
         final encodePng = request[3] as bool;
+        final bytes = command == 'openFile'
+            ? File(request[2] as String).readAsBytesSync()
+            : (request[2] as TransferableTypedData).materialize().asUint8List();
         final decoder = AvifDecoder(bytes);
         final handle = nextHandle++;
         handles[handle] = _AvifDecoderSlot(decoder, encodePng);

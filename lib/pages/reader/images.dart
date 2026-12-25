@@ -1728,9 +1728,6 @@ ReaderImageProvider _readerImageProvider(
     reader.eid,
     page,
     enableResize: true,
-    maxDecodedPixels: reader.mode.isGallery
-        ? BaseImageProvider.galleryReaderPixelBudget
-        : null,
   );
 }
 

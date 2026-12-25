@@ -59,14 +59,16 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
   static const int maxDecodedEdge = 16384;
 
   /// Fallback budget for extreme aspect ratios when resizing is enabled but
-  /// [resizeExtremeRatios] is off (continuous reader pages). A 1080x20000
-  /// strip would otherwise decode to ~82 MiB; 8 MiB keeps it near 670x12400
-  /// while a cover budget would shrink the width to a few hundred pixels.
+  /// [resizeExtremeRatios] is off. A 1080x20000 strip would otherwise decode
+  /// to ~82 MiB; 8 MiB keeps it near 670x12400 while a cover budget would
+  /// shrink the width to a few hundred pixels.
   static const int maxExtremeRatioDecodedPixels = 8 * 1024 * 1024;
 
-  /// Gallery pages are zoomable up to 10x, so they keep more detail than
-  /// continuously scrolled pages: 12 MiB allows a 3000x4000 page untouched
-  /// and keeps a 1080x20000 strip around 800x14900. RGBA cost is 48 MiB.
+  /// Pixel budget shared by gallery and continuous reader pages. Gallery
+  /// pages zoom up to 10x; continuous pages use the same limit because
+  /// smaller budgets mostly triggered a full decode plus CPU/Dart rescale
+  /// rather than a faster scaled decode. 12 MiB allows a 3000x4000 page
+  /// untouched and keeps a 1080x20000 strip around 800x14900; RGBA is 48 MiB.
   static const int galleryReaderPixelBudget = 12 * 1024 * 1024;
 
   ImageDecodeBudget get decodeBudget => ImageDecodeBudget.original;
@@ -102,6 +104,10 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
     final limit = extremeRatio
         ? (resizeExtremeRatios ? maxDecodedPixel : maxExtremeRatioPixelBudget)
         : maxDecodedPixel;
+    return fitTargetSize(width, height, limit);
+  }
+
+  TargetImageSize fitTargetSize(int width, int height, int limit) {
     final pixels = _fitWithinPixels(width, height, limit);
     return _fitWithinEdge(pixels.width!, pixels.height!, maxDecodedEdge);
   }
@@ -147,6 +153,10 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
     );
   }
 
+  /// Decodes a provider-specific source directly instead of materialising its
+  /// compressed bytes through [load]. Returning null keeps the normal path.
+  Future<ui.Codec?> decodeDirect(ImageDecoderCallback decode) async => null;
+
   Future<ui.Codec> _loadBufferAsync(
     T key,
     StreamController<ImageChunkEvent> chunkEvents,
@@ -160,6 +170,21 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
       chunkEvents.onCancel = () {
         stop = true;
       };
+
+      ui.Codec? direct;
+      try {
+        direct = await decodeDirect(decode);
+      } catch (_) {
+        if (stop) throw const _ImageLoadingStopException();
+        rethrow;
+      }
+      if (direct != null) {
+        if (stop) {
+          direct.dispose();
+          throw const _ImageLoadingStopException();
+        }
+        return direct;
+      }
 
       Uint8List? data;
 

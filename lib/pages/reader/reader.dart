@@ -27,7 +27,6 @@ import 'package:venera/foundation/consts.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/global_state.dart';
 import 'package:venera/foundation/history.dart';
-import 'package:venera/foundation/image_provider/base_image_provider.dart';
 import 'package:venera/foundation/image_provider/reader_image.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/read_later.dart';
@@ -466,6 +465,23 @@ class _ReaderState extends State<Reader>
   bool _showWhiteRefreshOverlay = false;
   Timer? _whiteRefreshOverlayTimer;
   bool _whiteRefreshOverlayReady = false;
+  bool _isScrubbingSlider = false;
+
+  void _setScrubbing(bool scrubbing) {
+    if (_isScrubbingSlider == scrubbing) return;
+    _isScrubbingSlider = scrubbing;
+    final controller = _imageViewController;
+    if (controller is _GalleryModeState) {
+      scrubbing
+          ? controller._pagePrefetcher.suspend()
+          : controller._pagePrefetcher.resume();
+    } else if (controller is _ContinuousModeState) {
+      scrubbing
+          ? controller._pagePrefetcher.suspend()
+          : controller._pagePrefetcher.resume();
+    }
+  }
+
   bool _markedComplete = false;
   bool _autoPageTurnIndicatorVisible = false;
   Timer? _autoPageTurnIndicatorTimer;
@@ -717,7 +733,7 @@ class _ReaderState extends State<Reader>
   }
 
   void flashWhiteScreenOnPageTurn() {
-    if (!_whiteRefreshOverlayReady) {
+    if (!_whiteRefreshOverlayReady || _isScrubbingSlider) {
       return;
     }
     if (mode.isContinuous) {

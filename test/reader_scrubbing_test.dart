@@ -112,29 +112,57 @@ void main() {
       }
       expect(find.byType(CustomSlider), findsOneWidget);
       expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).max, 30);
+      final dynamic state = tester.state(find.byType(Reader));
+      Future<void> settleUntil(int page) async {
+        for (var i = 0; i < 60 && state.page != page; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        for (var i = 0; i < 3; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
       for (final page in [25.0, 3.0, 28.0, 5.0, 16.0]) {
         final slider = tester.widget<CustomSlider>(find.byType(CustomSlider));
         slider.onChanged(page);
         slider.onChangeEnd!(page);
       }
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
+      await settleUntil(16);
+      expect(state.page, 16);
       expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).value, 16);
       final previewSlider = tester.widget<CustomSlider>(
         find.byType(CustomSlider),
       );
-      previewSlider.onChanged(20.0);
-      await tester.pump();
-      expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).value, 16);
+      previewSlider.onChanged(18.0);
+      previewSlider.onChanged(24.0);
+      expect(state.page, 16);
+      await settleUntil(24);
+      expect(state.page, 24);
+      previewSlider.onChanged(17.0);
+      expect(state.page, 24);
+      await settleUntil(17);
+      expect(state.page, 17);
+      previewSlider.onChanged(23.0);
       previewSlider.onChangeEnd!(20.0);
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      expect(state.page, 17);
+      await settleUntil(20);
+      expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).value, 20);
+      expect(state.page, 20);
+      final cancelSlider = tester.widget<CustomSlider>(
+        find.byType(CustomSlider),
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      cancelSlider.onChanged(9.0);
+      await settleUntil(9);
+      expect(state.page, 9);
+      cancelSlider.onChangeCancel!();
+      await settleUntil(20);
+      expect(state.page, 20);
       expect(tester.widget<CustomSlider>(find.byType(CustomSlider)).value, 20);
       final blockers = tester.widgetList<AbsorbPointer>(
         find.byType(AbsorbPointer),

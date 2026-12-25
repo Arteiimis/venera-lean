@@ -182,6 +182,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'switching tabs from a sidebar page skips the old tab cross-fade',
+    (tester) async {
+      appdata.settings['initialPage'] = '2';
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(Colors.blue, null, null, Brightness.light),
+          home: const MainPage(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ExplorePage), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.settings).hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.category_outlined).hitTestable());
+      await tester.pump();
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(find.byType(ExplorePage), findsNothing);
+      final categoriesFade = tester.widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byType(CategoriesPage),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(categoriesFade.opacity.value, 1);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(find.byType(CategoriesPage), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('compact sidebar settings action still slides in', (
     tester,
   ) async {

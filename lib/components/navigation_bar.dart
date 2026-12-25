@@ -266,16 +266,22 @@ class NaviPaneState extends State<NaviPane> {
 
   ShellMode? _mode;
 
+  bool _instantPageSwitch = false;
+
   void updatePage(int index) {
     for (var listener in _naviItemTapListeners) {
       listener(index);
     }
-    if (widget.observer.routes.length > 1) {
+    final popsRoute = widget.observer.routes.length > 1;
+    if (popsRoute) {
       widget.navigatorKey.currentState!.popUntil((route) => route.isFirst);
     }
     if (currentPage == index) {
       return;
     }
+    // The fading-out route covers the tab cross-fade, so the old tab would
+    // show through while the overlay fades away.
+    _instantPageSwitch = popsRoute;
     setState(() {
       currentPage = index;
     });
@@ -938,6 +944,7 @@ class _NaviMainViewState extends State<_NaviMainView> {
                 children: [
                   _NaviPageHost(
                     currentPage: state.currentPage,
+                    instantSwitch: state._instantPageSwitch,
                     pageBuilder: state.widget.pageBuilder,
                   ),
                   if (showTopBar)
@@ -967,11 +974,17 @@ class _NaviMainViewState extends State<_NaviMainView> {
 }
 
 class _NaviPageHost extends StatefulWidget {
-  const _NaviPageHost({required this.currentPage, required this.pageBuilder});
+  const _NaviPageHost({
+    required this.currentPage,
+    required this.pageBuilder,
+    this.instantSwitch = false,
+  });
 
   final int currentPage;
 
   final Widget Function(int page) pageBuilder;
+
+  final bool instantSwitch;
 
   @override
   State<_NaviPageHost> createState() => _NaviPageHostState();
@@ -1069,11 +1082,11 @@ class _NaviPageHostState extends State<_NaviPageHost>
       }
     }
     if (widget.currentPage != _currentPage) {
-      _switchTo(widget.currentPage);
+      _switchTo(widget.currentPage, animate: !widget.instantSwitch);
     }
   }
 
-  void _switchTo(int index) {
+  void _switchTo(int index, {bool animate = true}) {
     final previous = _entries[_currentPage];
     final next = _entries.putIfAbsent(index, () => _createEntry(index));
     _currentPage = index;
@@ -1083,7 +1096,9 @@ class _NaviPageHostState extends State<_NaviPageHost>
       entry.controller.stop();
       entry.controller.value = 0;
     }
-    final duration = _duration ?? AppMotion.standardDuration;
+    final duration = animate
+        ? (_duration ?? AppMotion.standardDuration)
+        : Duration.zero;
     if (previous != null && !identical(previous, next)) {
       if (duration == Duration.zero || previous.controller.value == 0) {
         previous.visible = false;

@@ -123,9 +123,9 @@ jobs:
           path: |
             build/rhttp/build
             ~/.cargo/registry
-          key: rust-android-ndk-28.2-api-24-v2-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
+          key: rust-android-ndk-28.2-api-24-v3-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
-            rust-android-ndk-28.2-api-24-v2-
+            rust-android-ndk-28.2-api-24-v3-
       - name: Decode signing keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -203,9 +203,9 @@ jobs:
           path: |
             build/windows/x64/plugins/rhttp/cargokit_build
             ~/.cargo/registry
-          key: rust-windows-v2-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
+          key: rust-windows-v3-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
-            rust-windows-v2-
+            rust-windows-v3-
       - name: Runner image
         id: image
         shell: bash

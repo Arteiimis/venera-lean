@@ -351,6 +351,7 @@ if (androidExt?.externalNativeBuild?.cmake != null && sub.path != ':app') {
 **预期收益与成本**：中改动；可能降低单 target 冷编/链接时间与静态库额外归档。
 **风险**：降低 LTO/opt-level 可能影响 HTTP 吞吐或增大二进制（thin/4 已比 fat 大 0.81MB）；移除 staticlib 会破坏 `packages/rhttp/pubspec.yaml:58-69` 仍声明的 iOS/macOS/Linux 上游构建，需确认无人使用；不改 `panic=abort`。
 **影响场景**：release 冷构建、CI（缓存 miss 时）。
+**落地**：2026-12-27 确认 iOS/macOS/Linux 不再使用；`crate-type` 仅保留 `cdylib`，release profile 经 A/B 后保持现状，CI Rust 缓存前缀升至 v3。
 
 #### P2-2 裁剪 reqwest/tokio 未使用特性（-36 节点）
 
@@ -358,6 +359,7 @@ if (androidExt?.externalNativeBuild?.cmake != null && sub.path != ':app') {
 **为什么**：当前 `cargo tree` 去重后 Windows 185 / Android 193 节点；app 不传 `httpVersionPref`/`cookieSettings`、固定 stream、无 FormData、代理只接受 http/https（`app_dio.dart:373-390,483`、`settings.dart:57`、`proxy.dart:71-84`）。剪枝模拟：-36 节点（Windows 185→149、Android 193→157）；tokio full 再省 4（Win）/5（Android）节点；socks 0。
 **风险**：改变 rhttp 公开 API 语义（非 UTF-8 text、multipart、cookie store、HTTP/3）；需维护者确认下游兼容；补真机 rhttp 回调/超时/TLS 测试。
 **影响场景**：仅 cache 未命中/clean/切分支的冷构建（节点数不等比时间）。
+**落地**：2026-12-27 删除 reqwest 的 `http3`、`cookies`、`charset`、`multipart`、`socks`，`tokio` 仅直接启用 `macros`；HTTP/3、cookie store、multipart 分支返回 `RhttpError`，移除 `reqwest_unstable` cfg；`Cargo.lock` 删除 24 个包，CI Rust 缓存前缀升至 v3。
 
 #### P2-3 Android Gradle CMake 接入 ccache
 
@@ -475,7 +477,7 @@ if (androidExt?.externalNativeBuild?.cmake != null && sub.path != ':app') {
 8. **改动 release 签名 keystore / CI JDK 21 / Gradle/AGP 大版本以“追新”** —— 不属于构建提速范围且会改变发布流程；JDK 对齐只建议本地，不提议改 CI 的 21。
 9. **为提速去掉工程构建前的依赖获取或跳过 pub get** —— P0-6 的 `--no-pub` 仅在有紧邻 `flutter pub get` 之后使用。
 10. **为减少编译改 `windows/build.iss` 必需文件清单、WebView2/runtime、插件版本** —— 改变安装器内容与用户运行时。
-11. **为提速修改 `packages/rhttp` 上游 iOS/macOS/Linux 支持性内容（如直接删 staticlib）而不确认** —— 本仓库不构建这些平台，但 `pubspec.yaml` 仍声明上游清单；P2-1 要求先确认无人使用。
+11. **为提速修改 `packages/rhttp` 上游 iOS/macOS/Linux 支持性内容（如直接删 staticlib）而不确认** —— 本仓库不构建这些平台，但 `pubspec.yaml` 仍声明上游清单；P2-1 要求先确认无人使用（2026-12-27 已确认，staticlib 已移除）。
 12. **把 `Cargo.toml` 的 release 优化改成影响运行时的 `opt-level=0` 等** —— 仅 debug profile（P1-13）可调；release 保持质量，且任何调整必须实测产物与吞吐。
 
 ---

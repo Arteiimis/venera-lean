@@ -183,13 +183,7 @@ class RustBuilder {
       if (!env.ndkIsInstalled() && environment.javaHome != null) {
         env.installNdk(javaHome: environment.javaHome!);
       }
-      final map = await env.buildEnvironment();
-      final rustFlags = map['CARGO_ENCODED_RUSTFLAGS'];
-      if (rustFlags != null) {
-        map['CARGO_ENCODED_RUSTFLAGS'] =
-            "$rustFlags\u001f--cfg\u001freqwest_unstable";
-      }
-      return map;
+      return env.buildEnvironment();
     }
   }
 }
@@ -198,8 +192,7 @@ class RustBuilder {
 // The section below are custom adjustments to fit the requirements of the project.
 
 const _additionalEnv = {
-  'RUSTFLAGS':
-      r'--remap-path-prefix=$HOME/.cargo/=/.cargo/ --cfg reqwest_unstable',
+  'RUSTFLAGS': r'--remap-path-prefix=$HOME/.cargo/=/.cargo/',
 };
 
 /// Regex for 'channel = "1.82.0"' capturing the version number

@@ -149,7 +149,11 @@ fn create_client(settings: ClientSettings) -> Result<RequestClient, RhttpError> 
         }
 
         if let Some(cookie_settings) = settings.cookie_settings {
-            client = client.cookie_store(cookie_settings.store_cookies);
+            if cookie_settings.store_cookies {
+                return Err(RhttpError::RhttpUnknownError(
+                    "Cookie store is not supported".to_string(),
+                ));
+            }
         }
 
         if let Some(redirect_settings) = settings.redirect_settings {
@@ -249,7 +253,11 @@ fn create_client(settings: ClientSettings) -> Result<RequestClient, RhttpError> 
         client = match settings.http_version_pref {
             HttpVersionPref::Http10 | HttpVersionPref::Http11 => client.http1_only(),
             HttpVersionPref::Http2 => client.http2_prior_knowledge(),
-            HttpVersionPref::Http3 => client.http3_prior_knowledge(),
+            HttpVersionPref::Http3 => {
+                return Err(RhttpError::RhttpUnknownError(
+                    "HTTP/3 is not supported".to_string(),
+                ))
+            }
             HttpVersionPref::All => client,
         };
 

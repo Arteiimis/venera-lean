@@ -57,6 +57,9 @@ class _TagRecord {
   final String? lastWord;
 }
 
+@visibleForTesting
+int tagSuggestionIndexBuilds = 0;
+
 class _TagSuggestionIndex {
   _TagSuggestionIndex._(this._tables, this._records) {
     _tagOrder = List<int>.generate(_records.length, (i) => i)
@@ -134,6 +137,7 @@ class _TagSuggestionIndex {
   }
 
   static _TagSuggestionIndex _build(List<Map<String, String>> tables) {
+    tagSuggestionIndexBuilds++;
     final records = <_TagRecord>[];
     for (var i = 0; i < tables.length; i++) {
       final type = _types[i];

@@ -183,8 +183,13 @@ void main() {
 
   test('reloaded translation tables invalidate the index', () async {
     _expectSame('female:big b');
+    final builds = tagSuggestionIndexBuilds;
+    _expectSame('female:big b');
+    expect(tagSuggestionIndexBuilds, builds);
     await TagsTranslation.readData();
     _expectSame('female:big b');
+    expect(tagSuggestionIndexBuilds, builds + 1);
     _expectSame('Guilty');
+    expect(tagSuggestionIndexBuilds, builds + 1);
   });
 }

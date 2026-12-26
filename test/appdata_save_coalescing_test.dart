@@ -5,17 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 
-import 'support/temp_dir.dart';
+import 'support/appdata_scope.dart';
 
 void main() {
   test(
     'rapid saveData calls share one write and keep the final state',
     () async {
-      final root = await Directory.systemTemp.createTemp('appdata-coalesce-');
-      final previousSettings = Map<String, dynamic>.from(
-        jsonDecode(jsonEncode(appdata.toJson())) as Map<String, dynamic>,
-      );
-      App.dataPath = root.path;
+      final scope = AppdataTestScope(stubWrites: false);
+      final root = scope.root;
       try {
         appdata.settings['disableSyncFields'] = 'customField';
         appdata.settings['proxy'] = 'secret-proxy';
@@ -78,21 +75,15 @@ void main() {
         expect(syncJson['searchHistory'], appJson['searchHistory']);
         expect(syncJson['searchRecords'], appJson['searchRecords']);
       } finally {
-        appdata.restoreMemorySnapshot(previousSettings);
-        App.dataPath = root.path;
         appdata.debugSaveCallCount = 0;
         appdata.debugWriteCount = 0;
-        await deleteEventually(root);
+        await scope.restore();
       }
     },
   );
 
   test('separate saves outside the debounce window each write', () async {
-    final root = await Directory.systemTemp.createTemp('appdata-batches-');
-    final previousSettings = Map<String, dynamic>.from(
-      jsonDecode(jsonEncode(appdata.toJson())) as Map<String, dynamic>,
-    );
-    App.dataPath = root.path;
+    final scope = AppdataTestScope(stubWrites: false);
     try {
       appdata.debugWriteCount = 0;
       await appdata.saveData(false);
@@ -100,16 +91,13 @@ void main() {
       await appdata.saveData(false);
       expect(appdata.debugWriteCount, 2);
     } finally {
-      appdata.restoreMemorySnapshot(previousSettings);
-      await deleteEventually(root);
+      await scope.restore();
     }
   });
 
   test('a failed write does not block later saves', () async {
-    final root = await Directory.systemTemp.createTemp('appdata-failure-');
-    final previousSettings = Map<String, dynamic>.from(
-      jsonDecode(jsonEncode(appdata.toJson())) as Map<String, dynamic>,
-    );
+    final scope = AppdataTestScope(stubWrites: false);
+    final root = scope.root;
     final blocker = File('${root.path}/blocker')..writeAsStringSync('file');
     final validPath = '${root.path}/data';
     try {
@@ -131,8 +119,7 @@ void main() {
               as Map<String, dynamic>;
       expect(saved['downloadThreads'], 7);
     } finally {
-      appdata.restoreMemorySnapshot(previousSettings);
-      await deleteEventually(root);
+      await scope.restore();
     }
   });
 }

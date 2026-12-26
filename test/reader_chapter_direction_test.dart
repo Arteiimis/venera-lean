@@ -17,39 +17,9 @@ import 'package:venera/foundation/local.dart';
 import 'package:venera/pages/reader/reader.dart';
 import 'package:venera/utils/translations.dart';
 
+import 'support/reader_fixture.dart' as fixture;
+import 'support/temp_dir.dart';
 import 'support/test_translations.dart';
-
-Future<void> _waitForContinuousImages(WidgetTester tester) async {
-  if (find.byType(Reader).evaluate().isEmpty ||
-      !appdata.settings['readerMode'].toString().startsWith('continuous')) {
-    return;
-  }
-  bool imagesDecoded() {
-    final images = find.byType(ComicImage);
-    return images.evaluate().isNotEmpty &&
-        images.evaluate().every(
-          (element) => find
-              .descendant(
-                of: find.byWidget(element.widget),
-                matching: find.byType(RawImage),
-              )
-              .evaluate()
-              .isNotEmpty,
-        );
-  }
-
-  for (var i = 0; i < 60 && !imagesDecoded(); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-  expect(
-    imagesDecoded(),
-    isTrue,
-    reason: 'chapter navigation waits for decoded image extents',
-  );
-}
 
 void main() {
   testWidgets(
@@ -65,10 +35,7 @@ void main() {
       ))!;
       App.dataPath = root.path;
       App.cachePath = root.path;
-      for (final channel in [
-        'window_manager',
-        'venera/method_channel',
-      ]) {
+      for (final channel in ['window_manager', 'venera/method_channel']) {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           MethodChannel(channel),
           (call) async => call.method == 'isMaximized' ? false : null,
@@ -119,16 +86,7 @@ void main() {
         );
         await local.add(comic);
       });
-      Future<void> settle() async {
-        for (var i = 0; i < 6; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 30)),
-          );
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-        await _waitForContinuousImages(tester);
-      }
-
+      Future<void> settle() => fixture.settle(tester);
       for (final mode in ReaderMode.values) {
         for (final reversed in [false, true]) {
           appdata.settings['readerMode'] = mode.key;
@@ -199,7 +157,7 @@ void main() {
           await settle();
           expect(
             state.page,
-            mode.isContinuous ? inInclusiveRange(1, 2) : 2,
+            mode.isContinuous ? 1 : 2,
             reason: '${mode.key}, reverse=$reversed, max=${state.maxPage}',
           );
           for (var step = 0; step < 10 && state.chapter == 1; step++) {
@@ -213,7 +171,7 @@ void main() {
           expect(state.chapter, 1);
           expect(
             state.page,
-            mode.isContinuous ? inInclusiveRange(1, 2) : 2,
+            2,
             reason: '${mode.key}, reverse=$reversed, max=${state.maxPage}',
           );
           await tester.tapAt(prev);
@@ -232,7 +190,7 @@ void main() {
           expect(state.chapter, 2);
           expect(
             state.page,
-            mode.isContinuous ? inInclusiveRange(1, 2) : 2,
+            2,
             reason: '${mode.key}, reverse=$reversed, max=${state.maxPage}',
           );
           state.toChapter(1);
@@ -491,7 +449,7 @@ void main() {
       local.close();
       LocalFavoritesManager().close();
       HistoryManager().close();
-      await tester.runAsync(() => root.delete(recursive: true));
+      await deleteTempDirectory(tester, root);
     },
   );
 
@@ -513,10 +471,7 @@ void main() {
           ))!;
           App.dataPath = root.path;
           App.cachePath = root.path;
-          for (final channel in [
-            'window_manager',
-            'venera/method_channel',
-          ]) {
+          for (final channel in ['window_manager', 'venera/method_channel']) {
             tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
               MethodChannel(channel),
               (call) async => call.method == 'isMaximized' ? false : null,
@@ -590,15 +545,7 @@ void main() {
             );
             await local.add(comic);
           });
-          Future<void> settle() async {
-            for (var i = 0; i < 3; i++) {
-              await tester.runAsync(
-                () => Future<void>.delayed(const Duration(milliseconds: 20)),
-              );
-              await tester.pump(const Duration(milliseconds: 300));
-            }
-            await _waitForContinuousImages(tester);
-          }
+          Future<void> settle() => fixture.settle(tester);
 
           addTearDown(() async {
             await tester.pumpWidget(const SizedBox());
@@ -607,7 +554,7 @@ void main() {
             LocalFavoritesManager().close();
             HistoryManager().close();
             appdata.restoreMemorySnapshot(snapshot);
-            await tester.runAsync(() => root.delete(recursive: true));
+            await deleteTempDirectory(tester, root);
           });
           await tester.pumpWidget(
             MaterialApp(
@@ -719,7 +666,6 @@ void main() {
           ) {
             await settle();
           }
-          await _waitForContinuousImages(tester);
           await settle();
           state.toPage(2, animate: false);
           await settle();

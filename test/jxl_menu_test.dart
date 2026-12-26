@@ -19,9 +19,7 @@ void main() {
   testWidgets('the local comic menu offers JPEG XL compression', (
     tester,
   ) async {
-    await fixture.openReader(tester, 'galleryLeftToRight');
-    await tester.pumpWidget(const SizedBox());
-    await fixture.settle(tester);
+    await fixture.seedLocalLibrary(tester);
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: App.rootNavigatorKey,
@@ -61,9 +59,7 @@ void main() {
   testWidgets('the local comic menu hides compression for a JPEG XL comic', (
     tester,
   ) async {
-    await fixture.openReader(tester, 'galleryLeftToRight');
-    await tester.pumpWidget(const SizedBox());
-    await fixture.settle(tester);
+    await fixture.seedLocalLibrary(tester);
     appdata.implicitData['local_sort'] = 'name';
     appdata.implicitData['local_custom_order'] = false;
     appdata.settings['comicDisplayMode'] = 'detailed';

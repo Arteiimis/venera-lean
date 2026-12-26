@@ -393,4 +393,34 @@ void main() {
       expect(cache.currentSize, 726);
     },
   );
+
+  test('retention uses last access and never preserves cached data', () async {
+    var testNow = DateTime(2026, 1, 1);
+    final manager = CacheManager.open(
+      directory: '${root.path}/test-cache',
+      databasePath: '${root.path}/test-cache.db',
+      now: () => testNow,
+    );
+    try {
+      await manager.ready;
+      manager.setRetentionDays(1);
+      await manager.writeCache('page', [1, 2, 3]);
+      testNow = testNow.add(const Duration(hours: 23));
+      expect(await manager.readCache('page'), [1, 2, 3]);
+      testNow = testNow.add(const Duration(hours: 23));
+      await manager.checkCache();
+      expect(manager.currentSize, 3);
+      testNow = testNow.add(const Duration(hours: 2));
+      await manager.checkCache();
+      expect(await manager.readCache('page'), isNull);
+      expect(manager.currentSize, 0);
+      manager.setRetentionDays(0);
+      await manager.writeCache('kept', [4, 5]);
+      testNow = testNow.add(const Duration(days: 90));
+      await manager.checkCache();
+      expect(await manager.readCache('kept'), [4, 5]);
+    } finally {
+      await manager.close();
+    }
+  });
 }

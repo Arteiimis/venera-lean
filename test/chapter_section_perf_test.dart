@@ -18,9 +18,7 @@ Future<void> _openComicPage(
   required String sourceKey,
   required Map<String, dynamic> chapters,
 }) async {
-  await fixture.openReader(tester, 'galleryLeftToRight');
-  await tester.pumpWidget(const SizedBox());
-  await fixture.settle(tester);
+  await fixture.seedLocalLibrary(tester);
 
   final local = LocalManager();
   final source = sourceFixture(

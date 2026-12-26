@@ -252,9 +252,13 @@ void main() {
   test('default values are deep cloned', () {
     final list = Settings.defaultValueFor('blockedWords') as List;
     list.add('mutated');
-    expect(appdata.settings['blockedWords'], isEmpty);
+    final freshList = Settings.defaultValueFor('blockedWords') as List;
+    expect(identical(list, freshList), isFalse);
+    expect(freshList, isNot(contains('mutated')));
     final map = Settings.defaultValueFor('dnsOverrides') as Map;
     map['example.invalid'] = '127.0.0.1';
-    expect(appdata.settings['dnsOverrides'], isEmpty);
+    final freshMap = Settings.defaultValueFor('dnsOverrides') as Map;
+    expect(identical(map, freshMap), isFalse);
+    expect(freshMap, isNot(contains('example.invalid')));
   });
 }

@@ -192,11 +192,12 @@ void main() {
       task.addListener(() => notifications++);
       for (var i = 0; i < 1000; i++) {
         now = now.add(const Duration(milliseconds: 1));
-        downloader.progress!(i % 4, -1);
+        downloader.progress!((i ~/ 100) % 5, -1);
       }
-      expect(notifications, lessThanOrEqualTo(10));
+      expect(notifications, inInclusiveRange(1, 10));
       expect(task.message, isEmpty);
-      expect(task.progressLabel, contains(' B / 4 B'));
+      expect(task.completed, 4);
+      expect(task.progressLabel, '4 B / 4 B');
       task.requestCancel();
       await _finish(task);
     },

@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
@@ -21,6 +22,12 @@ void main() {
   testWidgets('device: legacy import, history search and dated scrollbar', (
     tester,
   ) async {
+    final temp = await getTemporaryDirectory();
+    expect(
+      temp.path.split('/'),
+      contains('io.github.arteiimis.venera.integrationtest'),
+      reason: 'Refusing to overwrite user data in the ordinary app package',
+    );
     await App.init();
     await App.initComponents();
     await AppTranslation.init();
@@ -142,7 +149,13 @@ void main() {
     expect(find.text(label), findsNothing);
     await tester.enterText(find.byType(TextField), 'History fixture 159');
     await tester.pumpAndSettle();
-    expect(find.text('History fixture 159'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(ComicTile),
+        matching: find.text('History fixture 159'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await tester.tap(find.byIcon(Icons.clear));
     await tester.pumpAndSettle();

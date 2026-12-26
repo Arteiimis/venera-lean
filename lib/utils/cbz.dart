@@ -280,8 +280,8 @@ abstract class CBZ {
         allImages.addAll(images);
         var chapter = ComicChapter(
           title: chapterName!,
-          start: chapters.length + 1,
-          end: chapters.length + images.length,
+          start: allImages.length - images.length + 1,
+          end: allImages.length,
         );
         chapters.add(chapter);
       }

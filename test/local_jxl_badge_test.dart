@@ -16,9 +16,7 @@ void main() {
   testWidgets('local tiles badge full and partial JPEG XL comics', (
     tester,
   ) async {
-    await fixture.openReader(tester, 'galleryLeftToRight');
-    await tester.pumpWidget(const SizedBox());
-    await fixture.settle(tester);
+    await fixture.seedLocalLibrary(tester);
     appdata.implicitData['local_sort'] = 'name';
     appdata.implicitData['local_custom_order'] = false;
     appdata.settings['comicDisplayMode'] = 'detailed';

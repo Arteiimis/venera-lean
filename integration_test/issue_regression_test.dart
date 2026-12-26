@@ -4,25 +4,12 @@ import 'package:flutter_saf/flutter_saf.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:venera/utils/io.dart' as io;
-import '../test/archive_security_test.dart' as archive;
-import '../test/download_retry_test.dart' as downloads;
-import '../test/epub_export_test.dart' as epub;
-import '../test/image_processing_safety_test.dart' as image_safety;
-import '../test/local_library_test.dart' as local_library;
-import '../test/support/data_sync_cases.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  group('Archive', archive.main);
-  group('Downloads', downloads.main);
-  group('EPUB', epub.main);
-  group('Image processing', image_safety.main);
-  group('Local library', local_library.main);
-  group('WebDAV', () => registerDataSyncTransportTests(device: true));
-  if (const bool.fromEnvironment('PRIME_SAF_PICKER_TEST')) {
-    testWidgets('SAF repeated read/write, listing and migration retain bytes', (
-      tester,
-    ) async {
+  testWidgets(
+    'SAF repeated read/write, listing and migration retain bytes',
+    (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(body: Text('Select an empty test directory')),
@@ -62,6 +49,9 @@ void main() {
           }
         });
       });
-    }, timeout: const Timeout(Duration(minutes: 5)));
-  }
+    },
+    timeout: const Timeout(Duration(minutes: 5)),
+    // Set --dart-define=PRIME_SAF_PICKER_TEST=true and select an empty directory on the device.
+    skip: !const bool.fromEnvironment('PRIME_SAF_PICKER_TEST'),
+  );
 }

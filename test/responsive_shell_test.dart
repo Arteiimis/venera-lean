@@ -475,8 +475,9 @@ void main() {
   testWidgets('pushed inner route uses shell content size and covers top bar', (
     tester,
   ) async {
-    _setSize(tester, const Size(601, 900));
+    _setSize(tester, const Size(360, 900));
     await tester.pumpWidget(_shell(pageBuilder: (_) => const _OpenRoutePage()));
+    expect(find.byKey(const ValueKey('shell-top-bar')), findsOneWidget);
     await tester.tap(find.text('open route'));
     await tester.pumpAndSettle();
     expect(find.text('Inner route'), findsOneWidget);

@@ -16,37 +16,8 @@ import 'package:venera/foundation/local.dart';
 import 'package:venera/pages/reader/reader.dart';
 import 'package:venera/utils/translations.dart';
 
-Future<void> _waitForContinuousImages(WidgetTester tester) async {
-  if (find.byType(Reader).evaluate().isEmpty ||
-      !appdata.settings['readerMode'].toString().startsWith('continuous')) {
-    return;
-  }
-  bool imagesDecoded() {
-    final images = find.byType(ComicImage);
-    return images.evaluate().isNotEmpty &&
-        images.evaluate().every(
-          (element) => find
-              .descendant(
-                of: find.byWidget(element.widget),
-                matching: find.byType(RawImage),
-              )
-              .evaluate()
-              .isNotEmpty,
-        );
-  }
-
-  for (var i = 0; i < 60 && !imagesDecoded(); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-  expect(
-    imagesDecoded(),
-    isTrue,
-    reason: 'chapter navigation waits for decoded image extents',
-  );
-}
+import 'support/reader_fixture.dart' as fixture;
+import 'support/temp_dir.dart';
 
 void main() {
   testWidgets(
@@ -113,15 +84,7 @@ void main() {
         );
         await local.add(comic);
       });
-      Future<void> settle() async {
-        for (var i = 0; i < 6; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 30)),
-          );
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-        await _waitForContinuousImages(tester);
-      }
+      Future<void> settle() => fixture.settle(tester);
 
       appdata.settings['readerMode'] = 'continuousTopToBottom';
       appdata.settings['readerWaterfall'] = true;
@@ -230,7 +193,7 @@ void main() {
       local.close();
       LocalFavoritesManager().close();
       HistoryManager().close();
-      await tester.runAsync(() => root.delete(recursive: true));
+      await deleteTempDirectory(tester, root);
     },
   );
 }

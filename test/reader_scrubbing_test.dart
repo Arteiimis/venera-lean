@@ -168,16 +168,29 @@ void main() {
         find.byType(AbsorbPointer),
       );
       expect(blockers.where((w) => w.absorbing), isEmpty);
+      final beforeDrag = tester
+          .widget<CustomSlider>(find.byType(CustomSlider))
+          .value;
+      final scrollBefore = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels;
       await tester.dragFrom(const Offset(40, 450), const Offset(0, -350));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        tester.widget<CustomSlider>(find.byType(CustomSlider)).value,
-        greaterThan(16),
-      );
+      final afterDrag = tester
+          .widget<CustomSlider>(find.byType(CustomSlider))
+          .value;
+      final scrollAfter = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels;
+      expect(beforeDrag, 20);
+      expect(scrollAfter, greaterThan(scrollBefore));
+      expect(afterDrag, greaterThanOrEqualTo(beforeDrag));
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 2));
       await tester.runAsync(

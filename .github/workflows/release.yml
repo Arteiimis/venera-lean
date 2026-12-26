@@ -26,11 +26,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.50.1'
-          channel: stable
-          cache: true
       - name: Look for a CI run for this commit
         id: ci
         if: startsWith(github.ref, 'refs/tags/')
@@ -46,6 +41,12 @@ jobs:
             echo "skip=true" >> "$GITHUB_OUTPUT"
             echo "ci.yml already passed for $sha" >> "$GITHUB_STEP_SUMMARY"
           fi
+      - uses: subosito/flutter-action@v2
+        if: steps.ci.outputs.skip != 'true'
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
       - name: Dependencies
         if: steps.ci.outputs.skip != 'true'
         run: flutter pub get
@@ -59,9 +60,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
       - name: Test
         if: steps.ci.outputs.skip != 'true'
-        # Default concurrency on purpose: the suite has load-sensitive teardown
-        # races that crash flutter_tester when more suites run at once.
-        run: flutter test --exclude-tags environment --no-pub
+        run: flutter test --exclude-tags environment --no-pub -j 4
       - name: Validate version metadata
         if: startsWith(github.ref, 'refs/tags/')
         env:

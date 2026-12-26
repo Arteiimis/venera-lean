@@ -13,7 +13,8 @@ import 'package:venera/utils/archive_security.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/read_later.dart';
 import 'package:venera/utils/data.dart';
-import 'package:zip_flutter/zip_flutter.dart' as native_zip;
+
+import 'support/appdata_scope.dart';
 
 Comic _comic() => const Comic(
   'Backup comic',
@@ -28,22 +29,6 @@ Comic _comic() => const Comic(
 );
 
 Future<File> _archive(String path, Map<String, List<int>> files) async {
-  if (Platform.environment['PRIME_NATIVE_ZIP_TEST'] == '1') {
-    final inputs = await Directory.systemTemp.createTemp('prime-backup-input-');
-    final zip = native_zip.ZipFile.open(path);
-    try {
-      var index = 0;
-      for (final entry in files.entries) {
-        final input = File('${inputs.path}/${index++}')
-          ..writeAsBytesSync(entry.value);
-        zip.addFile(entry.key, input.path);
-      }
-    } finally {
-      zip.close();
-      await inputs.delete(recursive: true);
-    }
-    return File(path);
-  }
   final archive = Archive();
   for (final entry in files.entries) {
     archive.addFile(
@@ -57,6 +42,173 @@ List<int> _emptyDatabase(String path) {
   final db = sqlite3.open(path);
   db.close();
   return File(path).readAsBytesSync();
+}
+
+Future<void> _exportImportRoundTrip({
+  required Directory directory,
+  required Directory cache,
+  required ReadLaterManager manager,
+  required SingleInstanceCookieJar cookies,
+  required Uri uri,
+}) async {
+  final sourceDir = Directory('${directory.path}/comic_source')..createSync();
+  final sourceData = File('${sourceDir.path}/fixture.data');
+  sourceData.writeAsStringSync(
+    jsonEncode({
+      'account': ['fixture-user', 'fixture-password'],
+      'nested': {
+        'Authorization': 'fixture-auth',
+        'refresh_token': 'fixture-refresh',
+      },
+    }),
+  );
+  for (final sync in [false, true]) {
+    final exported = await exportAppData(sync);
+    final extracted = Directory('${cache.path}/export-$sync');
+    await ArchiveSecurity.extract(exported, extracted);
+    expect(
+      File('${extracted.path}/comic_source/fixture.data').readAsStringSync(),
+      sourceData.readAsStringSync(),
+    );
+    final settings = jsonDecode(
+      File('${extracted.path}/appdata.json').readAsStringSync(),
+    )['settings'];
+    expect(settings['token'], 'fixture-token');
+    expect(settings.containsKey('webdav'), !sync);
+    final exportedCookies = CookieJarSql('${extracted.path}/cookie.db');
+    expect(exportedCookies.loadForRequest(uri).single.value, 'fixture-session');
+    exportedCookies.dispose();
+    final expectedSourceData = sourceData.readAsStringSync();
+    sourceData.writeAsStringSync('{}');
+    cookies.deleteAll();
+    await importAppData(exported);
+    expect(sourceData.readAsStringSync(), expectedSourceData);
+    expect(cookies.loadForRequest(uri).single.value, 'fixture-session');
+    await exported.delete();
+  }
+
+  const preservedScript = '''
+class BackupPreserved extends ComicSource {
+  name = 'Backup fixture';
+  key = 'backup_preserved';
+  version = '1.0.0';
+  minAppVersion = '1.0.0';
+  comic = {};
+  search = {};
+}
+''';
+  final backupFiles = <String, List<int>>{
+    'history.db': _emptyDatabase('${directory.path}/source-history.db'),
+    'local_favorite.db': _emptyDatabase(
+      '${directory.path}/source-favorites.db',
+    ),
+    'appdata.json': utf8.encode(
+      jsonEncode({
+        'settings': {'token': 'restored-with-warning'},
+        'searchHistory': [],
+      }),
+    ),
+    'comic_source/fixture.data': utf8.encode(
+      '{"account":["fixture-user","fixture-password"]}',
+    ),
+    'comic_source/preserved.js': [],
+    'comic_source/empty.js': [],
+    'comic_source/nested/blank.js': utf8.encode(' \n\t'),
+  };
+  for (final withManifest in [false, true]) {
+    final files = Map<String, List<int>>.from(backupFiles);
+    if (withManifest) {
+      files['manifest.json'] = utf8.encode(
+        jsonEncode({
+          'format': backupManifestFormat,
+          'product': backupManifestProduct,
+          'files': backupFiles.keys.toList(),
+        }),
+      );
+    }
+    final backup = await _archive(
+      '${directory.path}/empty-source-$withManifest.venera',
+      files,
+    );
+    final preserved = File('${sourceDir.path}/preserved.js')
+      ..writeAsStringSync(preservedScript);
+    // A backup without a manifest is Prime format: only the
+    // migration entry accepts it.
+    final skipped = await importAppData(backup, allowUpstream: !withManifest);
+    expect(
+      skipped,
+      unorderedEquals([
+        'comic_source/preserved.js',
+        'comic_source/empty.js',
+        'comic_source/nested/blank.js',
+      ]),
+    );
+    expect(preserved.readAsStringSync(), preservedScript);
+    expect(ComicSource.find('backup_preserved'), isNotNull);
+    expect(File('${sourceDir.path}/empty.js').existsSync(), isFalse);
+    expect(File('${sourceDir.path}/nested/blank.js').existsSync(), isFalse);
+    expect(
+      jsonDecode(sourceData.readAsStringSync())['account'][1],
+      'fixture-password',
+    );
+    expect(appdata.settings['token'], 'restored-with-warning');
+    expect(manager.getAll().single.id, 'backup-id');
+    expect(cookies.loadForRequest(uri).single.value, 'fixture-session');
+  }
+
+  final missingSource = await _archive(
+    '${directory.path}/missing-source.venera',
+    {
+      ...backupFiles,
+      'manifest.json': utf8.encode(
+        jsonEncode({
+          'format': backupManifestFormat,
+          'product': backupManifestProduct,
+          'files': [...backupFiles.keys, 'comic_source/missing.js'],
+        }),
+      ),
+    },
+  );
+  await expectLater(importAppData(missingSource), throwsFormatException);
+  final invalidSourceData = await _archive(
+    '${directory.path}/invalid-source-data.venera',
+    {
+      ...backupFiles,
+      'manifest.json': utf8.encode(
+        jsonEncode({
+          'format': backupManifestFormat,
+          'product': backupManifestProduct,
+          'files': backupFiles.keys.toList(),
+        }),
+      ),
+      'comic_source/fixture.data': utf8.encode('not JSON'),
+    },
+  );
+  await expectLater(importAppData(invalidSourceData), throwsFormatException);
+  final invalidDatabase = await _archive(
+    '${directory.path}/invalid-source-database.venera',
+    {
+      ...backupFiles,
+      'manifest.json': utf8.encode(
+        jsonEncode({
+          'format': backupManifestFormat,
+          'product': backupManifestProduct,
+          'files': backupFiles.keys.toList(),
+        }),
+      ),
+      'history.db': utf8.encode('not SQLite'),
+    },
+  );
+  await expectLater(
+    importAppData(invalidDatabase),
+    throwsA(isA<SqliteException>()),
+  );
+  expect(appdata.settings['token'], 'restored-with-warning');
+  expect(ComicSource.find('backup_preserved'), isNotNull);
+  expect(manager.getAll().single.id, 'backup-id');
+  ComicSourceManager().remove('backup_preserved');
+  await sourceDir.delete(recursive: true);
+  JsEngine().dispose();
 }
 
 void main() {
@@ -122,7 +274,7 @@ void main() {
       }
       await directory.delete(recursive: true);
     }
-  }, skip: Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1');
+  }, tags: const ['environment']);
 
   test(
     'imports read later entries and preserves them for old backups',
@@ -213,165 +365,6 @@ void main() {
       expect(cookies.loadForRequest(uri).single.value, 'fixture-session');
       expect(manager.getAll().single.id, 'backup-id');
 
-      if (Platform.environment['PRIME_NATIVE_ZIP_TEST'] == '1') {
-        final sourceDir = Directory('${directory.path}/comic_source')
-          ..createSync();
-        final sourceData = File('${sourceDir.path}/fixture.data');
-        sourceData.writeAsStringSync(
-          jsonEncode({
-            'account': ['fixture-user', 'fixture-password'],
-            'nested': {
-              'Authorization': 'fixture-auth',
-              'refresh_token': 'fixture-refresh',
-            },
-          }),
-        );
-        for (final sync in [false, true]) {
-          final exported = await exportAppData(sync);
-          final extracted = Directory('${cache.path}/export-$sync');
-          await ArchiveSecurity.extract(exported, extracted);
-          expect(
-            File(
-              '${extracted.path}/comic_source/fixture.data',
-            ).readAsStringSync(),
-            sourceData.readAsStringSync(),
-          );
-          final settings = jsonDecode(
-            File('${extracted.path}/appdata.json').readAsStringSync(),
-          )['settings'];
-          expect(settings['token'], 'fixture-token');
-          expect(settings.containsKey('webdav'), !sync);
-          final exportedCookies = CookieJarSql('${extracted.path}/cookie.db');
-          expect(
-            exportedCookies.loadForRequest(uri).single.value,
-            'fixture-session',
-          );
-          exportedCookies.dispose();
-          final expectedSourceData = sourceData.readAsStringSync();
-          sourceData.writeAsStringSync('{}');
-          cookies.deleteAll();
-          await importAppData(exported);
-          expect(sourceData.readAsStringSync(), expectedSourceData);
-          expect(cookies.loadForRequest(uri).single.value, 'fixture-session');
-          await exported.delete();
-        }
-
-        const preservedScript = '''
-class BackupPreserved extends ComicSource {
-  name = 'Backup fixture';
-  key = 'backup_preserved';
-  version = '1.0.0';
-  minAppVersion = '1.0.0';
-  comic = {};
-  search = {};
-}
-''';
-        final backupFiles = <String, List<int>>{
-          'history.db': _emptyDatabase('${directory.path}/source-history.db'),
-          'local_favorite.db': _emptyDatabase(
-            '${directory.path}/source-favorites.db',
-          ),
-          'appdata.json': utf8.encode(
-            jsonEncode({
-              'settings': {'token': 'restored-with-warning'},
-              'searchHistory': [],
-            }),
-          ),
-          'comic_source/fixture.data': utf8.encode(
-            '{"account":["fixture-user","fixture-password"]}',
-          ),
-          'comic_source/preserved.js': [],
-          'comic_source/empty.js': [],
-          'comic_source/nested/blank.js': utf8.encode(' \n\t'),
-        };
-        for (final withManifest in [false, true]) {
-          final files = Map<String, List<int>>.from(backupFiles);
-          if (withManifest) {
-            files['manifest.json'] = utf8.encode(
-              jsonEncode({
-                'format': backupManifestFormat,
-                'product': backupManifestProduct,
-                'files': backupFiles.keys.toList(),
-              }),
-            );
-          }
-          final backup = await _archive(
-            '${directory.path}/empty-source-$withManifest.venera',
-            files,
-          );
-          final preserved = File('${sourceDir.path}/preserved.js')
-            ..writeAsStringSync(preservedScript);
-          // A backup without a manifest is Prime format: only the
-          // migration entry accepts it.
-          final skipped = await importAppData(
-            backup,
-            allowUpstream: !withManifest,
-          );
-          expect(
-            skipped,
-            unorderedEquals([
-              'comic_source/preserved.js',
-              'comic_source/empty.js',
-              'comic_source/nested/blank.js',
-            ]),
-          );
-          expect(preserved.readAsStringSync(), preservedScript);
-          expect(ComicSource.find('backup_preserved'), isNotNull);
-          expect(File('${sourceDir.path}/empty.js').existsSync(), isFalse);
-          expect(
-            File('${sourceDir.path}/nested/blank.js').existsSync(),
-            isFalse,
-          );
-          expect(
-            jsonDecode(sourceData.readAsStringSync())['account'][1],
-            'fixture-password',
-          );
-          expect(appdata.settings['token'], 'restored-with-warning');
-          expect(manager.getAll().single.id, 'backup-id');
-          expect(cookies.loadForRequest(uri).single.value, 'fixture-session');
-        }
-
-        final missingSource = await _archive(
-          '${directory.path}/missing-source.venera',
-          {
-            ...backupFiles,
-            'manifest.json': utf8.encode(
-              jsonEncode({
-                'format': backupManifestFormat,
-                'product': backupManifestProduct,
-                'files': [...backupFiles.keys, 'comic_source/missing.js'],
-              }),
-            ),
-          },
-        );
-        await expectLater(importAppData(missingSource), throwsFormatException);
-        final invalidSourceData = await _archive(
-          '${directory.path}/invalid-source-data.venera',
-          {
-            ...backupFiles,
-            'comic_source/fixture.data': utf8.encode('not JSON'),
-          },
-        );
-        await expectLater(
-          importAppData(invalidSourceData),
-          throwsFormatException,
-        );
-        final invalidDatabase = await _archive(
-          '${directory.path}/invalid-source-database.venera',
-          {...backupFiles, 'history.db': utf8.encode('not SQLite')},
-        );
-        await expectLater(
-          importAppData(invalidDatabase),
-          throwsA(isA<SqliteException>()),
-        );
-        expect(appdata.settings['token'], 'restored-with-warning');
-        expect(ComicSource.find('backup_preserved'), isNotNull);
-        expect(manager.getAll().single.id, 'backup-id');
-        ComicSourceManager().remove('backup_preserved');
-        await sourceDir.delete(recursive: true);
-        JsEngine().dispose();
-      }
-
       final legacyBackup = await _archive('${directory.path}/legacy.venera', {
         'history.db': _emptyDatabase('${directory.path}/legacy-history.db'),
         'local_favorite.db': _emptyDatabase(
@@ -451,5 +444,53 @@ class BackupPreserved extends ComicSource {
           .setMockMethodCallHandler(pathProvider, null);
       await directory.delete(recursive: true);
     },
+  );
+  test(
+    'export and import round trip preserves sources and rejects invalid archives',
+    () async {
+      final scope = AppdataTestScope(stubWrites: false, useCacheRoot: true);
+      final directory = scope.root;
+      final cache = Directory('${directory.path}/cache')..createSync();
+      const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(pathProvider, (call) async {
+        return directory.path;
+      });
+      final manager = ReadLaterManager();
+      manager.close();
+      await manager.init();
+      manager.clear();
+      expect(manager.add(_comic()), isTrue);
+      _emptyDatabase('${directory.path}/history.db');
+      _emptyDatabase('${directory.path}/local_favorite.db');
+      final cookies = SingleInstanceCookieJar('${directory.path}/cookie.db');
+      final uri = Uri.parse('https://example.test/login');
+      cookies.saveFromResponse(uri, [Cookie('session', 'fixture-session')]);
+      cookies.dispose();
+      cookies.init();
+      appdata.settings['token'] = 'fixture-token';
+      appdata.settings['webdav'] = [
+        'https://backup.example.test',
+        'fixture-user',
+        'fixture-password',
+      ];
+      try {
+        await _exportImportRoundTrip(
+          directory: directory,
+          cache: cache,
+          manager: manager,
+          cookies: cookies,
+          uri: uri,
+        );
+      } finally {
+        App.closeComponents();
+        cookies.dispose();
+        SingleInstanceCookieJar.instance = null;
+        messenger.setMockMethodCallHandler(pathProvider, null);
+        await scope.restore();
+      }
+    },
+    tags: const ['environment'],
   );
 }

@@ -59,8 +59,8 @@ void registerDataSyncTransportTests({bool device = false}) {
       ),
     );
     final day = DateTime.now().millisecondsSinceEpoch ~/ 86400000;
-    final oldName = '$day-1.venera';
-    final existingName = '$day-102.venera';
+    final oldName = 'lean-$day-1.venera';
+    final existingName = 'lean-$day-102.venera';
     final remote = <String, List<int>>{
       oldName: utf8.encode('old backup'),
       existingName: utf8.encode('existing backup'),
@@ -245,7 +245,7 @@ void registerDataSyncTransportTests({bool device = false}) {
         BackgroundTaskStatus.completed,
       );
       final newName = remote.keys.single;
-      expect(newName, startsWith('$day-103-'));
+      expect(newName, startsWith('lean-$day-103-'));
       expect(appdata.settings['dataVersion'], 103);
       expect(remote[newName]!.take(2), [0x50, 0x4b]);
       expect(
@@ -426,7 +426,7 @@ void registerDataSyncTransportTests({bool device = false}) {
         // An ETag change must restore it instead of treating 3689 == 3689
         // as proof that its contents are already present locally.
         remote.clear();
-        final legacyName = '$day-3689.venera';
+        final legacyName = 'lean-$day-3689.venera';
         remote[legacyName] = deviceBBytes;
         etags[legacyName] = 1;
         appdata.implicitData.remove('webdavLastBackup');
@@ -457,10 +457,10 @@ void registerDataSyncTransportTests({bool device = false}) {
 
         remote.clear();
         final concurrentA =
-            '$day-3689-00000000000000000001-'
+            'lean-$day-3689-00000000000000000001-'
             '${'a' * 32}.venera';
         final concurrentB =
-            '$day-3689-00000000000000000002-'
+            'lean-$day-3689-00000000000000000002-'
             '${'b' * 32}.venera';
         remote[concurrentA] = deviceBBytes;
         remote[concurrentB] = deviceCBytes;
@@ -489,8 +489,8 @@ void registerDataSyncTransportTests({bool device = false}) {
         expect(sync.uploadQueued, isFalse);
 
         remote.clear();
-        final futureName = '${day + 1}-3689.venera';
-        final newerName = '${day - 1}-3690.venera';
+        final futureName = 'lean-${day + 1}-3689.venera';
+        final newerName = 'lean-${day - 1}-3690.venera';
         remote[futureName] = deviceBBytes;
         remote[newerName] = deviceCBytes;
         appdata.implicitData['webdavLastBackup'] = {
@@ -695,5 +695,5 @@ void registerDataSyncTransportTests({bool device = false}) {
         await root.delete(recursive: true);
       });
     }
-  }, skip: !device && Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1');
+  }, tags: device ? null : const ['environment']);
 }

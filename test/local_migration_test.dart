@@ -3,17 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/comic_type.dart';
 import 'package:venera/foundation/local.dart';
 
+import 'support/appdata_scope.dart';
+
 void main() {
   test('adds description to an older local database', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'venera-local-migration-',
-    );
+    final scope = AppdataTestScope(stubWrites: false);
+    final directory = scope.root;
     final comicDirectory = Directory('${directory.path}/local')..createSync();
-    App.dataPath = directory.path;
     File('${directory.path}/local_path').writeAsStringSync(comicDirectory.path);
 
     final db = sqlite3.open('${directory.path}/local.db');
@@ -67,15 +66,13 @@ void main() {
     );
     migratedDb.close();
     manager.close();
-    await directory.delete(recursive: true);
+    await scope.restore();
   });
 
   test('adds size columns to a database from the previous release', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'venera-local-migration-',
-    );
+    final scope = AppdataTestScope(stubWrites: false);
+    final directory = scope.root;
     final comicDirectory = Directory('${directory.path}/local')..createSync();
-    App.dataPath = directory.path;
     File('${directory.path}/local_path').writeAsStringSync(comicDirectory.path);
 
     final db = sqlite3.open('${directory.path}/local.db');
@@ -135,15 +132,13 @@ void main() {
     expect(columns, containsAll(['size_bytes', 'size_checked_at']));
     migratedDb.close();
     manager.close();
-    await directory.delete(recursive: true);
+    await scope.restore();
   });
 
   test('adds page format columns and clears cached sizes', () async {
-    final directory = await Directory.systemTemp.createTemp(
-      'venera-local-migration-',
-    );
+    final scope = AppdataTestScope(stubWrites: false);
+    final directory = scope.root;
     final comicDirectory = Directory('${directory.path}/local')..createSync();
-    App.dataPath = directory.path;
     File('${directory.path}/local_path').writeAsStringSync(comicDirectory.path);
 
     final db = sqlite3.open('${directory.path}/local.db');
@@ -205,6 +200,6 @@ void main() {
     expect(columns, containsAll(['page_count', 'jxl_page_count']));
     migratedDb.close();
     manager.close();
-    await directory.delete(recursive: true);
+    await scope.restore();
   });
 }

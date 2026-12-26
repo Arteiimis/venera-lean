@@ -1,3 +1,6 @@
+@Tags(['environment'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -45,9 +48,9 @@ void main() {
         await directory.delete(recursive: true);
       }
     },
-    skip:
-        feedPath == null ||
-        Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1',
+    skip: feedPath == null
+        ? 'Set PRIME_UPDATE_FEED to a release feed JSON file.'
+        : null,
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -101,6 +104,5 @@ void main() {
         await directory.delete(recursive: true);
       }
     },
-    skip: Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1',
   );
 }

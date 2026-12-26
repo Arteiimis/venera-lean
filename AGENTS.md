@@ -22,8 +22,10 @@
 ## 工具链与测试
 
 - 一律 `fvm flutter` / `fvm dart`（`.fvmrc` 固定 3.50.1，与 CI 一致）。系统 Flutter 会改写 `pubspec.lock` 和 `analysis_options.yaml`。
+- 先执行一次 `fvm flutter pub get`，随后的 analyze、test、build 命令加 `--no-pub`（CI 同样），避免每次隐式再跑 pub get。
 - 提交前跑 `fvm flutter analyze`；CI 同样跑 `flutter analyze` 与 `git diff --check`。
 - Windows 帧基线：`pwsh tool/test_performance_windows.ps1`（profile 构建，采样写入 `.dart_tool/performance-audit/`），升级 Flutter 或改渲染相关代码前后各跑一次对比。
+- Windows 本地构建按 `CMAKE_BUILD_PARALLEL_LEVEL` 并行（`tool/test_performance_windows.ps1` 的 `-Jobs`，默认 `min(8, 核数)`）；`windows/CMakeLists.txt` 已为 MSVC 启用 `/MP`，CI 保持 4。
 - `fvm dart format` 只格式化本次改到的文件；只检查不改动用 `fvm dart format --output=none --set-exit-if-changed <文件>`。
 - 只把 `*_test.dart` 交给 `flutter test`：`test/support/` 与 `integration_test/` 里的 `manual_app.dart`、`*_probe.dart` 是 fixture 或手工入口，传进去会报加载失败。
 - Windows 上被 `skip` 的用例（如 symlink 权限）只在 ubuntu CI 跑：改到这类用例时先临时去掉 skip 在本机实跑。

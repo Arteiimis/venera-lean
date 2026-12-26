@@ -111,3 +111,10 @@ flutter:
     - assets/tags_tw.json
     - assets/tag_icons.json
     - assets/opencc.txt
+
+# Android never drives desktop windows, so cnativeapi has no native library to
+# build or bundle there.
+hooks:
+  user_defines:
+    cnativeapi:
+      skip_platforms: [android]

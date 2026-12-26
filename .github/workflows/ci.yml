@@ -28,7 +28,7 @@ jobs:
       - name: Dependencies
         run: flutter pub get
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --no-pub
       - name: Whitespace check
         run: git diff --check
 
@@ -52,4 +52,4 @@ jobs:
       - name: Test
         # Default concurrency on purpose: the suite has load-sensitive teardown
         # races that crash flutter_tester when more suites run at once.
-        run: flutter test --exclude-tags environment
+        run: flutter test --exclude-tags environment --no-pub

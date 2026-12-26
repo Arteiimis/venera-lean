@@ -54,9 +54,10 @@ class Rustup {
 
     final res = runCommand("rustup", ['toolchain', 'list']);
 
-    // To list all non-custom toolchains, we need to filter out lines that
-    // don't start with "stable", "beta", or "nightly".
-    Pattern nonCustom = RegExp(r"^(stable|beta|nightly)");
+    // Version-pinned toolchains (rust-toolchain.toml) appear as
+    // "<version>-<host>", so official toolchains match a release channel or a
+    // numeric version; anything else is a user-defined custom toolchain.
+    Pattern nonCustom = RegExp(r'^(stable|beta|nightly|\d+\.\d+\.\d+)');
     final lines = res.stdout
         .toString()
         .split('\n')

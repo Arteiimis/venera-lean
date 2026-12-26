@@ -4,6 +4,12 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2026.12.13] - 2026-12-27
+
+### Fixed
+
+- Reader: on Android, the system bars reappear while the toolbar slides in, so the toolbar no longer shifts by the system bar height when the slide finishes.
+
 ## [2026.12.12] - 2026-12-26
 
 ### Added
@@ -320,6 +326,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2026.12.13]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.12...v2026.12.13
 [2026.12.12]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.11...v2026.12.12
 [2026.12.11]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.10...v2026.12.11
 [2026.12.10]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.9...v2026.12.10

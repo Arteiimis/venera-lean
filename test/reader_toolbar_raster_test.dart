@@ -41,7 +41,7 @@ Finder _byTypeName(String name) =>
 
 void main() {
   testWidgets(
-    'reader toolbar slides without page rebuilds and defers system UI',
+    'reader toolbar slides without page rebuilds and toggles system UI off-screen',
     (tester) async {
       final semantics = tester.ensureSemantics();
       await fixture.openReader(
@@ -95,12 +95,12 @@ void main() {
       await tester.pump();
       expect(scaffold.isOpen, isTrue);
       expect(find.byType(BackdropFilter), findsNWidgets(2));
-      expect(systemUiCalls, isEmpty);
+      expect(systemUiCalls, ['SystemUiMode.edgeToEdge']);
 
       await tester.pump(const Duration(milliseconds: 100));
       expect(topBarOffset(), greaterThan(-1));
       expect(topBarOffset(), lessThan(0));
-      expect(systemUiCalls, isEmpty);
+      expect(systemUiCalls, ['SystemUiMode.edgeToEdge']);
 
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pump();

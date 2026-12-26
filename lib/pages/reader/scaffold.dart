@@ -205,23 +205,20 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
   void _settleToolbar() {
     if (_toolbarSettled) return;
     _toolbarSettled = true;
-    if (_isOpen) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (_isOpen) return;
+    _toolbarMounted.value = false;
+    final showSystemStatusBar = mounted
+        ? appdata.settings.getReaderSetting(
+                context.reader.cid,
+                context.reader.type.sourceKey,
+                'showSystemStatusBar',
+              ) ==
+              true
+        : appdata.settings['showSystemStatusBar'] == true;
+    if (!showSystemStatusBar) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
     } else {
-      _toolbarMounted.value = false;
-      final showSystemStatusBar = mounted
-          ? appdata.settings.getReaderSetting(
-                  context.reader.cid,
-                  context.reader.type.sourceKey,
-                  'showSystemStatusBar',
-                ) ==
-                true
-          : appdata.settings['showSystemStatusBar'] == true;
-      if (!showSystemStatusBar) {
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
-      } else {
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      }
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
   }
 
@@ -231,6 +228,10 @@ class _ReaderScaffoldState extends State<_ReaderScaffold>
     _toolbarSettled = false;
     if (next) {
       _toolbarMounted.value = true;
+      // The bars' safe-area padding follows the live system-bar insets, so
+      // restoring system bars after the slide finishes shifts the bar by a
+      // status/nav-bar height; request it while the bar is still off-screen.
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     _openNotifier.value = next;
     final duration = AppMotion.standard(context);

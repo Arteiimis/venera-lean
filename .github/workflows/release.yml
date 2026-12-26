@@ -158,7 +158,9 @@ jobs:
       - name: Dependencies
         run: flutter pub get
       - name: Build signed APKs
-        run: flutter build apk --release --no-pub
+        # Flutter filters dev_dependency plugins like integration_test from the
+        # release registrant only when the build runs its own pub phase.
+        run: flutter build apk --release
       - name: Collect APKs
         run: |
           mkdir -p dist

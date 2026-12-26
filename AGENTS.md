@@ -22,7 +22,7 @@
 ## 工具链与测试
 
 - 一律 `fvm flutter` / `fvm dart`（`.fvmrc` 固定 3.50.1，与 CI 一致）。系统 Flutter 会改写 `pubspec.lock` 和 `analysis_options.yaml`。
-- 先执行一次 `fvm flutter pub get`，随后的 analyze、test、build 命令加 `--no-pub`（CI 同样），避免每次隐式再跑 pub get。
+- 先执行一次 `fvm flutter pub get`，随后的 analyze、test、build 命令加 `--no-pub`（CI 同样），避免每次隐式再跑 pub get；Android release 构建例外，必须保留 `flutter build apk --release` 的 pub 阶段，否则 `GeneratedPluginRegistrant` 会包含 `integration_test` 导致 release 编译失败。
 - 提交前跑 `fvm flutter analyze`；CI 同样跑 `flutter analyze` 与 `git diff --check`。
 - Windows 帧基线：`pwsh tool/test_performance_windows.ps1`（profile 构建，采样写入 `.dart_tool/performance-audit/`），升级 Flutter 或改渲染相关代码前后各跑一次对比。
 - 日常清理用 `pwsh tool/clean_build.ps1` 或 `bash tool/clean_build.sh`：只删 `build/`，保留 `.dart_tool/` 的 hooks_runner、Rust target 与 AOT 温缓存；不要用 `flutter clean`，仅工具链、生成文件或 CMake 损坏时才整清。新 worktree 首次 Windows 测试/构建会先编 host native hooks（cnativeapi 约 99–123s），日常迭代优先复用已预热的 worktree。

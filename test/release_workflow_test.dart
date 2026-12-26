@@ -83,6 +83,7 @@ void main() {
       expect(source, contains(secret));
     }
     expect(source, contains('flutter build apk --release'));
+    expect(source, isNot(contains('flutter build apk --release --no-pub')));
     expect(source, contains('flutter build windows --release'));
     expect(source, contains('windows/build_installer.ps1'));
     expect(source, contains('choco install innosetup'));

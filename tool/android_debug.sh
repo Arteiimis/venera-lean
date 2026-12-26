@@ -4,7 +4,17 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ADB="${ADB:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}/platform-tools/adb}"
 PACKAGE="${PACKAGE:-io.github.arteiimis.venera}"
-APK="${APK:-$ROOT_DIR/build/app/outputs/flutter-apk/app-debug.apk}"
+if [[ -z "${APK:-}" ]]; then
+  APK="$ROOT_DIR/build/app/outputs/flutter-apk/app-debug.apk"
+  if [[ ! -f "$APK" ]]; then
+    shopt -s nullglob
+    apk_candidates=("$ROOT_DIR"/build/app/outputs/flutter-apk/app-*-debug.apk)
+    shopt -u nullglob
+    if ((${#apk_candidates[@]} == 1)); then
+      APK="${apk_candidates[0]}"
+    fi
+  fi
+fi
 SOURCE="${SOURCE:-$ROOT_DIR/tool/comic_sources/manga_dex.js}"
 OUT_DIR="${OUT_DIR:-$ROOT_DIR/build/android-debug-$(date +%Y%m%d-%H%M%S)}"
 DEVICE="${DEVICE:-}"

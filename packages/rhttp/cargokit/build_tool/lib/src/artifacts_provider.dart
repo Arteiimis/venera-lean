@@ -258,7 +258,8 @@ List<String> getArtifactNames({
       return [
         '$libraryName.dll',
         '$libraryName.dll.lib',
-        if (!remote) '$libraryName.pdb',
+        if (!remote && Platform.environment['CARGOKIT_INCLUDE_PDB'] == 'true')
+          '$libraryName.pdb',
       ];
     }
   } else if (target.rust.contains('-linux-')) {

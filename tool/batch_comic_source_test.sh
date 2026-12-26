@@ -3,7 +3,19 @@ set -u
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SOURCE_DIR="${1:-${VENERA_SOURCE_DIR:-$HOME/.local/share/io.github.arteiimis.venera/comic_source}}"
-APK="${2:-${VENERA_APK:-$ROOT_DIR/build/app/outputs/flutter-apk/app-debug.apk}}"
+if [[ -z "${2:-}" && -z "${VENERA_APK:-}" ]]; then
+  APK="$ROOT_DIR/build/app/outputs/flutter-apk/app-debug.apk"
+  if [[ ! -f "$APK" ]]; then
+    shopt -s nullglob
+    apk_candidates=("$ROOT_DIR"/build/app/outputs/flutter-apk/app-*-debug.apk)
+    shopt -u nullglob
+    if ((${#apk_candidates[@]} == 1)); then
+      APK="${apk_candidates[0]}"
+    fi
+  fi
+else
+  APK="${2:-$VENERA_APK}"
+fi
 ADB="${ADB:-$HOME/Android/Sdk/platform-tools/adb}"
 PACKAGE="${PACKAGE:-io.github.arteiimis.venera}"
 REPORT="${REPORT:-$ROOT_DIR/build/batch-source-report.tsv}"

@@ -70,8 +70,10 @@ function Get-DoneCount([string]$Path) {
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $runDir = Join-Path $root ".dart_tool/performance-audit/win-run.$stamp"
 New-Item -ItemType Directory -Force $runDir | Out-Null
+$metadataPath = Join-Path $runDir 'metadata.json'
 $jsonlPath = Join-Path $runDir 'windows-frames.jsonl'
 $buildLog = Join-Path $runDir 'build.log'
+$startedAt = [DateTimeOffset]::UtcNow
 
 $commit = ''
 $commitDirty = $false
@@ -122,7 +124,7 @@ catch {
 }
 
 $metadata = [ordered]@{
-    started_at = (Get-Date).ToUniversalTime().ToString('o')
+    started_at = $startedAt.ToString('o')
     commit = $commit
     commit_dirty = $commitDirty
     flutter_version = $flutterVersion
@@ -130,11 +132,22 @@ $metadata = [ordered]@{
     flutter_revision = $(if ($flutterInfo) { [string]$flutterInfo.frameworkRevision } else { $null })
     dart_version = $(if ($flutterInfo) { [string]$flutterInfo.dartSdkVersion } else { $null })
     target = $target
+    target_abi = 'windows-x64'
+    reused_build = $false
     runs = $Runs
     timeout_seconds = $TimeoutSeconds
+    cmake_build_parallel_level = $(if ([string]::IsNullOrEmpty($env:CMAKE_BUILD_PARALLEL_LEVEL)) { "$Jobs" } else { $env:CMAKE_BUILD_PARALLEL_LEVEL })
+    pub_cache = $(if ($env:PUB_CACHE) { $env:PUB_CACHE } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Pub\Cache' } else { Join-Path $HOME '.pub-cache' })
+    java_home = $env:JAVA_HOME
+    java_version = $(if (Get-Command java -ErrorAction SilentlyContinue) { try { (& java -version 2>&1 | Select-Object -First 1 | Out-String).Trim() } catch { $null } } else { $null })
+    cache_before_build = [ordered]@{
+        hooks_runner = (Test-Path (Join-Path $root '.dart_tool/hooks_runner'))
+        rhttp_build = (Test-Path (Join-Path $root 'build/windows/x64/plugins/rhttp/cargokit_build'))
+        windows_build = (Test-Path (Join-Path $root 'build/windows'))
+    }
     machine = $machine
 }
-$metadata | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDir 'metadata.json') -Encoding utf8
+$metadata | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $metadataPath -Encoding utf8
 
 Write-Host "Flutter: $pinned ($flutterVersion)"
 if ($commit) { Write-Host "Commit: $commit$(if ($commitDirty) { ' (dirty)' })" }
@@ -142,6 +155,8 @@ Write-Host "Artifacts: $runDir"
 
 if (Test-Path $jsonlPath) { Remove-Item -Force $jsonlPath }
 
+$completed = $false
+try {
 $running = Get-Process -Name 'venera-lean' -ErrorAction SilentlyContinue
 if ($running) {
     throw 'Venera Lean is already running. Close every venera-lean.exe window before measuring: the Windows runner treats an existing window with the same title as a second instance and exits before the tests start.'
@@ -267,4 +282,13 @@ if ($expectedSamples -gt 0 -and $samples.Count -ne $expectedSamples) {
 Write-Host "Samples: $jsonlPath ($($samples.Count))"
 foreach ($sample in $samples) {
     Write-Host "  $sample"
+}
+$completed = $true
+}
+finally {
+    $endedAt = [DateTimeOffset]::UtcNow
+    $metadata['ended_at'] = $endedAt.ToString('o')
+    $metadata['duration_seconds'] = [math]::Round(($endedAt - $startedAt).TotalSeconds, 3)
+    $metadata['exit_status'] = $(if ($completed) { 0 } else { 1 })
+    $metadata | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $metadataPath -Encoding utf8
 }

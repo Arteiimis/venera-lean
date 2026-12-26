@@ -14,10 +14,16 @@ They are bundled under `native/android`; the hook checks each library's SHA-256
 before bundling it. Normal Android builds require no extra download, Python,
 Meson, NASM or CMake invocation for this package.
 
+The Windows x64 decode-only DLL is bundled under `native/windows-x64`. It is
+the upstream `native-v0.1.0` `windows-x64-decode-dav1d` artifact
+(`libavif` + `dav1d`, same third-party licenses in `LICENSES/`), verified by
+the hook against `librarySha256` before bundling. Normal Windows builds require
+no download for this package.
+
 Other supported targets retain upstream HTTPS release URLs and SHA-256 checks:
-Linux x64/arm64, Windows x64, macOS x64/arm64, and iOS arm64 plus simulator
-x64/arm64. Linux upstream binaries require glibc 2.34 or newer. Web and Windows
-arm64 are not supported. Android x86 is not a target of this application.
+Linux x64/arm64, macOS x64/arm64, and iOS arm64 plus simulator x64/arm64.
+Linux upstream binaries require glibc 2.34 or newer. Web and Windows arm64 are
+not supported. Android x86 is not a target of this application.
 
 The hook defaults to `decode-dav1d`. Only decoding libraries are shipped; the
 unchanged encoding API reports `UnsupportedError` if called. Application code

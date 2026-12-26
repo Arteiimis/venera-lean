@@ -14,40 +14,10 @@ import 'package:venera/foundation/history.dart';
 import 'package:venera/foundation/local.dart';
 import 'package:venera/pages/reader/reader.dart';
 
+import 'support/reader_fixture.dart' as fixture;
+import 'support/temp_dir.dart';
 import 'support/test_translations.dart';
 import 'package:venera/network/cache.dart';
-
-Future<void> _waitForContinuousImages(WidgetTester tester) async {
-  if (find.byType(Reader).evaluate().isEmpty ||
-      !appdata.settings['readerMode'].toString().startsWith('continuous')) {
-    return;
-  }
-  bool imagesDecoded() {
-    final images = find.byType(ComicImage);
-    return images.evaluate().isNotEmpty &&
-        images.evaluate().every(
-          (element) => find
-              .descendant(
-                of: find.byWidget(element.widget),
-                matching: find.byType(RawImage),
-              )
-              .evaluate()
-              .isNotEmpty,
-        );
-  }
-
-  for (var i = 0; i < 60 && !imagesDecoded(); i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-  expect(
-    imagesDecoded(),
-    isTrue,
-    reason: 'chapter navigation waits for decoded image extents',
-  );
-}
 
 void main() {
   testWidgets(
@@ -66,10 +36,7 @@ void main() {
       ))!;
       App.dataPath = root.path;
       App.cachePath = root.path;
-      for (final channel in [
-        'window_manager',
-        'venera/method_channel',
-      ]) {
+      for (final channel in ['window_manager', 'venera/method_channel']) {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           MethodChannel(channel),
           (call) async => call.method == 'isMaximized' ? false : null,
@@ -128,29 +95,7 @@ void main() {
         );
         await local.add(comic);
       });
-      Future<void> settle() async {
-        for (var i = 0; i < 6; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 30)),
-          );
-          await tester.pump(const Duration(milliseconds: 300));
-        }
-        for (
-          var i = 0;
-          i < 60 && find.byType(Reader).evaluate().isNotEmpty;
-          i++
-        ) {
-          final dynamic state = tester.state(find.byType(Reader));
-          if (!state.isLoading && find.byType(RawImage).evaluate().isNotEmpty) {
-            break;
-          }
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 30)),
-          );
-          await tester.pump(const Duration(milliseconds: 100));
-        }
-        await _waitForContinuousImages(tester);
-      }
+      Future<void> settle() => fixture.settle(tester);
 
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox());
@@ -160,7 +105,7 @@ void main() {
         HistoryManager().close();
         appdata.restoreMemorySnapshot(snapshot);
         NetworkCacheManager().clear();
-        await tester.runAsync(() => root.delete(recursive: true));
+        await deleteTempDirectory(tester, root);
       });
       for (final mode in ReaderMode.values) {
         for (final displayOrder in ['source', 'reverse']) {

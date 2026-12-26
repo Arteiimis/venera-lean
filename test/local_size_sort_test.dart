@@ -35,9 +35,7 @@ void main() {
   testWidgets(
     'the local page sorts by storage and measures the comics it lacks',
     (tester) async {
-      await fixture.openReader(tester, 'galleryLeftToRight');
-      await tester.pumpWidget(const SizedBox());
-      await fixture.settle(tester);
+      await fixture.seedLocalLibrary(tester);
       appdata.implicitData['local_sort'] = 'name';
       appdata.implicitData['local_custom_order'] = false;
       final local = LocalManager();
@@ -107,9 +105,7 @@ void main() {
   testWidgets('a size sort measures comics that were never on screen', (
     tester,
   ) async {
-    await fixture.openReader(tester, 'galleryLeftToRight');
-    await tester.pumpWidget(const SizedBox());
-    await fixture.settle(tester);
+    await fixture.seedLocalLibrary(tester);
     tester.view.physicalSize = const Size(600, 400);
     appdata.implicitData['local_sort'] = 'name';
     appdata.implicitData['local_custom_order'] = false;
@@ -209,9 +205,7 @@ void main() {
   testWidgets('the local page batches size measurement rebuilds', (
     tester,
   ) async {
-    await fixture.openReader(tester, 'galleryLeftToRight');
-    await tester.pumpWidget(const SizedBox());
-    await fixture.settle(tester);
+    await fixture.seedLocalLibrary(tester);
     tester.view.physicalSize = const Size(600, 800);
     appdata.implicitData['local_sort'] = 'name';
     appdata.implicitData['local_custom_order'] = false;
@@ -299,9 +293,7 @@ void main() {
   testWidgets(
     'the local page caches placements and folders per library state',
     (tester) async {
-      await fixture.openReader(tester, 'galleryLeftToRight');
-      await tester.pumpWidget(const SizedBox());
-      await fixture.settle(tester);
+      await fixture.seedLocalLibrary(tester);
       appdata.implicitData['local_sort'] = 'name';
       appdata.implicitData['local_custom_order'] = false;
 

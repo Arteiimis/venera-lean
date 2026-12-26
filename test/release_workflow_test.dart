@@ -135,8 +135,16 @@ void main() {
     expect(source, contains('branches: [master]'));
     expect(source, contains('pull_request:'));
     expect(source, contains('workflow_dispatch:'));
-    expect(source, contains('flutter analyze'));
-    expect(source, contains('flutter test --exclude-tags environment'));
+    expect(source, contains('flutter analyze --no-pub'));
+    expect(
+      source,
+      contains(
+        'flutter test --exclude-tags environment --no-pub -j 4 '
+        r'${{ matrix.files }}',
+      ),
+    );
+    expect(source, contains('.dart_tool/hooks_runner'));
+    expect(source, contains('build/native_assets'));
     for (final forbidden in ['flutter build', 'gh release create', 'secret']) {
       expect(
         source,
@@ -144,5 +152,32 @@ void main() {
         reason: 'the fast checks must not build, sign or publish',
       );
     }
+  });
+
+  test('ci test shards list every test file exactly once', () {
+    final workflow = loadYaml(
+      File('.github/workflows/ci.yml').readAsStringSync(),
+    );
+    final matrix = workflow['jobs']['test']['strategy']['matrix'] as YamlMap;
+    final listed = <String>[];
+    for (final entry in matrix['include'] as YamlList) {
+      final files = (entry['files'] as String)
+          .split(RegExp(r'\s+'))
+          .where((file) => file.isNotEmpty)
+          .toList();
+      expect(files, isNotEmpty);
+      listed.addAll(files);
+    }
+    final expected =
+        Directory('test')
+            .listSync()
+            .whereType<File>()
+            .map((file) => file.uri.pathSegments.last)
+            .where((name) => name.endsWith('_test.dart'))
+            .map((name) => 'test/$name')
+            .toList()
+          ..sort();
+    expect(listed.toSet().length, listed.length, reason: 'duplicate shard');
+    expect(listed..sort(), expected);
   });
 }

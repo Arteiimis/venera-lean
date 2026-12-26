@@ -34,10 +34,12 @@
 
 ## CI 测试范围
 
-- 两个工作流都跑 `flutter test --exclude-tags environment`：`ci.yml`（push 到 `master`、PR、手动触发）只做 analyze + test 作为快速反馈；`release.yml`（tag、手动触发）做 analyze + test + 构建 + 发布。两边都保持 `package:test` 的默认并发：套件里有一批负载敏感的收尾竞态（`home_layout_test` 的 syncdata 临时文件、`project_notice`），并发调高会让 `flutter_tester` 在测试通过之后于收尾阶段崩掉，宁可多花一分多钟也不加 `-j`。
-- 标了 `@Tags(['environment'])` 的用例依赖原生库（zip_flutter、图像解码）或真机时序，在托管 runner 与本机 Windows 上都失败，需要带原生库的环境手工执行：`flutter test --tags environment`。
+- `ci.yml`（push 到 `master`、PR、手动触发）只做 analyze + test 作为快速反馈：`flutter analyze --no-pub` 之后，test job 用显式文件清单 matrix 分 3 片，每片执行 `flutter test --exclude-tags environment --no-pub -j 4 <files>`。清单在 `ci.yml` 的 `jobs.test.strategy.matrix.include` 里，必须覆盖 `test/` 下每个 `*_test.dart` 恰好一次（`test/release_workflow_test.dart` 会校验）；新增或删除测试文件时要同步改这份清单。
+- test job 缓存 `.dart_tool/hooks_runner` 与 `build/native_assets`（key 含 Flutter 版本、`pubspec.lock`、`packages/*/pubspec.yaml`、`packages/*/hook/**`）；缓存未命中时才安装 `libgtk-3-dev libx11-dev libxi-dev`，因为只有 cnativeapi 的 hook 在编译期通过 pkg-config 查询它们。改 `packages/*/hook` 或升级依赖会让缓存失效，那一次回到全量编译是预期行为。
+- `release.yml`（tag、手动触发）的 checks job 先查同一 commit 是否已有成功的 `ci.yml` run（命中则跳过 analyze/test），没有时再执行 `flutter analyze --no-pub` 与 `flutter test --exclude-tags environment --no-pub -j 4`。
+- 标了 `environment` tag 的用例依赖原生库（zip_flutter、rhttp、flutter_qjs、图像解码）或真实网络，在托管 runner 上不跑，需要在能加载原生库的机器上手工执行：`flutter test --tags environment`。Windows 本机先把 `build/windows/x64/runner/Release`（或 `Profile`）加入 `PATH` 让 `zip_flutter.dll`、`rhttp.dll`、`flutter_qjs_plugin.dll` 可加载。覆盖文件：`app_update_transport_test.dart`（首条另需 `PRIME_UPDATE_FEED` 指向 release JSON）、`comic_source_image_config_test.dart`、`data_backup_test.dart`（两条原生导出用例）、`data_sync_transport_test.dart`（WebDAV 用例）、`epub_export_test.dart`、`http_connection_pool_test.dart`、`image_cache_rewrite_test.dart`、`image_downloader_test.dart`、`image_processing_safety_test.dart`、`image_processing_worker_native_test.dart`、`js_engine_native_test.dart`、`js_engine_timeout_test.dart`、`legacy_zip_test.dart`、`rhttp_callback_lifecycle_test.dart`、`rhttp_transport_timeout_test.dart`、`tls_probe_test.dart`（需 `PRIME_TLS_URL`，未设时该条仍显示 skipped）。
 - 构建 job 依赖四类缓存：Flutter SDK（flutter-action 自带）、Gradle（`~/.gradle/caches` 与 wrapper）、Android NDK 与 CMake、Rust 的 cargo target 目录（`build/rhttp/build`、`build/windows/x64/plugins/rhttp/cargokit_build`）。它们共享仓库 10 GB 缓存配额且 7 天未访问即失效，所以改 `Cargo.lock`、`rust-toolchain.toml` 或 Gradle 脚本会让对应缓存整体失效，那一次回到全量编译是预期行为。NDK 版本与 API 级别以常量写进 Rust 缓存键，升级 `flutter.ndkVersion` 时要同步改键，否则会复用旧 NDK 编译出的库。
-- 发版前若改到了这些文件涉及的代码路径（EPUB 导出、图片处理、下载缓存、阅读器图片重载），必须在能构建原生库的机器上单独跑一遍。
+- 发版前若改到了这些文件涉及的代码路径（EPUB 导出、图片处理、下载缓存、阅读器图片重载），必须在能构建原生库的机器上单独跑一遍 `flutter test --tags environment`。
 
 ## 产物
 

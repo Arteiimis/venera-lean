@@ -32,22 +32,17 @@ void _setSettings(Map<String, dynamic> values) {
 void main() => registerHttpConnectionPoolTests();
 
 void registerHttpConnectionPoolTests({bool device = false}) {
-  void register(
-    String name,
-    Future<void> Function() body, {
-    bool skip = false,
-  }) {
+  void register(String name, Future<void> Function() body, {dynamic tags}) {
     if (device) {
       testWidgets(name, (tester) async {
         await tester.runAsync(body);
-      }, skip: skip);
+      }, tags: tags);
     } else {
-      test(name, body, skip: skip);
+      test(name, body, tags: tags);
     }
   }
 
-  final skipNative =
-      !device && Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1';
+  final tags = device ? null : const ['environment'];
   register(
     'separate image clients reuse connections with unchanged settings',
     () async {
@@ -83,7 +78,7 @@ void registerHttpConnectionPoolTests({bool device = false}) {
         await subscription.cancel();
       }
     },
-    skip: skipNative,
+    tags: tags,
   );
 
   register('TLS setting changes replace the shared connection pool', () async {
@@ -120,7 +115,7 @@ void registerHttpConnectionPoolTests({bool device = false}) {
       await server.close(force: true);
       await subscription.cancel();
     }
-  }, skip: skipNative);
+  }, tags: tags);
 
   register(
     'proxy changes apply to the next request and preserve active streams',
@@ -180,7 +175,7 @@ void registerHttpConnectionPoolTests({bool device = false}) {
         await proxySubscription.cancel();
       }
     },
-    skip: skipNative,
+    tags: tags,
   );
 
   register(
@@ -227,7 +222,7 @@ void registerHttpConnectionPoolTests({bool device = false}) {
         await secondSubscription.cancel();
       }
     },
-    skip: skipNative,
+    tags: tags,
   );
 
   register('pooled requests keep authentication headers isolated', () async {
@@ -260,7 +255,7 @@ void registerHttpConnectionPoolTests({bool device = false}) {
       await server.close(force: true);
       await subscription.cancel();
     }
-  }, skip: skipNative);
+  }, tags: tags);
 
   register(
     'simultaneous first requests retain one reusable shared pool',
@@ -320,6 +315,6 @@ void registerHttpConnectionPoolTests({bool device = false}) {
         await subscription.cancel();
       }
     },
-    skip: skipNative,
+    tags: tags,
   );
 }

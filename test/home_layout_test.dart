@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venera/foundation/app.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/foundation/appdata.dart';
@@ -11,7 +10,7 @@ import 'package:venera/foundation/home_layout.dart';
 import 'package:venera/pages/settings/home_layout_page.dart';
 import 'package:venera/utils/translations.dart';
 
-import 'support/temp_dir.dart';
+import 'support/appdata_scope.dart';
 
 void main() {
   test(
@@ -60,17 +59,12 @@ void main() {
     tester,
   ) async {
     await AppTranslation.init();
-    final snapshot = Map<String, dynamic>.from(
-      jsonDecode(jsonEncode(appdata.toJson())),
-    );
-    final root = (await tester.runAsync(
-      () => Directory.systemTemp.createTemp('prime-home-layout-'),
-    ))!;
+    final scope = AppdataTestScope(stubWrites: false);
+    final root = scope.root;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),
       (_) async => root.path,
     );
-    App.dataPath = root.path;
     appdata.settings['webdav'] = [];
     appdata.settings['homeLayout'] = <String, dynamic>{};
     tester.view.resetPhysicalSize();
@@ -142,22 +136,12 @@ void main() {
         contains('Home shortcut'),
       );
       expect(find.byType(PopUpWidgetScaffold), findsNothing);
-      // The popup completes after its closing transition; flush the resulting
-      // asynchronous settings write before starting another save.
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump(const Duration(milliseconds: 50));
-      }
       expect(tester.takeException(), isNull);
     } finally {
-      await tester.pumpWidget(const SizedBox());
       favorites.close();
-      appdata.restoreMemorySnapshot(snapshot);
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
-      await deleteTempDirectory(tester, root);
+      await scope.restore(tester);
     }
   });
 }

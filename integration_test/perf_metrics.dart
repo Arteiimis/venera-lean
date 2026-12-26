@@ -333,20 +333,57 @@ Map<String, Object?> buildPerfSample({
   'extra': ?extra,
 };
 
+bool _validPerfSample(Map<String, Object?> sample) {
+  final frames = sample['frames'];
+  if (frames is! int || frames <= 0) return false;
+  for (final key in const [
+    'build_p50_us',
+    'build_p95_us',
+    'raster_p50_us',
+    'raster_p95_us',
+    'total_p50_us',
+    'total_p95_us',
+    'jank_ratio',
+  ]) {
+    final value = sample[key];
+    if (value is! num || !value.isFinite || value < 0) return false;
+  }
+  final startup = sample['startup_ms'];
+  if (startup != null && (startup is! int || startup < 0)) return false;
+  if (sample['case'] == 'startup_first_frame' && startup == null) return false;
+  return true;
+}
+
 Map<String, Object?> buildPerfDone({
   required Map<String, Object?> metadata,
   required Iterable<Map<String, Object?>> samples,
   required Set<String> plannedCases,
 }) {
   final emitted = samples.toList(growable: false);
+  final byCase = <String, Map<String, Object?>>{};
+  var valid = true;
+  for (final sample in emitted) {
+    final name = sample['case'];
+    if (name is! String ||
+        byCase.containsKey(name) ||
+        !_validPerfSample(sample)) {
+      valid = false;
+      continue;
+    }
+    byCase[name] = sample;
+  }
+  final ok =
+      valid &&
+      byCase.length == plannedCases.length &&
+      byCase.keys.toSet().containsAll(plannedCases);
+  final missing =
+      plannedCases.where((name) => !byCase.containsKey(name)).toList()..sort();
   return <String, Object?>{
     ...metadata,
     'cases': emitted.length,
     'planned_cases': plannedCases.length,
-    'ok': emitted
-        .map((sample) => sample['case'])
-        .toSet()
-        .containsAll(plannedCases),
+    'ok': ok,
+    'missing_cases': ?(missing.isEmpty ? null : missing),
     'finished_at': DateTime.now().toUtc().toIso8601String(),
   };
 }

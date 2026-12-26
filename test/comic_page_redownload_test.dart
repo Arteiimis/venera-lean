@@ -16,9 +16,7 @@ import 'support/source_fixture.dart';
 
 void main() {
   testWidgets('a downloaded comic offers a re-download action', (tester) async {
-    await fixture.openReader(tester, 'galleryLeftToRight');
-    await tester.pumpWidget(const SizedBox());
-    await fixture.settle(tester);
+    await fixture.seedLocalLibrary(tester);
 
     final local = LocalManager();
     final source = sourceFixture(

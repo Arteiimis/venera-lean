@@ -223,7 +223,7 @@ void main() {
     expect(chapters, hasLength(2));
     expect(chapters[0]['start'], 1);
     expect(chapters[0]['end'], 2);
-    expect(chapters[1]['start'], 2);
-    expect(chapters[1]['end'], 2);
+    expect(chapters[1]['start'], 3);
+    expect(chapters[1]['end'], 3);
   });
 }

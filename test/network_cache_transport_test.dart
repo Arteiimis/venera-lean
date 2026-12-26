@@ -1,8 +1,9 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/appdata.dart';
+import 'package:venera/network/app_dio.dart';
 import 'package:venera/network/cache.dart';
 
 void main() {
@@ -18,6 +19,9 @@ void main() {
       }
       await request.response.close();
     });
+    final previousAdapter = AppDio.adapterOverride;
+    final previousProxy = appdata.settings['proxy'];
+    AppDio.adapterOverride = () => IOHttpClientAdapter();
     appdata.settings['proxy'] = 'direct';
     final uri = Uri.parse('http://127.0.0.1:${server.port}/comic');
     final cache = NetworkCacheManager()..clear();
@@ -44,6 +48,8 @@ void main() {
       cache.clear();
       await server.close(force: true);
       await subscription.cancel();
+      AppDio.adapterOverride = previousAdapter;
+      appdata.settings['proxy'] = previousProxy;
     }
-  }, skip: Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1');
+  });
 }

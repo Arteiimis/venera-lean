@@ -16,9 +16,7 @@ void main() {
   testWidgets(
     'local library shows size, manages categories and opens the reader on tap',
     (tester) async {
-      await fixture.openReader(tester, 'galleryLeftToRight');
-      await tester.pumpWidget(const SizedBox());
-      await fixture.settle(tester);
+      await fixture.seedLocalLibrary(tester);
       final local = LocalManager();
       final comic = local.getComics(LocalSortType.name).single;
       await tester.runAsync(() async {

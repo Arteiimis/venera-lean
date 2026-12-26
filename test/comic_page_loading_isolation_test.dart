@@ -62,10 +62,31 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       final shimmer = find.byType(Shimmer);
       expect(shimmer, findsOneWidget);
-      final boundary = tester
-          .element(shimmer)
-          .findAncestorWidgetOfExactType<RepaintBoundary>();
-      expect(boundary, isNotNull);
+      Element? parent;
+      tester.element(shimmer).visitAncestorElements((element) {
+        parent = element;
+        return false;
+      });
+      expect(parent!.widget, isA<RepaintBoundary>());
+      CustomPainter? shimmerPainter() {
+        for (final paint in tester.widgetList<CustomPaint>(
+          find.descendant(of: shimmer, matching: find.byType(CustomPaint)),
+        )) {
+          final foreground = paint.foregroundPainter;
+          if (foreground != null &&
+              foreground.runtimeType.toString().contains(
+                'CustomSplashAnimation',
+              )) {
+            return foreground;
+          }
+        }
+        return null;
+      }
+
+      final firstPainter = shimmerPainter();
+      expect(firstPainter, isNotNull);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(identical(shimmerPainter(), firstPainter), isFalse);
       expect(tester.binding.transientCallbackCount, greaterThan(0));
       expect(tester.takeException(), isNull);
     } finally {

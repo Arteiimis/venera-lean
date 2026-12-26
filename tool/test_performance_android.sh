@@ -113,3 +113,13 @@ fi
 if [[ "$drive_status" -ne 0 ]]; then
   exit "$drive_status"
 fi
+if [[ "$is_frames_target" == true ]]; then
+  if ! grep -q '^WIN_PERF_DONE .*"ok":true' "$run_dir/run.log"; then
+    printf 'The frames test did not report a complete WIN_PERF_DONE sample set. See %s\n' "$run_dir/run.log" >&2
+    exit 1
+  fi
+  if ! grep -q '^WIN_PERF ' "$run_dir/run.log"; then
+    printf 'No WIN_PERF samples were collected. See %s\n' "$run_dir/run.log" >&2
+    exit 1
+  fi
+fi

@@ -1,14 +1,12 @@
+@Tags(['environment'])
+library;
+
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final skip = Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1'
-      ? 'Set PRIME_NATIVE_ZIP_TEST=1 with the built flutter_qjs library on the library search path.'
-      : null;
-
   test('values and errors round trip through the JS engine', () {
     final qjs = FlutterQjs();
     addTearDown(() => qjs.port.close());
@@ -23,7 +21,7 @@ void main() {
       () => qjs.evaluate('throw new Error("boom")'),
       throwsA(isA<JSError>()),
     );
-  }, skip: skip);
+  });
 
   test('the interrupt handler enforces the timeout and recovers', () {
     final qjs = FlutterQjs(timeout: 100);
@@ -40,7 +38,7 @@ void main() {
     expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
     // The runtime must stay usable after an interrupt.
     expect(qjs.evaluate('2 * 3'), 6);
-  }, skip: skip);
+  });
 
   test('promise jobs are dispatched', () async {
     final qjs = FlutterQjs();
@@ -52,5 +50,5 @@ void main() {
     unawaited(qjs.dispatch());
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(qjs.evaluate('globalThis.__result'), 42);
-  }, skip: skip);
+  });
 }

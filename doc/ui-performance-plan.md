@@ -59,7 +59,7 @@
 | --- | --- | --- |
 | `integration_test/performance_frames_test.dart` | 3 个合成用例：空 `MaterialApp` + `ListView`、400 行列表滚动、8 张生成大图滚动；记录 build/raster p50/p95 | 不启动 App、不使用真实页面与主题；无 jank 比例、无漏帧、无 p99/max；>500ms 的帧被丢弃；单次运行、无热机与重复 |
 | `test/list_performance_test.dart` | 确定性计数断言：历史批量删除只刷新一次、All 筛选不逐项查历史（随 CI 运行） | 覆盖太少，未成为通用模式 |
-| `integration_test/performance_lists_test.dart` / `performance_audit_test.dart` | 临时 SQLite 的批量操作与 HTTP 连接池逻辑；Android 脚本默认跑这个 | `runAsync` 刻意绕开帧管线，与流畅度无关；Android 没有任何帧采样 |
+| `integration_test/performance_audit_test.dart` | 临时 SQLite 的批量操作与 HTTP 连接池逻辑；Android 脚本默认跑这个 | `runAsync` 刻意绕开帧管线，与流畅度无关；Android 没有任何帧采样 |
 | `tool/test_performance_windows.ps1` | profile 构建、运行、收集 `WIN_PERF` JSONL | 硬编码期望 3 行、无设备/构建/提交元数据、无对比脚本 |
 | `tool/test_performance_android.sh` | 隔离包名、副本 APK、正式应用保护 | 目标固定为逻辑审计；不收集帧数据 |
 

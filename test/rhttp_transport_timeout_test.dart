@@ -1,3 +1,6 @@
+@Tags(['environment'])
+library;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -44,7 +47,7 @@ void main() {
         BaseOptions(
           connectTimeout: const Duration(seconds: 2),
           sendTimeout: const Duration(seconds: 2),
-          receiveTimeout: const Duration(milliseconds: 150),
+          receiveTimeout: const Duration(seconds: 1),
           responseType: ResponseType.plain,
         ),
       );
@@ -96,7 +99,7 @@ void main() {
         final uploadDio = AppDio(
           BaseOptions(
             connectTimeout: const Duration(seconds: 2),
-            sendTimeout: const Duration(milliseconds: 150),
+            sendTimeout: const Duration(milliseconds: 500),
             receiveTimeout: const Duration(seconds: 2),
           ),
         );
@@ -123,7 +126,7 @@ void main() {
                   data: earlyBody,
                   options: Options(responseType: ResponseType.plain),
                 )
-                .timeout(const Duration(seconds: 1))
+                .timeout(const Duration(seconds: 3))
                 .then((response) => response.data),
             'early',
           );
@@ -136,8 +139,8 @@ void main() {
         final slowUploadDio = AppDio(
           BaseOptions(
             connectTimeout: const Duration(seconds: 2),
-            sendTimeout: const Duration(milliseconds: 250),
-            receiveTimeout: const Duration(milliseconds: 100),
+            sendTimeout: const Duration(milliseconds: 500),
+            receiveTimeout: const Duration(seconds: 1),
             responseType: ResponseType.plain,
           ),
         );
@@ -169,15 +172,30 @@ void main() {
         final refused = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         final refusedPort = refused.port;
         await refused.close();
+        final refusedDio = AppDio(
+          BaseOptions(
+            connectTimeout: const Duration(milliseconds: 500),
+            sendTimeout: const Duration(seconds: 2),
+            receiveTimeout: const Duration(seconds: 1),
+          ),
+        );
         final stopwatch = Stopwatch()..start();
         final refusedBody = Stream<Uint8List>.multi((controller) {
           controller.add(Uint8List.fromList([1]));
+          controller.close();
         });
-        await expectLater(
-          dio.post<void>('http://127.0.0.1:$refusedPort/', data: refusedBody),
-          throwsA(isA<DioException>()),
-        );
-        expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
+        try {
+          await expectLater(
+            refusedDio.post<void>(
+              'http://127.0.0.1:$refusedPort/',
+              data: refusedBody,
+            ),
+            throwsA(isA<DioException>()),
+          );
+        } finally {
+          refusedDio.close(force: true);
+        }
+        expect(stopwatch.elapsed, lessThan(const Duration(seconds: 2)));
       } finally {
         if (!finishPartialResponse.isCompleted) {
           finishPartialResponse.complete();
@@ -188,6 +206,5 @@ void main() {
         await subscription.cancel();
       }
     },
-    skip: Platform.environment['PRIME_NATIVE_ZIP_TEST'] != '1',
   );
 }

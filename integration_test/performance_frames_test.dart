@@ -51,7 +51,9 @@ void main() {
 
   testWidgets('startup to first frame', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PerfListCase(count: 8)));
+    expect(find.byType(PerfListCase), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 100));
+    expect(collector.length, greaterThan(0));
     final elapsed = DateTime.now()
         .difference(DateTime.parse(startedAt))
         .inMilliseconds;
@@ -62,11 +64,17 @@ void main() {
   testWidgets('list scroll', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: PerfListCase(count: 400)));
     await tester.pumpAndSettle();
+    final scrollable = tester.state<ScrollableState>(
+      find.byType(Scrollable).first,
+    );
+    final before = scrollable.position.pixels;
     collector.reset();
     for (var i = 0; i < 3; i++) {
       await tester.fling(find.byType(ListView), const Offset(0, -600), 3000);
       await tester.pumpAndSettle();
     }
+    expect(scrollable.position.pixels, greaterThan(before));
+    expect(collector.length, greaterThan(0));
     report('list_scroll', extra: {'rows': 400, 'flings': 3});
   });
 
@@ -74,11 +82,17 @@ void main() {
     final images = await buildLargeImages(count: 8, width: 1400, height: 2000);
     await tester.pumpWidget(MaterialApp(home: PerfImageCase(images: images)));
     await tester.pumpAndSettle();
+    final scrollable = tester.state<ScrollableState>(
+      find.byType(Scrollable).first,
+    );
+    final before = scrollable.position.pixels;
     collector.reset();
     for (var i = 0; i < 3; i++) {
       await tester.fling(find.byType(ListView), const Offset(0, -700), 3000);
       await tester.pumpAndSettle();
     }
+    expect(scrollable.position.pixels, greaterThan(before));
+    expect(collector.length, greaterThan(0));
     report(
       'large_image_scroll',
       extra: {'images': images.length, 'width': 1400, 'height': 2000},

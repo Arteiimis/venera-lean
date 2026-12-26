@@ -227,4 +227,95 @@ void main() {
       expect(collector.compute(refreshRateHz: 60).frames, 0);
     });
   });
+
+  group('buildPerfDone', () {
+    Map<String, Object?> sample(
+      String name, {
+      int frames = 1,
+      int? startupMs,
+    }) => <String, Object?>{
+      'case': name,
+      'frames': frames,
+      'build_p50_us': 100,
+      'build_p95_us': 200,
+      'raster_p50_us': 100,
+      'raster_p95_us': 200,
+      'total_p50_us': 200,
+      'total_p95_us': 400,
+      'jank_ratio': 0.0,
+      'startup_ms': ?startupMs,
+    };
+
+    final metadata = <String, Object?>{'platform': 'linux'};
+    final planned = {'startup_first_frame', 'list_scroll'};
+
+    test('reports ok only when every planned case has valid frames', () {
+      final done = buildPerfDone(
+        metadata: metadata,
+        samples: [
+          sample('startup_first_frame', startupMs: 12),
+          sample('list_scroll', frames: 3),
+        ],
+        plannedCases: planned,
+      );
+      expect(done['ok'], isTrue);
+      expect(done['cases'], 2);
+      expect(done.containsKey('missing_cases'), isFalse);
+    });
+
+    test('empty metrics and missing cases are not ok', () {
+      final done = buildPerfDone(
+        metadata: metadata,
+        samples: const [],
+        plannedCases: planned,
+      );
+      expect(done['ok'], isFalse);
+      expect(done['missing_cases'], ['list_scroll', 'startup_first_frame']);
+    });
+
+    test('zero frames, missing startup and duplicate cases are rejected', () {
+      expect(
+        buildPerfDone(
+          metadata: metadata,
+          samples: [
+            sample('startup_first_frame', startupMs: 12),
+            sample('list_scroll', frames: 0),
+          ],
+          plannedCases: planned,
+        )['ok'],
+        isFalse,
+      );
+      expect(
+        buildPerfDone(
+          metadata: metadata,
+          samples: [sample('startup_first_frame'), sample('list_scroll')],
+          plannedCases: planned,
+        )['ok'],
+        isFalse,
+      );
+      expect(
+        buildPerfDone(
+          metadata: metadata,
+          samples: [
+            sample('startup_first_frame', startupMs: 12),
+            sample('list_scroll'),
+            sample('list_scroll'),
+          ],
+          plannedCases: planned,
+        )['ok'],
+        isFalse,
+      );
+      expect(
+        buildPerfDone(
+          metadata: metadata,
+          samples: [
+            sample('startup_first_frame', startupMs: -1),
+            sample('list_scroll'),
+          ],
+          plannedCases: planned,
+        )['ok'],
+        isFalse,
+      );
+    });
+  });
 }

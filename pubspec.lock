@@ -376,8 +376,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview
-      ref: "49a0c88be22d56d27083876e3868f4acae80e149"
-      resolved-ref: "49a0c88be22d56d27083876e3868f4acae80e149"
+      ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
+      resolved-ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
       url: "https://github.com/Arteiimis/flutter_inappwebview"
     source: git
     version: "6.2.0-beta.3"
@@ -385,8 +385,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_android
-      ref: "49a0c88be22d56d27083876e3868f4acae80e149"
-      resolved-ref: "49a0c88be22d56d27083876e3868f4acae80e149"
+      ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
+      resolved-ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
       url: "https://github.com/Arteiimis/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -402,8 +402,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_ios
-      ref: "49a0c88be22d56d27083876e3868f4acae80e149"
-      resolved-ref: "49a0c88be22d56d27083876e3868f4acae80e149"
+      ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
+      resolved-ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
       url: "https://github.com/Arteiimis/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -411,8 +411,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_macos
-      ref: "49a0c88be22d56d27083876e3868f4acae80e149"
-      resolved-ref: "49a0c88be22d56d27083876e3868f4acae80e149"
+      ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
+      resolved-ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
       url: "https://github.com/Arteiimis/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -420,8 +420,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_platform_interface
-      ref: "49a0c88be22d56d27083876e3868f4acae80e149"
-      resolved-ref: "49a0c88be22d56d27083876e3868f4acae80e149"
+      ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
+      resolved-ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
       url: "https://github.com/Arteiimis/flutter_inappwebview"
     source: git
     version: "1.4.0-beta.3"
@@ -429,8 +429,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_web
-      ref: "49a0c88be22d56d27083876e3868f4acae80e149"
-      resolved-ref: "49a0c88be22d56d27083876e3868f4acae80e149"
+      ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
+      resolved-ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
       url: "https://github.com/Arteiimis/flutter_inappwebview"
     source: git
     version: "1.2.0-beta.3"
@@ -438,8 +438,8 @@ packages:
     dependency: transitive
     description:
       path: flutter_inappwebview_windows
-      ref: "49a0c88be22d56d27083876e3868f4acae80e149"
-      resolved-ref: "49a0c88be22d56d27083876e3868f4acae80e149"
+      ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
+      resolved-ref: "51384bd87249d4c20ded7d0667874f26d7ed22af"
       url: "https://github.com/Arteiimis/flutter_inappwebview"
     source: git
     version: "0.7.0-beta.3"

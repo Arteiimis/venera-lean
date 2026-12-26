@@ -8,12 +8,19 @@ import 'package:flutter/scheduler.dart';
 import 'perf_metrics.dart';
 import 'perf_scenarios.dart';
 
-const _perfOut = String.fromEnvironment('PERF_OUT');
 const _plannedCases = {
   'startup_first_frame',
   'list_scroll',
   'large_image_scroll',
 };
+
+String _resolvePerfOut() {
+  final fromEnvironment = Platform.environment['PERF_OUT'];
+  if (fromEnvironment != null && fromEnvironment.isNotEmpty) {
+    return fromEnvironment;
+  }
+  return const String.fromEnvironment('PERF_OUT');
+}
 
 Future<void> _waitFrames(int count) async {
   for (var i = 0; i < count; i++) {
@@ -45,6 +52,7 @@ Future<void> _run(
   Map<String, Object?> metadata,
   double refreshRateHz,
   List<Map<String, Object?>> emittedSamples,
+  String perfOut,
 ) async {
   // The standalone profile runner cannot use testWidgets because no test
   // declarer zone exists outside flutter test/drive, so it drives the same
@@ -63,7 +71,7 @@ Future<void> _run(
       extra: extra,
     );
     emittedSamples.add(sample);
-    emitPerfLine(encodePerfLine('WIN_PERF', sample), perfOut: _perfOut);
+    emitPerfLine(encodePerfLine('WIN_PERF', sample), perfOut: perfOut);
   }
 
   final home = ValueNotifier<Widget>(const PerfListCase(count: 8));
@@ -112,6 +120,7 @@ Future<void> _run(
 }
 
 Future<void> main() async {
+  final perfOut = _resolvePerfOut();
   final metadata = perfRunMetadata(
     startedAt: DateTime.now().toUtc().toIso8601String(),
     refreshRateHz: resolveRefreshRateHz(),
@@ -120,7 +129,12 @@ Future<void> main() async {
   var status = 0;
   String? errorText;
   try {
-    await _run(metadata, metadata['refresh_hz']! as double, emittedSamples);
+    await _run(
+      metadata,
+      metadata['refresh_hz']! as double,
+      emittedSamples,
+      perfOut,
+    );
   } catch (error, stack) {
     status = 1;
     errorText = '$error\n$stack';
@@ -140,9 +154,9 @@ Future<void> main() async {
     done['error'] = errorText;
     emitPerfLine(
       'WIN_PERF_ERROR ${const JsonEncoder().convert({'error': errorText})}',
-      perfOut: _perfOut,
+      perfOut: perfOut,
     );
   }
-  emitPerfLine(encodePerfLine('WIN_PERF_DONE', done), perfOut: _perfOut);
+  emitPerfLine(encodePerfLine('WIN_PERF_DONE', done), perfOut: perfOut);
   exit(status);
 }

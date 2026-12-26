@@ -21,10 +21,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
+        id: flutter
         with:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: false
+      - name: Restore pub cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: pub-cache-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ hashFiles('pubspec.lock') }}
       - name: Dependencies
         run: flutter pub get
       - name: Analyze
@@ -52,22 +59,44 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
+        id: flutter
         with:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
-      - name: Cache native hook builds
+          pub-cache: false
+      - name: Restore pub cache
+        id: pub-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: pub-cache-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ hashFiles('pubspec.lock') }}
+      - name: Runner image
+        id: image
+        shell: bash
+        run: echo "version=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+      - name: Restore native asset hooks cache
         id: native-hooks
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
-            .dart_tool/hooks_runner
+            .dart_tool/hooks_runner/cnativeapi
+            .dart_tool/hooks_runner/sqlite3
+            .dart_tool/hooks_runner/avif_native
+            .dart_tool/hooks_runner/jxl_native
+            .dart_tool/hooks_runner/shared
             build/native_assets
-          key: native-hooks-${{ runner.os }}-flutter-3.50.1-${{ hashFiles('pubspec.lock', 'packages/*/pubspec.yaml', 'packages/*/hook/**') }}
+          key: native-hooks-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ steps.image.outputs.version }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', 'rust-toolchain.toml', 'packages/*/pubspec.yaml', 'packages/*/hook/**') }}
           restore-keys: |
-            native-hooks-${{ runner.os }}-flutter-3.50.1-
+            native-hooks-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-
       - name: Dependencies
         run: flutter pub get
+      - name: Save pub cache
+        if: github.ref == 'refs/heads/master' && matrix.shard == 1 && steps.pub-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: pub-cache-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ hashFiles('pubspec.lock') }}
       - name: GTK and X11 headers
         if: steps.native-hooks.outputs.cache-hit != 'true'
         # cnativeapi builds the window core for the host before a test run,
@@ -75,3 +104,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
       - name: Test
         run: flutter test --exclude-tags environment --no-pub -j 4 ${{ matrix.files }}
+      - name: Save native asset hooks cache
+        if: success() && github.ref == 'refs/heads/master' && matrix.shard == 1 && steps.native-hooks.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .dart_tool/hooks_runner/cnativeapi
+            .dart_tool/hooks_runner/sqlite3
+            .dart_tool/hooks_runner/avif_native
+            .dart_tool/hooks_runner/jxl_native
+            .dart_tool/hooks_runner/shared
+            build/native_assets
+          key: native-hooks-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ steps.image.outputs.version }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', 'rust-toolchain.toml', 'packages/*/pubspec.yaml', 'packages/*/hook/**') }}

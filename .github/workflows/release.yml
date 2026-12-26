@@ -28,13 +28,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Look for a CI run for this commit
         id: ci
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A tag is normally pushed right after the commit went to master, so
-          # ci.yml has already analyzed and tested this exact tree. Reuse that
-          # verdict, and fall back to running the checks here when there is none.
+          # Tags normally follow master, and manual dispatches usually target a
+          # commit ci.yml has already checked; reuse that verdict by exact SHA.
           sha=$(git rev-parse HEAD)
           reused=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$sha&status=success" --jq '.total_count')
           if [ "${reused:-0}" -gt 0 ]; then
@@ -42,11 +41,19 @@ jobs:
             echo "ci.yml already passed for $sha" >> "$GITHUB_STEP_SUMMARY"
           fi
       - uses: subosito/flutter-action@v2
+        id: flutter
         if: steps.ci.outputs.skip != 'true'
         with:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: false
+      - name: Restore pub cache
+        if: steps.ci.outputs.skip != 'true'
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: pub-cache-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ hashFiles('pubspec.lock') }}
       - name: Dependencies
         if: steps.ci.outputs.skip != 'true'
         run: flutter pub get
@@ -80,12 +87,19 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: subosito/flutter-action@v2
+        id: flutter
         with:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: false
+      - name: Restore pub cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: pub-cache-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ hashFiles('pubspec.lock') }}
       - name: Rust toolchain
-        run: rustup show
+        run: rustup toolchain install 1.85.1 --profile minimal --no-self-update --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - name: Cache Gradle
         uses: actions/cache@v4
         with:
@@ -106,10 +120,12 @@ jobs:
         uses: actions/cache@v4
         with:
           # cargokit builds into the module build directory, not rust/target.
-          path: build/rhttp/build
-          key: rust-android-ndk-28.2-api-24-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
+          path: |
+            build/rhttp/build
+            ~/.cargo/registry
+          key: rust-android-ndk-28.2-api-24-v2-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
-            rust-android-ndk-28.2-api-24-
+            rust-android-ndk-28.2-api-24-v2-
       - name: Decode signing keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -142,7 +158,7 @@ jobs:
       - name: Dependencies
         run: flutter pub get
       - name: Build signed APKs
-        run: flutter build apk --release
+        run: flutter build apk --release --no-pub
       - name: Collect APKs
         run: |
           mkdir -p dist
@@ -164,26 +180,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
+        id: flutter
         with:
           flutter-version: '3.50.1'
           channel: stable
           cache: true
+          pub-cache: false
+      - name: Restore pub cache
+        id: pub-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: pub-cache-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ hashFiles('pubspec.lock') }}
       - name: Rust toolchain
-        run: rustup show
+        run: rustup toolchain install 1.85.1 --profile minimal --no-self-update
         shell: pwsh
       - name: Cache Rust build
         uses: actions/cache@v4
         with:
-          path: build/windows/x64/plugins/rhttp/cargokit_build
-          key: rust-windows-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
+          path: |
+            build/windows/x64/plugins/rhttp/cargokit_build
+            ~/.cargo/registry
+          key: rust-windows-v2-${{ hashFiles('packages/rhttp/rust/Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
-            rust-windows-
+            rust-windows-v2-
+      - name: Runner image
+        id: image
+        shell: bash
+        run: echo "version=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
+      - name: Restore native asset hooks cache
+        id: hooks
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .dart_tool/hooks_runner/cnativeapi
+            .dart_tool/hooks_runner/sqlite3
+            .dart_tool/hooks_runner/avif_native
+            .dart_tool/hooks_runner/jxl_native
+            .dart_tool/hooks_runner/shared
+          key: hooks-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ steps.image.outputs.version }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', 'rust-toolchain.toml', 'packages/*/pubspec.yaml', 'packages/*/hook/**') }}
       - name: Dependencies
         run: flutter pub get
         shell: pwsh
+      - name: Save pub cache
+        if: github.ref == 'refs/heads/master' && steps.pub-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: pub-cache-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ hashFiles('pubspec.lock') }}
       - name: Build Windows app
-        run: flutter build windows --release
+        run: flutter build windows --release --no-pub
         shell: pwsh
+      - name: Save native asset hooks cache
+        if: success() && github.ref == 'refs/heads/master' && steps.hooks.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .dart_tool/hooks_runner/cnativeapi
+            .dart_tool/hooks_runner/sqlite3
+            .dart_tool/hooks_runner/avif_native
+            .dart_tool/hooks_runner/jxl_native
+            .dart_tool/hooks_runner/shared
+          key: hooks-${{ runner.os }}-${{ runner.arch }}-flutter-3.50.1-${{ steps.image.outputs.version }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', 'rust-toolchain.toml', 'packages/*/pubspec.yaml', 'packages/*/hook/**') }}
       - name: Package portable zip
         shell: pwsh
         run: |

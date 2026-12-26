@@ -42,7 +42,8 @@ lto = "thin"
 codegen-units = 4
 
 [profile.dev]
-opt-level = 3
+opt-level = 0
+debug = "line-tables-only"
 panic = "abort"
 
 [patch.crates-io]

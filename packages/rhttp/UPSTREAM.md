@@ -19,6 +19,11 @@ Local changes for issue #55:
   without an inner source.
 - Convert a throwing custom Dart DNS resolver to an empty DNS result so the
   infallible generated callback does not panic across FFI.
+- Cargokit follows Flutter's requested Android platforms (no forced debug
+  x86/x64), recognizes version-pinned toolchains in `rustup toolchain list`,
+  and packages the debug profile with `opt-level = 0` and
+  `debug = "line-tables-only"`. Windows builds skip copying `rhttp.pdb` unless
+  `CARGOKIT_INCLUDE_PDB=true` is set.
 
 Keep generated bridge files and the Dart bridge version compatible with 2.11.1.
 Do not replace these fixes by changing panic=abort to unwind: catch_unwind is not

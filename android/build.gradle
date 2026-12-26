@@ -10,6 +10,22 @@ subprojects {
     project.layout.buildDirectory.set(new File(rootProject.projectDir, "../build/${project.name}"))
 }
 
+// Flutter passes the requested ABIs in -Ptarget-platform; Gradle defaults would
+// otherwise keep building and splitting every architecture, including x86.
+def abiForPlatform = [
+    "android-arm": "armeabi-v7a",
+    "android-arm64": "arm64-v8a",
+    "android-x64": "x86_64",
+]
+def targetPlatform = findProperty("target-platform")?.toString()
+def targetAbis = targetPlatform
+    ? targetPlatform.split(",").collect { abiForPlatform[it.trim()] }.findAll { it != null }.unique()
+    : []
+if (targetAbis.isEmpty()) {
+    targetAbis = ["armeabi-v7a", "arm64-v8a", "x86_64"]
+}
+ext.flutterTargetAbis = targetAbis
+
 // AGP 9 fails the build when a library module compiles against an SDK older than
 // its dependencies require, and pinned plugins still declare 33. Lift every
 // Android module to the app's compileSdk (Flutter 3.50 defaults to 36).
@@ -37,6 +53,12 @@ subprojects { sub ->
         // lint crashed on them (NoSuchMethodError on java.util.List.removeLast).
         if (androidExt.hasProperty("lint")) {
             androidExt.lint.checkReleaseBuilds = false
+        }
+        // AGP only applies the app's ABI selection to the app module; library
+        // plugins with CMake builds otherwise compile every ABI, including x86.
+        if (sub.path != ":app" && androidExt.hasProperty("externalNativeBuild") && androidExt.externalNativeBuild?.cmake != null) {
+            androidExt.defaultConfig.ndk.abiFilters.clear()
+            androidExt.defaultConfig.ndk.abiFilters.addAll(targetAbis)
         }
     }
 }

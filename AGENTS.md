@@ -22,8 +22,11 @@
 ## 工具链与测试
 
 - 一律 `fvm flutter` / `fvm dart`（`.fvmrc` 固定 3.50.1，与 CI 一致）。系统 Flutter 会改写 `pubspec.lock` 和 `analysis_options.yaml`。
+- 先执行一次 `fvm flutter pub get`，随后的 analyze、test、build 命令加 `--no-pub`（CI 同样），避免每次隐式再跑 pub get。
 - 提交前跑 `fvm flutter analyze`；CI 同样跑 `flutter analyze` 与 `git diff --check`。
 - Windows 帧基线：`pwsh tool/test_performance_windows.ps1`（profile 构建，采样写入 `.dart_tool/performance-audit/`），升级 Flutter 或改渲染相关代码前后各跑一次对比。
+- 日常清理用 `pwsh tool/clean_build.ps1` 或 `bash tool/clean_build.sh`：只删 `build/`，保留 `.dart_tool/` 的 hooks_runner、Rust target 与 AOT 温缓存；不要用 `flutter clean`，仅工具链、生成文件或 CMake 损坏时才整清。新 worktree 首次 Windows 测试/构建会先编 host native hooks（cnativeapi 约 99–123s），日常迭代优先复用已预热的 worktree。
+- Windows 本地构建按 `CMAKE_BUILD_PARALLEL_LEVEL` 并行（`tool/test_performance_windows.ps1` 的 `-Jobs`，默认 `min(8, 核数)`）；`windows/CMakeLists.txt` 已为 MSVC 启用 `/MP`，CI 保持 4。
 - `fvm dart format` 只格式化本次改到的文件；只检查不改动用 `fvm dart format --output=none --set-exit-if-changed <文件>`。
 - 只把 `*_test.dart` 交给 `flutter test`：`test/support/` 与 `integration_test/` 里的 `manual_app.dart`、`*_probe.dart` 是 fixture 或手工入口，传进去会报加载失败。
 - Windows 上被 `skip` 的用例（如 symlink 权限）只在 ubuntu CI 跑：改到这类用例时先临时去掉 skip 在本机实跑。
@@ -56,4 +59,4 @@
 
 ## Android 真机集成测试
 
-用 `tool/test_performance_android.sh <device-id>` 跑真机测试：它预构建 profile 独立包、校验包名为 `io.github.arteiimis.venera.integrationtest`、用私有 APK 副本以 `--use-application-binary` 运行，并在前后核对正式应用还在；`FLUTTER`、`ADB`、`AAPT` 环境变量可覆盖工具路径（脚本直接执行 `$FLUTTER`，默认是系统 `flutter`，需指向 fvm 的 3.50.1 可执行文件）。手工执行时至少要照做这几点：先在 Gradle 里设置独立 applicationId 不够，Flutter 可能读到旧 APK 的正式包名，测试结束会误卸载正式应用；先预构建测试包，用 `aapt dump badging` 核实包名后再执行 `flutter test integration_test/... -d ...`，测试前后核对正式应用是否还在。
+用 `tool/test_performance_android.sh <device-id>` 跑真机测试：它预构建 profile 独立包、校验包名为 `io.github.arteiimis.venera.integrationtest`、用私有 APK 副本以 `--use-application-binary` 运行，并在前后核对正式应用还在；`FLUTTER`、`ADB`、`AAPT` 环境变量可覆盖工具路径（脚本直接执行 `$FLUTTER`，默认是系统 `flutter`，需指向 fvm 的 3.50.1 可执行文件）。脚本按设备 `ro.product.cpu.abi` 映射 `--target-platform`（可用 `TARGET_PLATFORM` 覆盖），运行元数据写入运行目录的 `metadata.json`；设置 `INTEGRATION_TEST_APK` 复用已有包时需同时提供同名 `.sidecar`，脚本会校验 commit、目标平台、测试目标与 dart-defines。手工执行时至少要照做这几点：先在 Gradle 里设置独立 applicationId 不够，Flutter 可能读到旧 APK 的正式包名，测试结束会误卸载正式应用；先预构建测试包，用 `aapt dump badging` 核实包名后再执行 `flutter test integration_test/... -d ...`，测试前后核对正式应用是否还在。

@@ -59,8 +59,7 @@
       "fileName": "libavif_native.dylib"
     },
     "windows-x64-decode-dav1d": {
-      "url": "https://github.com/Zhangw1998/avif_native/releases/download/native-v0.1.0/windows-x64-decode-dav1d-avif_native.dll.gz",
-      "archiveSha256": "016f97ecd810ad4cc3f4b9f824acab03c45382da4bb0f1a0a715ba71a78242cd",
+      "path": "windows-x64/avif_native.dll",
       "librarySha256": "50d174fe1afb5a66cc97e7ed36eee7f5bc892e9d2a8b3e346adb83ad8b0465ac",
       "fileName": "avif_native.dll"
     }

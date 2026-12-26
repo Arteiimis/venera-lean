@@ -5,6 +5,13 @@ set(BINARY_NAME "venera-lean")
 
 cmake_policy(VERSION 3.14...3.25)
 
+if(MSVC)
+  # Flutter invokes cmake --build without --parallel, and plugin projects
+  # compile their sources in one cl.exe; cap /MP so it stays additive with
+  # CMAKE_BUILD_PARALLEL_LEVEL instead of multiplying fan-out per project.
+  add_compile_options(/MP4)
+endif()
+
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)
   set(CMAKE_CONFIGURATION_TYPES "Debug;Profile;Release"

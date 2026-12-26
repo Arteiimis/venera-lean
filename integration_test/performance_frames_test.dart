@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,14 +8,22 @@ import 'package:integration_test/integration_test.dart';
 import 'perf_metrics.dart';
 import 'perf_scenarios.dart';
 
-const _perfOut = String.fromEnvironment('PERF_OUT');
 const _plannedCases = {
   'startup_first_frame',
   'list_scroll',
   'large_image_scroll',
 };
 
+String _resolvePerfOut() {
+  final fromEnvironment = Platform.environment['PERF_OUT'];
+  if (fromEnvironment != null && fromEnvironment.isNotEmpty) {
+    return fromEnvironment;
+  }
+  return const String.fromEnvironment('PERF_OUT');
+}
+
 void main() {
+  final perfOut = _resolvePerfOut();
   final startedAt = DateTime.now().toUtc().toIso8601String();
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -36,7 +46,7 @@ void main() {
       extra: extra,
     );
     emittedSamples.add(sample);
-    emitPerfLine(encodePerfLine('WIN_PERF', sample), perfOut: _perfOut);
+    emitPerfLine(encodePerfLine('WIN_PERF', sample), perfOut: perfOut);
   }
 
   tearDownAll(() {
@@ -45,7 +55,7 @@ void main() {
       samples: emittedSamples,
       plannedCases: _plannedCases,
     );
-    emitPerfLine(encodePerfLine('WIN_PERF_DONE', done), perfOut: _perfOut);
+    emitPerfLine(encodePerfLine('WIN_PERF_DONE', done), perfOut: perfOut);
     binding.reportData = {'samples': emittedSamples, 'done': done};
   });
 

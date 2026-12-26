@@ -16,17 +16,24 @@
 # calls App.init(), so no user data, settings or network are touched. A window is
 # shown while the measurement runs and is closed by this script.
 #
+# PERF_OUT travels in the process environment rather than --dart-define so
+# repeated samples on the same build reuse the AOT snapshot.
+#
 # Usage:
-#   pwsh tool/test_performance_windows.ps1 [-Fvm <path-to-fvm>] [-TimeoutSeconds 180] [-Runs 1]
+#   pwsh tool/test_performance_windows.ps1 [-Fvm <path-to-fvm>] [-TimeoutSeconds 180] [-Runs 1] [-Jobs <n>]
 param(
     [string]$Fvm = 'fvm',
     [int]$TimeoutSeconds = 180,
-    [int]$Runs = 1
+    [int]$Runs = 1,
+    [int]$Jobs = [Math]::Min(8, [Environment]::ProcessorCount)
 )
 
 $ErrorActionPreference = 'Stop'
 if ($Runs -lt 1) {
     throw 'Runs must be at least 1.'
+}
+if ($Jobs -lt 1) {
+    throw 'Jobs must be at least 1.'
 }
 
 $root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -63,8 +70,10 @@ function Get-DoneCount([string]$Path) {
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $runDir = Join-Path $root ".dart_tool/performance-audit/win-run.$stamp"
 New-Item -ItemType Directory -Force $runDir | Out-Null
+$metadataPath = Join-Path $runDir 'metadata.json'
 $jsonlPath = Join-Path $runDir 'windows-frames.jsonl'
 $buildLog = Join-Path $runDir 'build.log'
+$startedAt = [DateTimeOffset]::UtcNow
 
 $commit = ''
 $commitDirty = $false
@@ -115,7 +124,7 @@ catch {
 }
 
 $metadata = [ordered]@{
-    started_at = (Get-Date).ToUniversalTime().ToString('o')
+    started_at = $startedAt.ToString('o')
     commit = $commit
     commit_dirty = $commitDirty
     flutter_version = $flutterVersion
@@ -123,11 +132,22 @@ $metadata = [ordered]@{
     flutter_revision = $(if ($flutterInfo) { [string]$flutterInfo.frameworkRevision } else { $null })
     dart_version = $(if ($flutterInfo) { [string]$flutterInfo.dartSdkVersion } else { $null })
     target = $target
+    target_abi = 'windows-x64'
+    reused_build = $false
     runs = $Runs
     timeout_seconds = $TimeoutSeconds
+    cmake_build_parallel_level = $(if ([string]::IsNullOrEmpty($env:CMAKE_BUILD_PARALLEL_LEVEL)) { "$Jobs" } else { $env:CMAKE_BUILD_PARALLEL_LEVEL })
+    pub_cache = $(if ($env:PUB_CACHE) { $env:PUB_CACHE } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Pub\Cache' } else { Join-Path $HOME '.pub-cache' })
+    java_home = $env:JAVA_HOME
+    java_version = $(if (Get-Command java -ErrorAction SilentlyContinue) { try { (& java -version 2>&1 | Select-Object -First 1 | Out-String).Trim() } catch { $null } } else { $null })
+    cache_before_build = [ordered]@{
+        hooks_runner = (Test-Path (Join-Path $root '.dart_tool/hooks_runner'))
+        rhttp_build = (Test-Path (Join-Path $root 'build/windows/x64/plugins/rhttp/cargokit_build'))
+        windows_build = (Test-Path (Join-Path $root 'build/windows'))
+    }
     machine = $machine
 }
-$metadata | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $runDir 'metadata.json') -Encoding utf8
+$metadata | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $metadataPath -Encoding utf8
 
 Write-Host "Flutter: $pinned ($flutterVersion)"
 if ($commit) { Write-Host "Commit: $commit$(if ($commitDirty) { ' (dirty)' })" }
@@ -135,68 +155,92 @@ Write-Host "Artifacts: $runDir"
 
 if (Test-Path $jsonlPath) { Remove-Item -Force $jsonlPath }
 
+$completed = $false
+try {
 $running = Get-Process -Name 'venera-lean' -ErrorAction SilentlyContinue
 if ($running) {
     throw 'Venera Lean is already running. Close every venera-lean.exe window before measuring: the Windows runner treats an existing window with the same title as a second instance and exits before the tests start.'
 }
 
-$dartDefines = @(
-    "--dart-define=PERF_OUT=$($jsonlPath -replace '\\', '/')",
-    "--dart-define=PERF_COMMIT=$commit",
-    "--dart-define=PERF_FLUTTER=$flutterVersion",
-    "--dart-define=PERF_DEVICE=$($env:COMPUTERNAME)"
-)
-& $Fvm flutter build windows --profile --target $target @dartDefines 2>&1 |
-    Tee-Object -FilePath $buildLog | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    throw "flutter build windows --profile failed. See $buildLog"
-}
-
-$exe = Join-Path $root 'build/windows/x64/runner/Profile/venera-lean.exe'
-if (-not (Test-Path $exe)) {
-    throw "Missing $exe"
-}
-
-$previousRun = $env:PERF_RUN
+$previousParallel = $env:CMAKE_BUILD_PARALLEL_LEVEL
+$previousPerfOut = $env:PERF_OUT
 try {
-    for ($run = 1; $run -le $Runs; $run++) {
-        Write-Host "Running the profile build (run $run/$Runs)..."
-        $env:PERF_RUN = "$run"
-        $finished = $false
-        $process = Start-Process -FilePath $exe -PassThru
-        try {
-            $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
-            while ((Get-Date) -lt $deadline) {
-                if ((Get-DoneCount $jsonlPath) -ge $run) {
+    if ([string]::IsNullOrEmpty($env:CMAKE_BUILD_PARALLEL_LEVEL)) {
+        $env:CMAKE_BUILD_PARALLEL_LEVEL = "$Jobs"
+    }
+
+    $dartDefines = @(
+        "--dart-define=PERF_COMMIT=$commit",
+        "--dart-define=PERF_FLUTTER=$flutterVersion",
+        "--dart-define=PERF_DEVICE=$($env:COMPUTERNAME)"
+    )
+    & $Fvm flutter build windows --profile --target $target @dartDefines --no-pub 2>&1 |
+        Tee-Object -FilePath $buildLog | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw "flutter build windows --profile failed. See $buildLog"
+    }
+
+    $exe = Join-Path $root 'build/windows/x64/runner/Profile/venera-lean.exe'
+    if (-not (Test-Path $exe)) {
+        throw "Missing $exe"
+    }
+
+    $previousRun = $env:PERF_RUN
+    try {
+        $env:PERF_OUT = $jsonlPath
+        for ($run = 1; $run -le $Runs; $run++) {
+            Write-Host "Running the profile build (run $run/$Runs)..."
+            $env:PERF_RUN = "$run"
+            $finished = $false
+            $process = Start-Process -FilePath $exe -PassThru
+            try {
+                $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+                while ((Get-Date) -lt $deadline) {
+                    if ((Get-DoneCount $jsonlPath) -ge $run) {
+                        $finished = $true
+                        break
+                    }
+                    if ($process.HasExited) { break }
+                    Start-Sleep -Milliseconds 250
+                }
+                if (-not $finished -and (Get-DoneCount $jsonlPath) -ge $run) {
                     $finished = $true
-                    break
-                }
-                if ($process.HasExited) { break }
-                Start-Sleep -Milliseconds 250
-            }
-            if (-not $finished -and (Get-DoneCount $jsonlPath) -ge $run) {
-                $finished = $true
-            }
-        }
-        finally {
-            if (-not $process.HasExited) {
-                if (-not $process.WaitForExit(1000)) {
-                    $process.Kill()
-                    $process.WaitForExit(5000) | Out-Null
                 }
             }
+            finally {
+                if (-not $process.HasExited) {
+                    if (-not $process.WaitForExit(1000)) {
+                        $process.Kill()
+                        $process.WaitForExit(5000) | Out-Null
+                    }
+                }
+            }
+            if (-not $finished) {
+                throw "Run $run did not emit WIN_PERF_DONE before exiting or timing out. See $runDir"
+            }
         }
-        if (-not $finished) {
-            throw "Run $run did not emit WIN_PERF_DONE before exiting or timing out. See $runDir"
+    }
+    finally {
+        if ($null -eq $previousRun) {
+            Remove-Item Env:PERF_RUN -ErrorAction SilentlyContinue
+        }
+        else {
+            $env:PERF_RUN = $previousRun
         }
     }
 }
 finally {
-    if ($null -eq $previousRun) {
-        Remove-Item Env:PERF_RUN -ErrorAction SilentlyContinue
+    if ($null -eq $previousParallel) {
+        Remove-Item Env:CMAKE_BUILD_PARALLEL_LEVEL -ErrorAction SilentlyContinue
     }
     else {
-        $env:PERF_RUN = $previousRun
+        $env:CMAKE_BUILD_PARALLEL_LEVEL = $previousParallel
+    }
+    if ($null -eq $previousPerfOut) {
+        Remove-Item Env:PERF_OUT -ErrorAction SilentlyContinue
+    }
+    else {
+        $env:PERF_OUT = $previousPerfOut
     }
 }
 
@@ -238,4 +282,13 @@ if ($expectedSamples -gt 0 -and $samples.Count -ne $expectedSamples) {
 Write-Host "Samples: $jsonlPath ($($samples.Count))"
 foreach ($sample in $samples) {
     Write-Host "  $sample"
+}
+$completed = $true
+}
+finally {
+    $endedAt = [DateTimeOffset]::UtcNow
+    $metadata['ended_at'] = $endedAt.ToString('o')
+    $metadata['duration_seconds'] = [math]::Round(($endedAt - $startedAt).TotalSeconds, 3)
+    $metadata['exit_status'] = $(if ($completed) { 0 } else { 1 })
+    $metadata | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $metadataPath -Encoding utf8
 }

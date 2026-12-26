@@ -48,7 +48,7 @@ dependencies:
     git:
       url: https://github.com/Arteiimis/flutter_inappwebview
       path: flutter_inappwebview
-      ref: 49a0c88be22d56d27083876e3868f4acae80e149
+      ref: 51384bd87249d4c20ded7d0667874f26d7ed22af
   app_links: ^7.0.0
   sliver_tools: ^0.2.12
   flutter_file_dialog: ^3.0.3
@@ -111,3 +111,10 @@ flutter:
     - assets/tags_tw.json
     - assets/tag_icons.json
     - assets/opencc.txt
+
+# Android never drives desktop windows, so cnativeapi has no native library to
+# build or bundle there.
+hooks:
+  user_defines:
+    cnativeapi:
+      skip_platforms: [android]

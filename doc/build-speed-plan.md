@@ -183,7 +183,7 @@ endif()
 - 本地约定：首次或改 `pubspec*` 后执行一次 `fvm flutter pub get`，随后 `--no-pub`。
 **为什么**：`flutter_command.dart:306,1645-1651` 的 `shouldRunPub` 默认 true 且 `cachePubGet=true`，`dart/pub.dart:348-390` 在 checkUpToDate 时仍启动 `dart pub check-resolution-up-to-date` 子进程；analyze/test/build_apk 都暴露 `--no-pub`（`analyze.dart:90`、`test.dart:82`、`build_apk.dart:30-35`、`common_options.dart:45-49,388-405,509-522`）。
 **预期收益与成本**：低改动；每次命令省一个 Dart 子进程。核验纠正：隐式第二次 pub get 在 resolution 已最新时多走快路径（`Skipping pub get: resolution up-to-date.`），收益为亚秒到数秒，不是分钟级；本地高频调用可累积。
-**风险/前置验证**：若 `pubspec/lock` 已变而未重跑 pub get，`--no-pub` 会使用旧 package_config；CI 保留紧邻的 `flutter pub get` 步骤即可。注意 `release_workflow_test.dart:133-145` 的子串断言，追加参数仍满足。
+**风险/前置验证**：若 `pubspec/lock` 已变而未重跑 pub get，`--no-pub` 会使用旧 package_config；CI 保留紧邻的 `flutter pub get` 步骤即可。注意 `release_workflow_test.dart:133-145` 的子串断言，追加参数仍满足。例外：Android release 构建不能加 `--no-pub`；Flutter 3.50 只在命令自身的 pub 阶段按 releaseMode 过滤 `dev_dependency`，跳过 pub 会沿用 `flutter pub get` 生成的含 `integration_test` 的 `GeneratedPluginRegistrant`，导致 release javac 失败（`release.yml` 保持 `flutter build apk --release`）。
 **影响场景**：CI（每步骤一次）、日常 analyze/test/build。
 
 #### P0-7 性能脚本把 `PERF_OUT` 从编译期 dart-define 改为运行期环境变量

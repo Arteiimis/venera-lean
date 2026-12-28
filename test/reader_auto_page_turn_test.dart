@@ -40,4 +40,33 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await fixture.settle(tester);
   });
+
+  testWidgets('manual page turn restarts auto page turn countdown', (
+    tester,
+  ) async {
+    final dynamic state = await fixture.openReader(
+      tester,
+      'galleryLeftToRight',
+      settings: {'autoPageTurningInterval': 5},
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(state.page, 10);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(state.page, 11);
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(state.page, 11);
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(state.page, 12);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+    await fixture.settle(tester);
+  });
 }

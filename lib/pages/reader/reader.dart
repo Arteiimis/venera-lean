@@ -727,6 +727,10 @@ class _ReaderState extends State<Reader>
 
   @override
   void onPageChanged() {
+    if (_autoPageTurnTarget != page) {
+      _autoPageTurnTarget = null;
+      _restartAutoPageTurning();
+    }
     flashWhiteScreenOnPageTurn();
     updateHistory();
     _markReadLaterComplete();
@@ -1231,26 +1235,43 @@ abstract mixin class _ReaderLocation {
   }
 
   Timer? autoPageTurningTimer;
+  // A programmatic page assignment and the page view callback may both report
+  // the same landing page, so keep the target until a different page is seen.
+  int? _autoPageTurnTarget;
 
   void autoPageTurning(String cid, ComicType type) {
     if (autoPageTurningTimer != null) {
       autoPageTurningTimer!.cancel();
       autoPageTurningTimer = null;
+      _autoPageTurnTarget = null;
     } else {
-      int interval = appdata.settings.getReaderSetting(
-        cid,
-        type.sourceKey,
-        'autoPageTurningInterval',
-      );
-      autoPageTurningTimer = Timer.periodic(Duration(seconds: interval), (_) {
-        if (page == maxPage) {
-          autoPageTurningTimer!.cancel();
-          autoPageTurningTimer = null;
-          chromeChangeNotifier.value++;
-        }
-        toNextPage();
-      });
+      _startAutoPageTurning();
     }
+  }
+
+  void _startAutoPageTurning() {
+    autoPageTurningTimer?.cancel();
+    int interval = appdata.settings.getReaderSetting(
+      cid,
+      type.sourceKey,
+      'autoPageTurningInterval',
+    );
+    autoPageTurningTimer = Timer.periodic(Duration(seconds: interval), (_) {
+      if (page == maxPage) {
+        autoPageTurningTimer!.cancel();
+        autoPageTurningTimer = null;
+        chromeChangeNotifier.value++;
+      }
+      _autoPageTurnTarget = (_pendingPage ?? page) + 1;
+      if (!toNextPage() || autoPageTurningTimer == null) {
+        _autoPageTurnTarget = null;
+      }
+    });
+  }
+
+  void _restartAutoPageTurning() {
+    if (autoPageTurningTimer == null) return;
+    _startAutoPageTurning();
   }
 }
 

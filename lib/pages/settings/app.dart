@@ -22,7 +22,7 @@ void _showWebdavConfigQrCodeDialog(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               child: QrImageView(
                 data: data,
@@ -222,6 +222,7 @@ class _LogsPageState extends State<LogsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     var logToShow = logLevelToShow == "all"
         ? Log.logs
         : Log.logs.where((log) => log.level.name == logLevelToShow).toList();
@@ -314,6 +315,18 @@ class _LogsPageState extends State<LogsPage> {
           itemCount: logToShow.length,
           itemBuilder: (context, index) {
             index = logToShow.length - index - 1;
+            final log = logToShow[index];
+            final (levelBackground, levelForeground) = switch (log.level) {
+              LogLevel.error => (colors.error, colors.onError),
+              LogLevel.warning => (
+                colors.errorContainer,
+                colors.onErrorContainer,
+              ),
+              LogLevel.info => (
+                colors.primaryContainer,
+                colors.onPrimaryContainer,
+              ),
+            };
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: SelectionArea(
@@ -324,57 +337,38 @@ class _LogsPageState extends State<LogsPage> {
                       children: [
                         Container(
                           decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                            borderRadius: const BorderRadius.all(
-                              Radius.circular(16),
-                            ),
+                            color: colors.surfaceContainerHighest,
+                            borderRadius: AppRadius.smAll,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(5, 0, 5, 1),
-                            child: Text(logToShow[index].title),
+                            child: Text(log.title),
                           ),
                         ),
                         const SizedBox(width: 3),
                         Container(
                           decoration: BoxDecoration(
-                            color: [
-                              Theme.of(context).colorScheme.error,
-                              Theme.of(context).colorScheme.errorContainer,
-                              Theme.of(context).colorScheme.primaryContainer,
-                            ][logToShow[index].level.index],
-                            borderRadius: const BorderRadius.all(
-                              Radius.circular(16),
-                            ),
+                            color: levelBackground,
+                            borderRadius: AppRadius.smAll,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(5, 0, 5, 1),
                             child: Text(
-                              logToShow[index].level.name,
-                              style: TextStyle(
-                                color: logToShow[index].level.index == 0
-                                    ? Colors.white
-                                    : Colors.black,
-                              ),
+                              log.level.name,
+                              style: TextStyle(color: levelForeground),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    Text(logToShow[index].content),
+                    Text(log.content),
                     Text(
-                      logToShow[index].time.toString().replaceAll(
-                        RegExp(r"\.\w+"),
-                        "",
-                      ),
+                      log.time.toString().replaceAll(RegExp(r"\.\w+"), ""),
                       style: ts.secondary(context),
                     ),
                     TextButton(
                       onPressed: () {
-                        Clipboard.setData(
-                          ClipboardData(text: logToShow[index].content),
-                        );
+                        Clipboard.setData(ClipboardData(text: log.content));
                       },
                       child: Text("Copy".tl),
                     ),
@@ -537,262 +531,285 @@ class _WebdavSettingsBodyState extends State<_WebdavSettingsBody>
       builder: (context, controller, physics) => SingleChildScrollView(
         controller: controller,
         physics: physics,
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            TextField(
-              decoration: InputDecoration(
-                labelText: "URL",
-                hintText: "A valid WebDav directory URL".tl,
-                border: OutlineInputBorder(),
-              ),
-              controller: _urlController,
-              onChanged: (value) {
-                url = value;
-                _dirty = true;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              decoration: InputDecoration(
-                labelText: "Username".tl,
-                border: const OutlineInputBorder(),
-              ),
-              controller: _userController,
-              onChanged: (value) {
-                user = value;
-                _dirty = true;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              decoration: InputDecoration(
-                labelText: "Password".tl,
-                border: const OutlineInputBorder(),
-              ),
-              controller: _passController,
-              onChanged: (value) {
-                pass = value;
-                _dirty = true;
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
+        child:
+            Column(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.qr_code_2),
-                    label: Text("Config QR code".tl),
-                    onPressed: showQrCode,
+                TextField(
+                  decoration: InputDecoration(
+                    labelText: "URL",
+                    hintText: "A valid WebDav directory URL".tl,
+                    border: OutlineInputBorder(),
                   ),
+                  controller: _urlController,
+                  onChanged: (value) {
+                    url = value;
+                    _dirty = true;
+                  },
                 ),
-                if (App.isAndroid) ...[
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.qr_code_scanner),
-                      label: Text("Scan config".tl),
-                      onPressed: scanQrCode,
-                    ),
+                const SizedBox(height: 12),
+                TextField(
+                  decoration: InputDecoration(
+                    labelText: "Username".tl,
+                    border: const OutlineInputBorder(),
                   ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              decoration: InputDecoration(
-                labelText: "Skip Setting Fields (Optional)".tl,
-                hintText: "field0, field1, field2, ...",
-                hintStyle: TextStyle(color: Theme.of(context).hintColor),
-                border: OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  icon: Icon(Icons.help_outline),
-                  onPressed: () {
-                    showAppDialog(
-                      context: context,
-                      builder: (_) => AlertDialog(
-                        title: Text("Skip Setting Fields".tl),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "When sync data, skip certain setting fields, which means these won't be uploaded / override."
-                                  .tl,
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
+                  controller: _userController,
+                  onChanged: (value) {
+                    user = value;
+                    _dirty = true;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  decoration: InputDecoration(
+                    labelText: "Password".tl,
+                    border: const OutlineInputBorder(),
+                  ),
+                  controller: _passController,
+                  onChanged: (value) {
+                    pass = value;
+                    _dirty = true;
+                  },
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.qr_code_2),
+                        label: Text("Config QR code".tl),
+                        onPressed: showQrCode,
+                      ),
+                    ),
+                    if (App.isAndroid) ...[
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.qr_code_scanner),
+                          label: Text("Scan config".tl),
+                          onPressed: scanQrCode,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  decoration: InputDecoration(
+                    labelText: "Skip Setting Fields (Optional)".tl,
+                    hintText: "field0, field1, field2, ...",
+                    hintStyle: TextStyle(color: Theme.of(context).hintColor),
+                    border: OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(Icons.help_outline),
+                      onPressed: () {
+                        showAppDialog(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: Text("Skip Setting Fields".tl),
+                            content: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    "See source code for available fields.".tl,
-                                  ),
+                                Text(
+                                  "When sync data, skip certain setting fields, which means these won't be uploaded / override."
+                                      .tl,
                                 ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: IconButton(
-                                    icon: const Icon(Icons.open_in_new),
-                                    onPressed: () {
-                                      launchUrlString(
-                                        "https://github.com/Arteiimis/venera-lean/blob/master/lib/foundation/appdata.dart",
-                                      );
-                                    },
-                                  ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        "See source code for available fields."
+                                            .tl,
+                                      ),
+                                    ),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: IconButton(
+                                        icon: const Icon(Icons.open_in_new),
+                                        onPressed: () {
+                                          launchUrlString(
+                                            "https://github.com/Arteiimis/venera-lean/blob/master/lib/foundation/appdata.dart",
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                    );
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  controller: _disableSyncController,
+                  onChanged: (value) {
+                    disableSync = value;
+                    _dirty = true;
                   },
                 ),
-              ),
-              controller: _disableSyncController,
-              onChanged: (value) {
-                disableSync = value;
-                _dirty = true;
-              },
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              leading: Icon(Icons.sync),
-              title: Text("Auto Sync Data".tl),
-              contentPadding: EdgeInsets.zero,
-              trailing: Switch(value: autoSync, onChanged: onAutoSyncChanged),
-            ),
-            const SizedBox(height: 12),
-            RadioGroup<bool>(
-              groupValue: upload,
-              onChanged: (value) {
-                setState(() {
-                  upload = value ?? upload;
-                });
-              },
-              child: Row(
-                children: [
-                  Text("Operation".tl),
-                  Radio<bool>(value: true),
-                  Text("Upload".tl),
-                  Radio<bool>(value: false),
-                  Text("Download".tl),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            AnimatedSize(
-              duration: AppMotion.standard(context),
-              curve: AppMotion.standardCurve,
-              child: autoSync
-                  ? Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 12),
+                SettingsGroupCard(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.sync, size: 20),
+                      title: Text("Auto Sync Data".tl),
+                      trailing: Switch(
+                        value: autoSync,
+                        onChanged: onAutoSyncChanged,
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.info_outline, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              "Once the operation is successful, app will automatically sync data with the server."
-                                  .tl,
-                            ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                RadioGroup<bool>(
+                  groupValue: upload,
+                  onChanged: (value) {
+                    setState(() {
+                      upload = value ?? upload;
+                    });
+                  },
+                  child: Row(
+                    children: [
+                      Text("Operation".tl),
+                      Radio<bool>(value: true),
+                      Text("Upload".tl),
+                      Radio<bool>(value: false),
+                      Text("Download".tl),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AnimatedSize(
+                  duration: AppMotion.standard(context),
+                  curve: AppMotion.standardCurve,
+                  child: autoSync
+                      ? Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            borderRadius: AppRadius.lgAll,
                           ),
-                        ],
+                          child: Row(
+                            children: [
+                              const Icon(Icons.info_outline, size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  "Once the operation is successful, app will automatically sync data with the server."
+                                      .tl,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text('Save'.tl),
+                        onPressed: isTesting
+                            ? null
+                            : () async {
+                                appdata.settings['webdav'] =
+                                    url.trim().isEmpty &&
+                                        user.trim().isEmpty &&
+                                        pass.trim().isEmpty
+                                    ? []
+                                    : [url.trim(), user, pass];
+                                appdata.settings['disableSyncFields'] =
+                                    disableSync;
+                                appdata.implicitData['webdavAutoSync'] =
+                                    autoSync;
+                                appdata.writeImplicitData();
+                                await appdata.saveData(false);
+                                if (!context.mounted) return;
+                                _dirty = false;
+                                context.showMessage(message: 'Saved'.tl);
+                                widget.onDone();
+                              },
                       ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            const SizedBox(height: 16),
-            Center(
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.save_outlined),
-                    label: Text('Save'.tl),
-                    onPressed: isTesting
-                        ? null
-                        : () async {
-                            appdata.settings['webdav'] =
-                                url.trim().isEmpty &&
-                                    user.trim().isEmpty &&
-                                    pass.trim().isEmpty
-                                ? []
-                                : [url.trim(), user, pass];
-                            appdata.settings['disableSyncFields'] = disableSync;
-                            appdata.implicitData['webdavAutoSync'] = autoSync;
+                      Button.filled(
+                        isLoading: isTesting,
+                        onPressed: () async {
+                          var oldConfig = appdata.settings['webdav'];
+                          var oldAutoSync =
+                              appdata.implicitData['webdavAutoSync'];
+                          var oldDisableSync =
+                              appdata.settings['disableSyncFields'];
+                          final sync = DataSync();
+
+                          if (url.trim().isEmpty &&
+                              user.trim().isEmpty &&
+                              pass.trim().isEmpty) {
+                            appdata.settings['webdav'] = [];
+                            appdata.implicitData['webdavAutoSync'] = false;
                             appdata.writeImplicitData();
-                            await appdata.saveData(false);
-                            if (!context.mounted) return;
+                            appdata.saveData(false);
                             _dirty = false;
-                            context.showMessage(message: 'Saved'.tl);
+                            context.showMessage(message: "Saved".tl);
                             widget.onDone();
-                          },
+                            return;
+                          }
+
+                          appdata.settings['webdav'] = [url.trim(), user, pass];
+                          appdata.settings['disableSyncFields'] = disableSync;
+                          appdata.implicitData['webdavAutoSync'] = autoSync;
+                          appdata.writeImplicitData();
+
+                          setState(() {
+                            isTesting = true;
+                          });
+                          var testResult = upload
+                              ? await sync.uploadData(force: true)
+                              : await sync.downloadData();
+                          if (!mounted) return;
+                          if (testResult.error) {
+                            setState(() {
+                              isTesting = false;
+                            });
+                            appdata.settings['webdav'] = oldConfig;
+                            appdata.settings['disableSyncFields'] =
+                                oldDisableSync;
+                            appdata.implicitData['webdavAutoSync'] =
+                                oldAutoSync;
+                            appdata.writeImplicitData();
+                            appdata.saveData(false);
+                            context.showMessage(
+                              message: testResult.errorMessage!,
+                            );
+                            context.showMessage(message: "Saved Failed".tl);
+                          } else {
+                            appdata.saveData(false);
+                            _dirty = false;
+                            context.showMessage(message: "Saved".tl);
+                            widget.onDone();
+                          }
+                        },
+                        child: Text("Continue".tl),
+                      ),
+                    ],
                   ),
-                  Button.filled(
-                    isLoading: isTesting,
-                    onPressed: () async {
-                      var oldConfig = appdata.settings['webdav'];
-                      var oldAutoSync = appdata.implicitData['webdavAutoSync'];
-                      var oldDisableSync =
-                          appdata.settings['disableSyncFields'];
-                      final sync = DataSync();
-
-                      if (url.trim().isEmpty &&
-                          user.trim().isEmpty &&
-                          pass.trim().isEmpty) {
-                        appdata.settings['webdav'] = [];
-                        appdata.implicitData['webdavAutoSync'] = false;
-                        appdata.writeImplicitData();
-                        appdata.saveData(false);
-                        _dirty = false;
-                        context.showMessage(message: "Saved".tl);
-                        widget.onDone();
-                        return;
-                      }
-
-                      appdata.settings['webdav'] = [url.trim(), user, pass];
-                      appdata.settings['disableSyncFields'] = disableSync;
-                      appdata.implicitData['webdavAutoSync'] = autoSync;
-                      appdata.writeImplicitData();
-
-                      setState(() {
-                        isTesting = true;
-                      });
-                      var testResult = upload
-                          ? await sync.uploadData(force: true)
-                          : await sync.downloadData();
-                      if (!mounted) return;
-                      if (testResult.error) {
-                        setState(() {
-                          isTesting = false;
-                        });
-                        appdata.settings['webdav'] = oldConfig;
-                        appdata.settings['disableSyncFields'] = oldDisableSync;
-                        appdata.implicitData['webdavAutoSync'] = oldAutoSync;
-                        appdata.writeImplicitData();
-                        appdata.saveData(false);
-                        context.showMessage(message: testResult.errorMessage!);
-                        context.showMessage(message: "Saved Failed".tl);
-                      } else {
-                        appdata.saveData(false);
-                        _dirty = false;
-                        context.showMessage(message: "Saved".tl);
-                        widget.onDone();
-                      }
-                    },
-                    child: Text("Continue".tl),
-                  ),
-                ],
+                ),
+              ],
+            ).padding(
+              EdgeInsets.only(
+                left: context.pageGutter,
+                right: context.pageGutter,
+                top: context.contentIsCompact ? 12 : 16,
+                bottom: context.pageBottomPadding,
               ),
             ),
-          ],
-        ).paddingHorizontal(16),
       ),
     );
     return guardUnsavedPage(body, onLeave: App.rootPop);

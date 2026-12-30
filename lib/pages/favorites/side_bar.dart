@@ -42,7 +42,7 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
       width: double.infinity,
       height: double.infinity,
       decoration: BoxDecoration(
-        color: context.colorScheme.surface,
+        color: context.colorScheme.surfaceContainerLow,
         border: Border(
           right: BorderSide(
             color: context.colorScheme.outlineVariant,

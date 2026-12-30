@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/appdata.dart';
+import 'package:venera/foundation/context.dart';
 import 'package:venera/foundation/home_layout.dart';
 import 'package:venera/foundation/favorites.dart';
 import 'package:venera/utils/translations.dart';
@@ -121,10 +122,13 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
                         index: index,
                         child: Tooltip(
                           message: 'Reorder'.tl,
-                          child: const SizedBox(
+                          child: SizedBox(
                             width: 48,
                             height: 48,
-                            child: Icon(Icons.drag_handle),
+                            child: Icon(
+                              Icons.drag_handle,
+                              color: Theme.of(context).colorScheme.textTertiary,
+                            ),
                           ),
                         ),
                       ),

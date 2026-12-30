@@ -32,7 +32,7 @@ class AboutSettings extends StatelessWidget {
               if (!hasUpdate)
                 const TaskStatusText(
                   taskKey: 'app-update-check',
-                ).paddingHorizontal(16),
+                ).paddingLeft(16),
             ],
           );
         },
@@ -63,9 +63,7 @@ class AboutSettings extends StatelessWidget {
             child: Container(
               width: 112,
               height: 112,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(136),
-              ),
+              decoration: BoxDecoration(borderRadius: AppRadius.xlAll),
               clipBehavior: Clip.antiAlias,
               child: const Image(
                 image: AssetImage('assets/app_icon.png'),
@@ -78,15 +76,17 @@ class AboutSettings extends StatelessWidget {
           child: Column(
             children: [
               const SizedBox(height: 8),
-              Text("V${App.version}", style: const TextStyle(fontSize: 16)),
+              Text("V${App.version}", style: AppText.titleMd),
               Text(
                 'Venera Lean is a free and open-source comic reader.'.tl,
                 textAlign: TextAlign.center,
-                style: ts.secondary(context),
+                style: AppText.bodyMd.copyWith(
+                  color: Theme.of(context).colorScheme.textSecondary,
+                ),
               ),
               const SizedBox(height: 8),
             ],
-          ).paddingHorizontal(24),
+          ),
         ),
       ],
     );

@@ -24,7 +24,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
   @override
   String? get barrierLabel => "menu";
 
-  double get entryHeight => App.isMobile ? 42 : 36;
+  double get entryHeight => 40;
 
   @override
   Widget buildPage(
@@ -42,7 +42,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
       left = size.width - width - 10;
     }
     var top = location.dy;
-    var height = 16 + entryHeight * entries.length;
+    var height = 8 + entryHeight * entries.length;
     if (top + height > size.height - 15) {
       top = size.height - height - 15;
     }
@@ -53,29 +53,30 @@ class _MenuRoute<T> extends PopupRoute<T> {
           top: top,
           child: Container(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4),
-              border: context.brightness == Brightness.dark
-                  ? Border.all(color: context.colorScheme.outlineVariant)
-                  : null,
+              borderRadius: AppRadius.lgAll,
               boxShadow: [
                 BoxShadow(
-                  color: context.colorScheme.shadow.toOpacity(0.2),
-                  blurRadius: 8,
-                  blurStyle: BlurStyle.outer,
+                  color: context.colorScheme.shadow.toOpacity(0.14),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
             child: BlurEffect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: AppRadius.lgAll,
               child: Material(
-                color: context.colorScheme.surface.toOpacity(0.92),
-                borderRadius: BorderRadius.circular(4),
+                color: context.colorScheme.surfaceContainerHigh.toOpacity(0.96),
+                shape: RoundedRectangleBorder(
+                  borderRadius: AppRadius.lgAll,
+                  side: BorderSide(
+                    color: context.colorScheme.outlineVariant,
+                    width: AppStroke.hairline,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Container(
                   width: width,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 6,
-                  ),
+                  padding: const EdgeInsets.all(4),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: entries
@@ -92,8 +93,9 @@ class _MenuRoute<T> extends PopupRoute<T> {
   }
 
   Widget buildEntry(MenuEntry entry, BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return InkWell(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: AppRadius.smAll,
       onTap: () {
         Navigator.of(context).pop();
         entry.onClick();
@@ -101,12 +103,16 @@ class _MenuRoute<T> extends PopupRoute<T> {
       child: SizedBox(
         height: entryHeight,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Row(
             children: [
               if (entry.icon != null)
-                Icon(entry.icon, size: 18, color: entry.color),
-              const SizedBox(width: 12),
+                Icon(
+                  entry.icon,
+                  size: 18,
+                  color: entry.color ?? colors.textSecondary,
+                ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Tooltip(
                   message: entry.text,
@@ -114,7 +120,10 @@ class _MenuRoute<T> extends PopupRoute<T> {
                     entry.text,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: entry.color),
+                    style: AppText.bodyMd.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: entry.color ?? colors.onSurface,
+                    ),
                   ),
                 ),
               ),

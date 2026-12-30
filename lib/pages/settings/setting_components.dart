@@ -86,13 +86,19 @@ class _MultiPagesFilterBodyState extends State<MultiPagesFilterBody> {
                 ? const Duration(milliseconds: 100)
                 : const Duration(milliseconds: 500),
             dragChildBoxDecoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              boxShadow: const [
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: AppRadius.lgAll,
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                width: AppStroke.hairline,
+              ),
+              boxShadow: [
                 BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 5,
-                  offset: Offset(0, 2),
-                  spreadRadius: 2,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.shadow.withValues(alpha: 0.16),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -114,6 +120,10 @@ class _MultiPagesFilterBodyState extends State<MultiPagesFilterBody> {
                   return GridView(
                     controller: controller,
                     physics: physics,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.pageGutter,
+                      vertical: 8,
+                    ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 1,
                       mainAxisExtent: rowExtent,
@@ -127,7 +137,12 @@ class _MultiPagesFilterBodyState extends State<MultiPagesFilterBody> {
         ),
         if (keys.length < widget.pages.length)
           Padding(
-            padding: EdgeInsets.fromLTRB(8, 4, 8, 8 + context.padding.bottom),
+            padding: EdgeInsets.fromLTRB(
+              context.pageGutter,
+              8,
+              context.pageGutter,
+              context.pageBottomPadding,
+            ),
             child: Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -155,11 +170,22 @@ class _MultiPagesFilterBodyState extends State<MultiPagesFilterBody> {
     );
 
     return ListTile(
-      title: Text(widget.pages[key] ?? "(Invalid) $key"),
+      title: Text(
+        widget.pages[key] ?? "(Invalid) $key",
+        style: AppText.labelSm.copyWith(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
       key: Key(key),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
-        children: [removeButton, const Icon(Icons.drag_handle)],
+        children: [
+          removeButton,
+          Icon(
+            Icons.drag_handle,
+            color: Theme.of(context).colorScheme.textTertiary,
+          ),
+        ],
       ),
     );
   }
@@ -283,14 +309,24 @@ class _BlockingWordsPageState extends State<BlockingWordsPage> {
         builder: (context, controller, physics) => ListView.builder(
           controller: controller,
           physics: physics,
-          padding: EdgeInsets.only(bottom: context.padding.bottom),
+          padding: EdgeInsets.fromLTRB(
+            context.pageGutter,
+            8,
+            context.pageGutter,
+            context.pageBottomPadding,
+          ),
           itemCount: words.length,
           itemBuilder: (context, index) {
             return ListTile(
-              title: Text(words[index]),
+              title: Text(
+                words[index],
+                style: AppText.labelSm.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
               trailing: IconButton(
                 tooltip: 'Delete'.tl,
-                icon: const Icon(Icons.close),
+                icon: const Icon(Icons.close, size: 20),
                 onPressed: () {
                   words.removeAt(index);
                   appdata.settings[widget.settingsKey] = words;

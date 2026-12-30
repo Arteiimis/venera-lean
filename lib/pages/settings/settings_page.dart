@@ -15,6 +15,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/app_update.dart';
 import 'package:venera/foundation/app_update_service.dart';
 import 'package:venera/foundation/appdata.dart';
@@ -453,29 +454,62 @@ class _SettingsPageState extends State<SettingsPage> {
     required String? selected,
   }) {
     return Material(
-      color: colors.surface,
+      color: colors.surfaceContainerLow,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: inline
               ? Border(
-                  right: BorderSide(color: colors.outlineVariant, width: 1),
+                  right: BorderSide(
+                    color: colors.outlineVariant,
+                    width: AppStroke.hairline,
+                  ),
                 )
               : null,
         ),
         child: Column(
           children: [
             SizedBox(height: context.padding.top),
-            SizedBox(
-              height: AppLayout.headerHeight,
-              child: AppHeaderContent(
-                leading: Tooltip(
-                  message: "Back".tl,
-                  child: IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: _handleMasterBack,
+            DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: colors.outlineVariant,
+                    width: AppStroke.hairline,
                   ),
                 ),
-                title: Text("Settings".tl),
+              ),
+              child: SizedBox(
+                height: AppLayout.headerHeight,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    BlurEffect(
+                      blur: 15,
+                      child: Material(
+                        color: colors.surface.toOpacity(0.88),
+                        elevation: 0,
+                      ),
+                    ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: IconTheme.merge(
+                        data: const IconThemeData(size: 20),
+                        child: AppHeaderContent(
+                          leading: Tooltip(
+                            message: "Back".tl,
+                            child: IconButton(
+                              icon: const Icon(Icons.arrow_back),
+                              onPressed: _handleMasterBack,
+                            ),
+                          ),
+                          title: Text("Settings".tl),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 4),
@@ -496,6 +530,13 @@ class _SettingsPageState extends State<SettingsPage> {
         ? _inlineSearchController
         : _compactSearchController;
     final focusNode = inline ? _inlineSearchFocus : _compactSearchFocus;
+    final border = OutlineInputBorder(
+      borderRadius: AppRadius.fullAll,
+      borderSide: BorderSide(
+        color: colors.outlineVariant,
+        width: AppStroke.hairline,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
       child: TextField(
@@ -504,7 +545,7 @@ class _SettingsPageState extends State<SettingsPage> {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: 'Search settings'.tl,
-          prefixIcon: const Icon(Icons.search, size: 20),
+          prefixIcon: Icon(Icons.search, size: 20, color: colors.textTertiary),
           suffixIcon: _searchQuery.isEmpty
               ? null
               : IconButton(
@@ -513,7 +554,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   onPressed: _clearSearch,
                 ),
           isDense: true,
-          border: const OutlineInputBorder(),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: OutlineInputBorder(
+            borderRadius: AppRadius.fullAll,
+            borderSide: BorderSide(color: colors.primary, width: 1.4),
+          ),
           contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
         onChanged: (value) => _setSearchQuery(value, inline: inline),
@@ -555,49 +601,102 @@ class _SettingsPageState extends State<SettingsPage> {
     final hasMore = results.length < allResults.length;
     return SmoothScrollProvider(
       key: ValueKey('settings-search-${_searchQuery.trim().toLowerCase()}'),
-      builder: (context, controller, physics) => ListView.builder(
+      builder: (context, controller, physics) => ListView(
         controller: controller,
         physics: physics,
-        padding: EdgeInsets.only(bottom: context.padding.bottom),
-        itemCount: results.length + (hasMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index == results.length) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: EdgeInsets.fromLTRB(
+          context.pageGutter,
+          8,
+          context.pageGutter,
+          context.pageBottomPadding + context.padding.bottom,
+        ),
+        children: [
+          PaperCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var index = 0; index < results.length; index++) ...[
+                  if (index > 0)
+                    Divider(
+                      height: AppStroke.rule,
+                      thickness: AppStroke.rule,
+                      color: colors.outlineVariant,
+                    ),
+                  _buildSearchResultRow(context, results[index]),
+                ],
+              ],
+            ),
+          ),
+          if (hasMore)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Center(
                 child: TextButton(
                   onPressed: () => setState(() => _showAllSearchResults = true),
                   child: Text('Show all'.tl),
                 ),
               ),
-            );
-          }
-          final result = results[index];
-          final entry = result.entry;
-          final value = entry.currentValueLabel(
-            readerScoped: result.category.id == 'reading',
-          );
-          final breadcrumb =
-              '${result.category.titleKey.tl} › ${result.section.titleKey.tl}';
-          final scope = result.category.id == 'reading'
-              ? (appdata.settings.isDeviceSpecificSettingsEnabled()
-                    ? 'This device'.tl
-                    : 'Global'.tl)
-              : null;
-          final details = [breadcrumb, ?value, ?scope].join(' · ');
-          return ListTile(
-            key: ValueKey('settings-search-${entry.id}'),
-            leading: Icon(result.category.icon),
-            title: Text(entry.titleKey.tl, maxLines: 2),
-            subtitle: Text(
-              details,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _openSearchResult(result),
-          );
-        },
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchResultRow(
+    BuildContext context,
+    SettingsSearchResult result,
+  ) {
+    final entry = result.entry;
+    final value = entry.currentValueLabel(
+      readerScoped: result.category.id == 'reading',
+    );
+    final breadcrumb =
+        '${result.category.titleKey.tl} › ${result.section.titleKey.tl}';
+    final scope = result.category.id == 'reading'
+        ? (appdata.settings.isDeviceSpecificSettingsEnabled()
+              ? 'This device'.tl
+              : 'Global'.tl)
+        : null;
+    final details = [breadcrumb, ?value, ?scope].join(' · ');
+    return InkWell(
+      key: ValueKey('settings-search-${entry.id}'),
+      onTap: () => _openSearchResult(result),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Icon(result.category.icon, size: 20, color: colors.textSecondary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.titleKey.tl,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.labelSm.copyWith(color: colors.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      details,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(Icons.chevron_right, size: 20, color: colors.textTertiary),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -607,7 +706,7 @@ class _SettingsPageState extends State<SettingsPage> {
     required bool inline,
     required String? selected,
   }) {
-    Widget buildItem(SettingsCategorySpec category) {
+    Widget buildItem(SettingsCategorySpec category, {required bool isLast}) {
       final bool isSelected = category.id == selected;
 
       Widget content = AnimatedContainer(
@@ -616,48 +715,72 @@ class _SettingsPageState extends State<SettingsPage> {
         curve: AppMotion.microCurve,
         width: double.infinity,
         height: AppLayout.navRowHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: isSelected ? colors.primaryContainer.toOpacity(0.36) : null,
-          border: Border(
-            left: BorderSide(
-              color: isSelected ? colors.primary : Colors.transparent,
-              width: 3,
-            ),
-          ),
+          color: isSelected ? colors.primaryContainer : null,
+          borderRadius: AppRadius.lgAll,
         ),
-        child: Row(
+        child: Stack(
           children: [
-            Icon(category.icon, size: 22),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                category.titleKey.tl,
-                style: ts.s16.copyWith(
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            if (isSelected)
+              Positioned(
+                left: 0,
+                top: (AppLayout.navRowHeight - 20) / 2,
+                child: Container(
+                  width: 2,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              ),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      category.icon,
+                      size: 20,
+                      color: isSelected ? colors.primary : colors.textSecondary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        category.titleKey.tl,
+                        style: AppText.labelSm.copyWith(
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: isSelected
+                              ? colors.primary
+                              : colors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            if (isSelected) const Icon(Icons.chevron_right),
           ],
         ),
       );
 
-      return Padding(
-        padding: inline
-            ? const EdgeInsets.symmetric(horizontal: 8)
-            : EdgeInsets.zero,
-        child: Semantics(
-          selected: isSelected,
-          button: true,
-          child: InkWell(
-            onTap: () => _selectCategory(category.id),
-            child: content,
-          ),
+      Widget item = Semantics(
+        selected: isSelected,
+        button: true,
+        child: InkWell(
+          onTap: () => _selectCategory(category.id),
+          borderRadius: AppRadius.lgAll,
+          child: content,
         ),
-      ).paddingVertical(2);
+      );
+      if (!isLast) {
+        item = Padding(padding: const EdgeInsets.only(bottom: 2), child: item);
+      }
+      return item;
     }
 
     return SmoothScrollProvider(
@@ -665,10 +788,12 @@ class _SettingsPageState extends State<SettingsPage> {
       builder: (context, controller, physics) => ListView.builder(
         controller: controller,
         physics: physics,
-        padding: EdgeInsets.only(bottom: context.padding.bottom),
+        padding: EdgeInsets.fromLTRB(12, 8, 12, 24 + context.padding.bottom),
         itemCount: SettingsRegistry.categories.length,
-        itemBuilder: (context, index) =>
-            buildItem(SettingsRegistry.categories[index]),
+        itemBuilder: (context, index) => buildItem(
+          SettingsRegistry.categories[index],
+          isLast: index == SettingsRegistry.categories.length - 1,
+        ),
       ),
     );
   }

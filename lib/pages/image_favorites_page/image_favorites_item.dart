@@ -139,17 +139,9 @@ class _ImageFavoritesItemState extends State<_ImageFavoritesItem> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return PaperCard(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          width: 0.6,
-        ),
-        borderRadius: BorderRadius.circular(8),
-      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
         onSecondaryTapDown: onSecondaryTap,
         onLongPress: onLongPress,
         onTap: () {

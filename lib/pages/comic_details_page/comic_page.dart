@@ -883,14 +883,14 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final active = isActive ?? false;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       decoration: BoxDecoration(
+        color: active
+            ? context.colorScheme.primaryContainer
+            : context.colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: context.colorScheme.outlineVariant,
-          width: 0.6,
-        ),
       ),
       child: InkWell(
         onTap: () {

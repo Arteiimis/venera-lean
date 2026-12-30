@@ -593,13 +593,8 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
       duration: reduceMotion ? Duration.zero : AppMotion.microDuration,
       curve: AppMotion.microCurve,
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHigh,
+        color: expanded ? colors.primaryContainer : colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: expanded
-              ? colors.primary.withValues(alpha: 0.45)
-              : colors.outlineVariant.withValues(alpha: 0.55),
-        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(

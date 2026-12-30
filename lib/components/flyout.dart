@@ -201,19 +201,21 @@ class FlyoutContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return IntrinsicWidth(
       child: BlurEffect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadius.xlAll,
         child: Material(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: AppRadius.xlAll,
           type: MaterialType.card,
-          color: context.colorScheme.surface.toOpacity(0.82),
+          color: context.colorScheme.surfaceContainerHigh.toOpacity(0.96),
+          surfaceTintColor: Colors.transparent,
           child: Container(
             constraints: const BoxConstraints(minWidth: minFlyoutWidth),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: context.brightness == ui.Brightness.dark
-                  ? Border.all(color: context.colorScheme.outlineVariant)
-                  : null,
+              borderRadius: AppRadius.xlAll,
+              border: Border.all(
+                color: context.colorScheme.outlineVariant,
+                width: AppStroke.hairline,
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -221,9 +223,8 @@ class FlyoutContent extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                  style: AppText.titleMd.copyWith(
+                    color: context.colorScheme.onSurface,
                   ),
                 ),
                 ?content,

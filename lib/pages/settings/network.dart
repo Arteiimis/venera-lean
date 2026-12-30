@@ -191,6 +191,12 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
         builder: (context, controller, physics) => SingleChildScrollView(
           controller: controller,
           physics: physics,
+          padding: EdgeInsets.only(
+            left: context.pageGutter,
+            right: context.pageGutter,
+            top: context.contentIsCompact ? 12 : 16,
+            bottom: context.pageBottomPadding,
+          ),
           child: RadioGroup<String>(
             groupValue: type,
             onChanged: (v) {
@@ -206,14 +212,20 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
             child: Column(
               children: [
                 RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
                   title: Text('Direct'.tl),
                   value: 'direct',
                 ),
                 RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
                   title: Text('System'.tl),
                   value: 'system',
                 ),
-                RadioListTile(title: Text('Manual'.tl), value: 'manual'),
+                RadioListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Manual'.tl),
+                  value: 'manual',
+                ),
                 if (type == 'manual') buildManualProxy(),
               ],
             ),
@@ -310,7 +322,7 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
           ),
         ],
       ),
-    ).paddingHorizontal(16).paddingTop(16);
+    ).paddingTop(8);
   }
 }
 
@@ -373,24 +385,28 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
         builder: (context, controller, physics) => SingleChildScrollView(
           controller: controller,
           physics: physics,
+          padding: EdgeInsets.only(
+            left: context.pageGutter,
+            right: context.pageGutter,
+            top: context.contentIsCompact ? 12 : 16,
+            bottom: context.pageBottomPadding,
+          ),
           child: Column(
             children: [
-              SettingsSwitchTile(
-                title: 'Enable DNS Overrides'.tl,
-                binding: const SettingBinding(key: 'enableDnsOverrides'),
+              SettingsGroupCard(
+                children: [
+                  SettingsSwitchTile(
+                    title: 'Enable DNS Overrides'.tl,
+                    binding: const SettingBinding(key: 'enableDnsOverrides'),
+                  ),
+                  SettingsSwitchTile(
+                    title: 'Server Name Indication'.tl,
+                    binding: const SettingBinding(key: 'sni'),
+                  ),
+                ],
               ),
-              SettingsSwitchTile(
-                title: 'Server Name Indication'.tl,
-                binding: const SettingBinding(key: 'sni'),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                height: 1,
-                margin: EdgeInsets.symmetric(horizontal: 8),
-                color: context.colorScheme.outlineVariant,
-              ),
+              const SizedBox(height: 16),
               for (var i = 0; i < overrides.length; i++) buildOverride(i),
-              const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: () {
                   setState(() {
@@ -416,12 +432,13 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
     return Container(
       key: ValueKey(index),
       constraints: const BoxConstraints(minHeight: 48),
-      margin: EdgeInsets.symmetric(horizontal: 8),
+      margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: context.colorScheme.outlineVariant),
-          left: BorderSide(color: context.colorScheme.outlineVariant),
-          right: BorderSide(color: context.colorScheme.outlineVariant),
+        color: context.colorScheme.surfaceContainerLow,
+        borderRadius: AppRadius.lgAll,
+        border: Border.all(
+          color: context.colorScheme.outlineVariant,
+          width: AppStroke.hairline,
         ),
       ),
       child: Row(
@@ -430,6 +447,7 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
             child: TextField(
               decoration: InputDecoration(
                 border: InputBorder.none,
+                filled: false,
                 hintText: 'Domain'.tl,
               ),
               controller: entry.$1,
@@ -441,6 +459,7 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
             child: TextField(
               decoration: InputDecoration(
                 border: InputBorder.none,
+                filled: false,
                 hintText: 'IP'.tl,
               ),
               controller: entry.$2,

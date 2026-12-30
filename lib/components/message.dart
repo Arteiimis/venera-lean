@@ -103,8 +103,9 @@ class _ToastOverlayState extends State<_ToastOverlay>
             ).animate(_curve),
             child: Material(
               color: Theme.of(context).colorScheme.inverseSurface,
-              borderRadius: BorderRadius.circular(8),
-              elevation: 2,
+              borderRadius: AppRadius.lgAll,
+              elevation: 3,
+              surfaceTintColor: Colors.transparent,
               textStyle: ts.withColor(
                 Theme.of(context).colorScheme.onInverseSurface,
               ),
@@ -115,7 +116,7 @@ class _ToastOverlayState extends State<_ToastOverlay>
                 child: IntrinsicWidth(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      vertical: 6,
+                      vertical: 12,
                       horizontal: 16,
                     ),
                     constraints: BoxConstraints(
@@ -124,12 +125,12 @@ class _ToastOverlayState extends State<_ToastOverlay>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (widget.icon != null) widget.icon!.paddingRight(8),
+                        if (widget.icon != null) widget.icon!.paddingRight(10),
                         Expanded(
                           child: Text(
                             widget.message,
                             style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
                             maxLines: 3,
@@ -137,7 +138,18 @@ class _ToastOverlayState extends State<_ToastOverlay>
                           ),
                         ),
                         if (widget.trailing != null)
-                          widget.trailing!.paddingLeft(8),
+                          TextButtonTheme(
+                            data: TextButtonThemeData(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(0, 28),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                            ),
+                            child: widget.trailing!.paddingLeft(10),
+                          ),
                       ],
                     ),
                   ),
@@ -438,7 +450,7 @@ LoadingDialogController showLoadingDialog(
               valueListenable: controller.progressListenable,
               builder: (context, progress, _) => LinearProgressIndicator(
                 value: progress,
-                backgroundColor: context.colorScheme.surfaceContainer,
+                backgroundColor: context.colorScheme.surfaceContainerHighest,
               ).paddingHorizontal(16).paddingVertical(16),
             ),
           ],
@@ -555,16 +567,12 @@ class ContentDialog extends StatelessWidget {
       );
     }
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: context.brightness == Brightness.dark
-            ? BorderSide(color: context.colorScheme.outlineVariant)
-            : BorderSide.none,
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
       insetPadding: inset,
-      elevation: 2,
+      elevation: 3,
       shadowColor: context.colorScheme.shadow,
-      backgroundColor: context.colorScheme.surface,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: context.colorScheme.surfaceContainerHigh,
       child: card,
     );
   }

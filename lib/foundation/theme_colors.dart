@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/app_page_route.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/context.dart';
 import 'package:venera/foundation/motion.dart';
 
@@ -87,17 +88,23 @@ ThemeData buildAppTheme(
   final cached = _themeCache[key];
   if (cached != null) return cached;
   _themeBuildCount++;
-  final theme = ThemeData(
-    colorScheme: SeedColorScheme.fromSeeds(
+  final scheme = _paperScheme(
+    SeedColorScheme.fromSeeds(
       primaryKey: primary,
       secondaryKey: secondary,
       tertiaryKey: tertiary,
       brightness: brightness,
       tones: FlexTones.vividBackground(brightness),
     ),
+    brightness,
+  );
+  final theme = ThemeData(
+    colorScheme: scheme,
+    scaffoldBackgroundColor: scheme.surface,
+    canvasColor: scheme.surface,
+    cardColor: scheme.surfaceContainerLow,
     fontFamily: key.fontFamily,
     fontFamilyFallback: key.fontFamilyFallback,
-    tooltipTheme: const TooltipThemeData(waitDuration: AppMotion.tooltipWait),
     // Fallback for routes created outside AppPageRoute; AppPageRoute uses the
     // same builder directly.
     pageTransitionsTheme: const PageTransitionsTheme(
@@ -111,15 +118,217 @@ ThemeData buildAppTheme(
       },
     ),
   );
+  final buttonText = theme.textTheme.labelLarge?.copyWith(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+  );
   final result = theme.copyWith(
     listTileTheme: ListTileThemeData(
       subtitleTextStyle: theme.textTheme.bodyMedium?.copyWith(
-        color: theme.colorScheme.textSecondary,
+        color: scheme.textSecondary,
+      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+    ),
+    dividerTheme: DividerThemeData(
+      color: scheme.outlineVariant,
+      thickness: AppStroke.rule,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        elevation: 0,
+        textStyle: buttonText,
       ),
     ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        side: BorderSide(color: scheme.outlineVariant, width: 0.8),
+        textStyle: buttonText,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(48, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        textStyle: buttonText,
+      ),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        shape: const StadiumBorder(),
+        minimumSize: const Size(64, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        elevation: 1,
+        textStyle: buttonText,
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        shape: const CircleBorder(),
+        foregroundColor: scheme.onSurface,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      elevation: 3,
+      shadowColor: Colors.black,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
+      titleTextStyle: theme.textTheme.headlineSmall?.copyWith(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface,
+      ),
+      contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
+        fontSize: 14,
+        height: 20 / 14,
+        color: scheme.textSecondary,
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: scheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      elevation: 3,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+      textStyle: theme.textTheme.titleMedium?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurface,
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: scheme.inverseSurface,
+      elevation: 2,
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+      contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
+        color: scheme.onInverseSurface,
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+      actionTextColor: scheme.primary,
+    ),
+    sliderTheme: SliderThemeData(
+      trackHeight: 3,
+      activeTrackColor: scheme.primary,
+      inactiveTrackColor: scheme.surfaceContainerHighest,
+      thumbColor: scheme.primary,
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return scheme.onSurface.withValues(alpha: 0.38);
+        }
+        return states.contains(WidgetState.selected)
+            ? scheme.onPrimary
+            : scheme.surfaceContainerLowest;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return scheme.surfaceContainerHighest;
+        }
+        return states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.surfaceContainerHighest;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? Colors.transparent
+            : scheme.outlineVariant,
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
+      side: BorderSide(color: scheme.outlineVariant, width: 0.6),
+      backgroundColor: scheme.surfaceContainer,
+      selectedColor: scheme.primaryContainer,
+      labelStyle: theme.textTheme.labelLarge?.copyWith(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: scheme.primary,
+      linearTrackColor: scheme.surfaceContainerHighest,
+      circularTrackColor: Colors.transparent,
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thickness: const WidgetStatePropertyAll(6),
+      radius: const Radius.circular(3),
+      thumbColor: WidgetStatePropertyAll(scheme.outlineVariant),
+      crossAxisMargin: 2,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      border: OutlineInputBorder(
+        borderRadius: AppRadius.lgAll,
+        borderSide: BorderSide(color: scheme.outlineVariant, width: 0.8),
+      ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      waitDuration: AppMotion.tooltipWait,
+      decoration: BoxDecoration(
+        color: scheme.inverseSurface,
+        borderRadius: AppRadius.smAll,
+      ),
+      textStyle: theme.textTheme.bodySmall?.copyWith(
+        color: scheme.onInverseSurface,
+      ),
+    ),
+    iconTheme: IconThemeData(color: scheme.onSurface, size: 24),
   );
   _themeCache[key] = result;
   return result;
+}
+
+ColorScheme _paperScheme(ColorScheme base, Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final surface = dark ? PaperPalette.darkSurface : PaperPalette.lightSurface;
+  final onSurface = dark
+      ? PaperPalette.darkOnSurface
+      : PaperPalette.lightOnSurface;
+  return base.copyWith(
+    surface: surface,
+    surfaceContainerLowest: dark
+        ? PaperPalette.darkSurfaceLowest
+        : PaperPalette.lightSurfaceLowest,
+    surfaceContainerLow: dark
+        ? PaperPalette.darkSurfaceLow
+        : PaperPalette.lightSurfaceLow,
+    surfaceContainer: dark
+        ? PaperPalette.darkSurfaceContainer
+        : PaperPalette.lightSurfaceContainer,
+    surfaceContainerHigh: dark
+        ? PaperPalette.darkSurfaceHigh
+        : PaperPalette.lightSurfaceHigh,
+    surfaceContainerHighest: dark
+        ? PaperPalette.darkSurfaceHighest
+        : PaperPalette.lightSurfaceHighest,
+    onSurface: onSurface,
+    onSurfaceVariant: dark
+        ? PaperPalette.darkOnSurfaceVariant
+        : PaperPalette.lightOnSurfaceVariant,
+    outline: dark ? PaperPalette.darkOutline : PaperPalette.lightOutline,
+    outlineVariant: dark
+        ? PaperPalette.darkOutlineVariant
+        : PaperPalette.lightOutlineVariant,
+    primaryContainer: Color.alphaBlend(
+      base.primary.withValues(alpha: dark ? 0.20 : 0.14),
+      surface,
+    ),
+    onPrimaryContainer: base.primary,
+    inverseSurface: onSurface,
+    onInverseSurface: surface,
+    error: dark ? PaperPalette.darkDanger : PaperPalette.lightDanger,
+    errorContainer: dark
+        ? PaperPalette.darkDangerContainer
+        : PaperPalette.lightDangerContainer,
+    onErrorContainer: dark ? PaperPalette.darkDanger : PaperPalette.lightDanger,
+  );
 }
 
 class _ThemeCacheKey {

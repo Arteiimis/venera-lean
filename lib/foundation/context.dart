@@ -68,9 +68,9 @@ extension Navigation on BuildContext {
 /// would render brighter than its own title. Every level is therefore derived
 /// from `onSurface`, which keeps the order strict in both brightnesses.
 extension TextPalette on ColorScheme {
-  Color get textSecondary => onSurface.withValues(alpha: 0.7);
+  Color get textSecondary => onSurface.withValues(alpha: 0.72);
 
-  Color get textTertiary => onSurface.withValues(alpha: 0.5);
+  Color get textTertiary => onSurface.withValues(alpha: 0.58);
 }
 
 extension TextHierarchy on TextStyle {

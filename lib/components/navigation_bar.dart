@@ -512,7 +512,7 @@ class NaviPaneState extends State<NaviPane> {
           media.viewPadding.bottom,
         );
         return Material(
-          color: colorScheme.surface,
+          color: colorScheme.surfaceContainerLow,
           child: ValueListenableBuilder<int>(
             valueListenable: _pageIndex,
             builder: (context, page, _) => Stack(

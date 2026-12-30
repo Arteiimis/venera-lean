@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/utils/translations.dart';
 
@@ -306,35 +307,35 @@ class _SettingsSectionState extends State<SettingsSection> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final interactive = widget.collapsible;
-    final header = Semantics(
-      button: interactive,
-      child: InkWell(
-        onTap: interactive ? _toggle : null,
-        child: Container(
-          padding: const EdgeInsets.only(
-            left: AppLayout.settingsSectionGutter,
-            right: 12,
-            top: 16,
-            bottom: 8,
-          ),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: colors.onSurface.withValues(alpha: 0.1),
-              ),
-            ),
-          ),
+    final header = Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: interactive,
+        child: InkWell(
+          onTap: interactive ? _toggle : null,
           child: Row(
             children: [
               if (widget.icon != null) ...[
-                Icon(widget.icon, size: 24),
+                Icon(widget.icon, size: 20, color: colors.textSecondary),
                 const SizedBox(width: 8),
               ],
-              Expanded(child: Text(widget.title, style: ts.s18)),
+              Expanded(
+                child: Text(
+                  widget.title,
+                  style: AppText.headline.copyWith(
+                    fontSize: 18,
+                    height: 24 / 18,
+                    letterSpacing: 0,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
               if (interactive)
                 Icon(
                   _expanded ? Icons.expand_less : Icons.expand_more,
-                  size: 22,
+                  size: 20,
+                  color: colors.textSecondary,
                 ),
             ],
           ),
@@ -343,15 +344,53 @@ class _SettingsSectionState extends State<SettingsSection> {
     );
     final showChildren = !widget.collapsible || _expanded;
     return SliverToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showHeader) header,
+            SettingsAnimatedVisibility(
+              visible: showChildren,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.children.isNotEmpty) ...[
+                    if (widget.showHeader) const SizedBox(height: 8),
+                    SettingsGroupCard(children: widget.children),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SettingsGroupCard extends StatelessWidget {
+  const SettingsGroupCard({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return PaperCard(
+      child: Stack(
         children: [
-          if (widget.showHeader) header,
-          SettingsAnimatedVisibility(
-            visible: showChildren,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [...widget.children, const SizedBox(height: 4)],
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: AppStroke.rule,
+            child: IgnorePointer(
+              child: ColoredBox(color: colors.surfaceContainerLow),
             ),
           ),
         ],
@@ -366,36 +405,276 @@ class _SettingTitleRow extends StatelessWidget {
     this.help,
     this.showReset = false,
     this.onReset,
+    this.enabled = true,
   });
 
   final String title;
   final String? help;
   final bool showReset;
   final VoidCallback? onReset;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final titleColor = enabled
+        ? colors.onSurface
+        : colors.onSurface.withValues(alpha: 0.38);
+    final actionColor = enabled
+        ? colors.textSecondary
+        : colors.textSecondary.withValues(alpha: 0.4);
     return Row(
       children: [
-        Expanded(child: Text(title)),
+        Expanded(
+          child: Text(
+            title,
+            style: AppText.labelSm.copyWith(color: titleColor),
+          ),
+        ),
         if (help != null)
-          IconButton(
-            icon: const Icon(Icons.help_outline, size: 18),
-            tooltip: 'Help'.tl,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: () => showSettingHelpDialog(context, help!),
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: IconButton(
+              icon: const Icon(Icons.help_outline, size: 18),
+              tooltip: 'Help'.tl,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+              color: actionColor,
+              onPressed: enabled
+                  ? () => showSettingHelpDialog(context, help!)
+                  : null,
+            ),
           ),
         if (showReset)
-          IconButton(
-            icon: const Icon(Icons.restore, size: 18),
-            tooltip: 'Reset to default'.tl,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: onReset,
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: IconButton(
+              icon: const Icon(Icons.restore, size: 18),
+              tooltip: 'Reset to default'.tl,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+              color: actionColor,
+              onPressed: enabled ? onReset : null,
+            ),
           ),
       ],
     );
+  }
+}
+
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({
+    required this.title,
+    this.subtitle,
+    this.subtitleWidget,
+    this.icon,
+    this.trailing,
+    this.below,
+    this.onTap,
+    this.enabled = true,
+    this.help,
+    this.showReset = false,
+    this.onReset,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? subtitleWidget;
+  final IconData? icon;
+  final Widget? trailing;
+  final Widget? below;
+  final VoidCallback? onTap;
+  final bool enabled;
+  final String? help;
+  final bool showReset;
+  final VoidCallback? onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final secondary = enabled
+        ? colors.textSecondary
+        : colors.textSecondary.withValues(alpha: 0.4);
+    Widget? sub = subtitleWidget;
+    if (subtitle != null) {
+      sub = Text(subtitle!, style: AppText.caption.copyWith(color: secondary));
+    } else if (sub != null) {
+      sub = DefaultTextStyle(
+        style: AppText.caption.copyWith(color: secondary),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        child: sub,
+      );
+    }
+    Widget content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final trailingMax = (constraints.maxWidth - 12 - 80).clamp(
+              0.0,
+              double.infinity,
+            );
+            return Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 20, color: secondary),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _SettingTitleRow(
+                        title: title,
+                        help: help,
+                        showReset: showReset,
+                        onReset: onReset,
+                        enabled: enabled,
+                      ),
+                      if (sub != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: sub,
+                        ),
+                      if (below != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: below,
+                        ),
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: trailingMax),
+                    child: trailing!,
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    content = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: colors.outlineVariant,
+            width: AppStroke.rule,
+          ),
+        ),
+      ),
+      child: content,
+    );
+    if (onTap != null) {
+      content = InkWell(onTap: onTap, child: content);
+    }
+    return content;
+  }
+}
+
+TextStyle _settingValueStyle(BuildContext context, {bool enabled = true}) {
+  final colors = Theme.of(context).colorScheme;
+  return AppText.bodySm.copyWith(
+    fontWeight: FontWeight.w500,
+    color: enabled
+        ? colors.textSecondary
+        : colors.textSecondary.withValues(alpha: 0.4),
+  );
+}
+
+Widget _settingChevron(BuildContext context, {bool enabled = true}) {
+  final colors = Theme.of(context).colorScheme;
+  return Icon(
+    Icons.chevron_right,
+    size: 20,
+    color: enabled
+        ? colors.textTertiary
+        : colors.textTertiary.withValues(alpha: 0.4),
+  );
+}
+
+class _CompactSwitch extends StatelessWidget {
+  const _CompactSwitch({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 44,
+      height: 24,
+      child: OverflowBox(
+        minWidth: 52,
+        maxWidth: 52,
+        minHeight: 40,
+        maxHeight: 40,
+        child: Transform.scale(
+          scale: 0.75,
+          child: Switch(
+            value: value,
+            onChanged: onChanged,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: EdgeInsets.zero,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingSliderThumbShape extends SliderComponentShape {
+  const _RingSliderThumbShape({required this.ringColor});
+
+  static const double radius = 8;
+  static const double ringWidth = 2;
+  final Color ringColor;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      Size.fromRadius(radius + ringWidth / 2);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final color =
+        ColorTween(
+          begin: sliderTheme.disabledThumbColor,
+          end: sliderTheme.thumbColor,
+        ).evaluate(enableAnimation) ??
+        sliderTheme.thumbColor ??
+        ringColor;
+    final canvas = context.canvas;
+    canvas.drawCircle(
+      center,
+      radius + ringWidth / 2,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = ringWidth
+        ..color = ringColor,
+    );
+    canvas.drawCircle(center, radius, Paint()..color = color);
   }
 }
 
@@ -484,11 +763,12 @@ PopupMenuItem<Object?> _settingMenuOption({
 }) {
   return PopupMenuItem<Object?>(
     value: value,
-    height: 48,
+    height: 40,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
     child: Row(
       children: [
         SizedBox(
-          width: 24,
+          width: 18,
           child: selected
               ? Icon(
                   Icons.check,
@@ -497,7 +777,7 @@ PopupMenuItem<Object?> _settingMenuOption({
                 )
               : null,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Expanded(child: Text(label)),
       ],
     ),
@@ -551,21 +831,19 @@ class SettingsSwitchTile extends StatelessWidget {
     VoidCallback? reset,
   ) {
     final support = _settingSupportText(subtitle, enabled, disabledReason);
-    return ListTile(
+    return _SettingRow(
+      title: title,
+      help: help,
+      showReset: showReset && modified,
+      onReset: reset,
+      icon: icon,
       enabled: enabled,
-      leading: icon == null ? null : Icon(icon),
-      title: _SettingTitleRow(
-        title: title,
-        help: help,
-        showReset: showReset && modified,
-        onReset: reset,
-      ),
-      subtitle: support == null ? null : Text(support),
-      trailing: Switch(
+      subtitle: support,
+      onTap: enabled ? () => _toggle(!current) : null,
+      trailing: _CompactSwitch(
         value: current,
         onChanged: enabled ? (next) => _toggle(next) : null,
       ),
-      onTap: enabled ? () => _toggle(!current) : null,
     );
   }
 
@@ -649,54 +927,53 @@ class SettingsSelectTile extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final inline = constraints.maxWidth >= AppLayout.settingSelectInlineMin;
-        final tile = ListTile(
-          enabled: enabled,
-          leading: icon == null ? null : Icon(icon),
-          title: _SettingTitleRow(
-            title: title,
-            help: help,
-            showReset: showReset && modified,
-            onReset: reset,
-          ),
-          subtitle: inline
-              ? (support == null ? null : Text(support))
-              : Text(
-                  support == null ? currentLabel : '$currentLabel · $support',
-                ),
-          trailing: inline
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 240),
-                      child: Text(
-                        currentLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right),
-                  ],
-                )
-              : const Icon(Icons.chevron_right),
-          onTap: null,
-        );
+        final chevron = _settingChevron(context, enabled: enabled);
         return Semantics(
           button: true,
           enabled: enabled,
           value: currentLabel,
           child: Builder(
-            builder: (context) {
-              return InkWell(
+            builder: (rowContext) {
+              return _SettingRow(
+                title: title,
+                help: help,
+                showReset: showReset && modified,
+                onReset: reset,
+                icon: icon,
+                enabled: enabled,
+                subtitle: inline
+                    ? support
+                    : (support == null
+                          ? currentLabel
+                          : '$currentLabel · $support'),
+                trailing: inline
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 240),
+                            child: Text(
+                              currentLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _settingValueStyle(
+                                context,
+                                enabled: enabled,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          chevron,
+                        ],
+                      )
+                    : chevron,
                 onTap: enabled
                     ? () {
-                        final box = context.findRenderObject() as RenderBox;
+                        final box = rowContext.findRenderObject() as RenderBox;
                         final offset = box.localToGlobal(Offset.zero);
                         _choose(context, current, offset & box.size);
                       }
                     : null,
-                child: tile,
               );
             },
           ),
@@ -781,40 +1058,69 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
           widget.enabled,
           widget.disabledReason,
         );
-        return ListTile(
-          enabled: widget.enabled,
-          leading: widget.icon == null ? null : Icon(widget.icon),
-          title: _SettingTitleRow(
-            title: widget.title,
-            help: widget.help,
-            showReset: widget.showReset && widget.binding.isModified,
-            onReset: widget.binding.reset,
+        final colors = Theme.of(context).colorScheme;
+        final slider = SliderTheme(
+          data: Theme.of(context).sliderTheme.copyWith(
+            trackHeight: 4,
+            activeTrackColor: colors.primary,
+            inactiveTrackColor: colors.surfaceContainerHighest,
+            thumbColor: colors.primary,
+            overlayColor: colors.primary.withValues(alpha: 0.12),
+            trackShape: const RoundedRectSliderTrackShape(),
+            tickMarkShape: SliderTickMarkShape.noTickMark,
+            thumbShape: _RingSliderThumbShape(
+              ringColor: colors.surfaceContainerLow,
+            ),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
           ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Slider(
+            value: value,
+            onChanged: widget.enabled
+                ? (next) {
+                    setState(() => _draft = next);
+                  }
+                : null,
+            onChangeEnd: widget.enabled
+                ? (next) {
+                    setState(() => _draft = null);
+                    _commit(next);
+                  }
+                : null,
+            divisions: ((widget.max - widget.min) / widget.interval).toInt(),
+            min: widget.min,
+            max: widget.max,
+          ),
+        );
+        final valueText = Text(
+          _format(value),
+          style: _settingValueStyle(context, enabled: widget.enabled),
+        );
+        Widget control({required bool inline}) {
+          final row = Row(
             children: [
-              if (support != null) Text(support),
-              Slider(
-                value: value,
-                onChanged: widget.enabled
-                    ? (next) {
-                        setState(() => _draft = next);
-                      }
-                    : null,
-                onChangeEnd: widget.enabled
-                    ? (next) {
-                        setState(() => _draft = null);
-                        _commit(next);
-                      }
-                    : null,
-                divisions: ((widget.max - widget.min) / widget.interval)
-                    .toInt(),
-                min: widget.min,
-                max: widget.max,
-              ),
+              Expanded(child: slider),
+              const SizedBox(width: 12),
+              valueText,
             ],
-          ),
-          trailing: Text(_format(value), style: ts.s12),
+          );
+          return inline ? SizedBox(width: 260, child: row) : row;
+        }
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final inline = constraints.maxWidth >= 520;
+            return _SettingRow(
+              title: widget.title,
+              help: widget.help,
+              showReset: widget.showReset && widget.binding.isModified,
+              onReset: widget.binding.reset,
+              icon: widget.icon,
+              enabled: widget.enabled,
+              subtitle: support,
+              trailing: inline ? control(inline: true) : null,
+              below: inline ? null : control(inline: false),
+            );
+          },
         );
       },
     );
@@ -872,10 +1178,11 @@ class SettingsNumberTile extends StatelessWidget {
             label: format(value),
           ),
         const PopupMenuDivider(),
-        PopupMenuItem<Object?>(
+        _settingMenuOption(
+          context: context,
           value: _customValue,
-          height: 48,
-          child: Text('Custom…'.tl),
+          selected: false,
+          label: 'Custom…'.tl,
         ),
       ],
     );
@@ -919,34 +1226,33 @@ class SettingsNumberTile extends StatelessWidget {
           enabled: enabled,
           value: format(current),
           child: Builder(
-            builder: (context) {
-              return InkWell(
+            builder: (rowContext) {
+              return _SettingRow(
+                title: title,
+                help: help,
+                showReset: showReset && binding.isModified,
+                onReset: binding.reset,
+                icon: icon,
+                enabled: enabled,
+                subtitle: support,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      format(current),
+                      style: _settingValueStyle(context, enabled: enabled),
+                    ),
+                    const SizedBox(width: 6),
+                    _settingChevron(context, enabled: enabled),
+                  ],
+                ),
                 onTap: enabled
                     ? () {
-                        final box = context.findRenderObject() as RenderBox;
+                        final box = rowContext.findRenderObject() as RenderBox;
                         final offset = box.localToGlobal(Offset.zero);
                         _choose(context, current, offset & box.size);
                       }
                     : null,
-                child: ListTile(
-                  enabled: enabled,
-                  leading: icon == null ? null : Icon(icon),
-                  title: _SettingTitleRow(
-                    title: title,
-                    help: help,
-                    showReset: showReset && binding.isModified,
-                    onReset: binding.reset,
-                  ),
-                  subtitle: support == null ? null : Text(support),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(format(current)),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                ),
               );
             },
           ),
@@ -981,28 +1287,31 @@ class SettingsNavigationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final support = _settingSupportText(subtitle, enabled, disabledReason);
-    return ListTile(
+    return _SettingRow(
+      title: title,
+      help: help,
+      icon: icon,
       enabled: enabled,
-      leading: icon == null ? null : Icon(icon),
-      title: _SettingTitleRow(title: title, help: help),
-      subtitle: support == null ? null : Text(support),
+      subtitle: support,
+      onTap: enabled ? onTap : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (trailingText != null)
+          if (trailingText != null) ...[
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 160),
               child: Text(
                 trailingText!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: _settingValueStyle(context, enabled: enabled),
               ),
             ),
-          const SizedBox(width: 4),
-          const Icon(Icons.chevron_right),
+            const SizedBox(width: 6),
+          ],
+          _settingChevron(context, enabled: enabled),
         ],
       ),
-      onTap: enabled ? onTap : null,
     );
   }
 }
@@ -1035,16 +1344,19 @@ class SettingsActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final support = _settingSupportText(subtitle, enabled, disabledReason);
-    return ListTile(
+    return _SettingRow(
+      title: title,
+      help: help,
+      icon: icon,
       enabled: enabled,
-      leading: icon == null ? null : Icon(icon),
-      title: _SettingTitleRow(title: title, help: help),
-      subtitle: support == null ? null : Text(support),
+      subtitle: support,
       trailing: TextButton(
         onPressed: enabled ? onAction : null,
         style: TextButton.styleFrom(
           foregroundColor: destructive ? colors.error : null,
-          minimumSize: const Size(64, 48),
+          minimumSize: const Size(64, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         child: Text(actionLabel.tl),
       ),
@@ -1070,10 +1382,11 @@ class SettingsInfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: icon == null ? null : Icon(icon),
-      title: _SettingTitleRow(title: title, help: help),
-      subtitle: subtitle,
+    return _SettingRow(
+      title: title,
+      help: help,
+      icon: icon,
+      subtitleWidget: subtitle,
       trailing: trailing,
     );
   }
@@ -1087,25 +1400,35 @@ class SettingsScopeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return SliverToBoxAdapter(
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: colors.primaryContainer.toOpacity(0.4),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.tune, size: 20),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Currently editing: @scope'.tlParams({'scope': scopeLabel}),
-                style: ts.s14,
-              ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: colors.primary.withValues(alpha: dark ? 0.16 : 0.10),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: colors.primary.withValues(alpha: 0.22),
+              width: AppStroke.rule,
             ),
-          ],
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.tune, size: 18, color: colors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Currently editing: @scope'.tlParams({'scope': scopeLabel}),
+                  style: AppText.caption.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

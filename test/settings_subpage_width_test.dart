@@ -44,14 +44,18 @@ void main() {
     expect(find.byType(ReaderSettings), findsOneWidget);
 
     final detailWidth = screenWidth - AppLayout.secondaryPaneWidth;
+    final gutter = AppLayout.pageGutter;
     final categoryTile = find
         .descendant(
           of: find.byType(ReaderSettings),
           matching: find.byType(SettingsSwitchTile),
         )
         .first;
-    expect(tester.getSize(categoryTile).width, detailWidth);
-    expect(tester.getTopLeft(categoryTile).dx, AppLayout.secondaryPaneWidth);
+    expect(tester.getSize(categoryTile).width, detailWidth - 2 * gutter);
+    expect(
+      tester.getTopLeft(categoryTile).dx,
+      AppLayout.secondaryPaneWidth + gutter,
+    );
 
     await tester.tap(find.text('Network & Security'));
     await tester.pumpAndSettle();
@@ -64,8 +68,11 @@ void main() {
       matching: find.byType(RadioGroup<String>),
     );
     expect(content, findsOneWidget);
-    expect(tester.getSize(content).width, detailWidth);
-    expect(tester.getTopLeft(content).dx, AppLayout.secondaryPaneWidth);
+    expect(tester.getSize(content).width, detailWidth - 2 * gutter);
+    expect(
+      tester.getTopLeft(content).dx,
+      AppLayout.secondaryPaneWidth + gutter,
+    );
     expect(tester.takeException(), isNull);
   });
 }

@@ -423,16 +423,34 @@ class _CustomImageProcessingPageState extends State<CustomImageProcessingPage>
         ),
         body: Column(
           children: [
-            SettingsSwitchTile(
-              title: 'Enable'.tl,
-              binding: const SettingBinding(key: 'enableCustomImageProcessing'),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.pageGutter,
+                12,
+                context.pageGutter,
+                8,
+              ),
+              child: SettingsGroupCard(
+                children: [
+                  SettingsSwitchTile(
+                    title: 'Enable'.tl,
+                    binding: const SettingBinding(
+                      key: 'enableCustomImageProcessing',
+                    ),
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: Container(
                 margin: EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: context.colorScheme.outlineVariant),
+                  color: context.colorScheme.surfaceContainerLow,
+                  borderRadius: AppRadius.lgAll,
+                  border: Border.all(
+                    color: context.colorScheme.outlineVariant,
+                    width: AppStroke.hairline,
+                  ),
                 ),
                 child: SizedBox.expand(
                   child: CodeEditor(

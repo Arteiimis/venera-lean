@@ -18,10 +18,7 @@ class SettingsCategoryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highlight = SettingsNavigationScope.maybeOf(context)?.highlight;
-    final slivers = <Widget>[
-      SliverAppbar(title: Text(category.titleKey.tl)),
-      ...leadingSlivers,
-    ];
+    final content = <Widget>[...leadingSlivers];
     for (final section in category.sections) {
       final entries = [
         for (final entry in section.entries)
@@ -29,7 +26,7 @@ class SettingsCategoryView extends StatelessWidget {
             entry,
       ];
       if (entries.isEmpty) continue;
-      slivers.add(
+      content.add(
         SettingsSection(
           title: section.titleKey.tl,
           icon: section.icon,
@@ -50,7 +47,20 @@ class SettingsCategoryView extends StatelessWidget {
         ),
       );
     }
-    return SmoothCustomScrollView(slivers: slivers);
+    return SmoothCustomScrollView(
+      slivers: [
+        SliverAppbar(title: Text(category.titleKey.tl)),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            context.pageGutter,
+            context.contentIsCompact ? 12 : 16,
+            context.pageGutter,
+            context.pageBottomPadding,
+          ),
+          sliver: SliverMainAxisGroup(slivers: content),
+        ),
+      ],
+    );
   }
 }
 

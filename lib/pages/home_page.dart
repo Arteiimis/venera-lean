@@ -48,50 +48,40 @@ class _HomeSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return PaperCard(
       margin: EdgeInsets.symmetric(
         horizontal: 8,
         vertical: _compactHome(context) ? 3 : 8,
       ),
-      decoration: BoxDecoration(
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          width: 0.6,
-        ),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              height: _compactHome(context) ? 40 : 56,
-              child: Row(
-                children: [
-                  Center(child: Text(title, style: ts.s18)),
-                  if (badge != null)
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(badge!, style: ts.s12),
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: _compactHome(context) ? 40 : 56,
+            child: Row(
+              children: [
+                Center(child: Text(title, style: ts.s18)),
+                if (badge != null)
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
                     ),
-                  const Spacer(),
-                  const Icon(Icons.arrow_right),
-                ],
-              ),
-            ).paddingHorizontal(16),
-            ...children,
-          ],
-        ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(badge!, style: ts.s12),
+                  ),
+                const Spacer(),
+                const Icon(Icons.arrow_right),
+              ],
+            ),
+          ).paddingHorizontal(16),
+          ...children,
+        ],
       ),
     );
   }
@@ -353,17 +343,10 @@ class _ReadLater extends StatelessWidget {
           return const SliverPadding(padding: EdgeInsets.zero);
         }
         return SliverToBoxAdapter(
-          child: Container(
+          child: PaperCard(
             margin: EdgeInsets.symmetric(
               horizontal: 8,
               vertical: _compactHome(context) ? 3 : 8,
-            ),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-                width: .6,
-              ),
-              borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
               children: [
@@ -489,15 +472,13 @@ class _SyncDataWidgetState extends State<_SyncDataWidget>
       child = const SliverPadding(padding: EdgeInsets.zero);
     } else if (DataSync().isUploading || DataSync().isDownloading) {
       child = SliverToBoxAdapter(
-        child: Container(
+        child: PaperCard(
           margin: EdgeInsets.symmetric(
             horizontal: 8,
             vertical: _compactHome(context) ? 3 : 8,
           ),
-          decoration: BoxDecoration(
-            border: Border.all(color: Theme.of(context).colorScheme.primary),
-            borderRadius: BorderRadius.circular(8),
-          ),
+          color: Theme.of(context).colorScheme.primaryContainer,
+          side: BorderSide.none,
           child: ListTile(
             leading: const Icon(Icons.sync),
             title: Text(
@@ -515,16 +496,10 @@ class _SyncDataWidgetState extends State<_SyncDataWidget>
       );
     } else {
       child = SliverToBoxAdapter(
-        child: Container(
+        child: PaperCard(
           margin: EdgeInsets.symmetric(
             horizontal: 8,
             vertical: _compactHome(context) ? 3 : 8,
-          ),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-            borderRadius: BorderRadius.circular(8),
           ),
           child: ListTile(
             leading: const Icon(Icons.sync),
@@ -955,10 +930,7 @@ class _ComicSourceWidgetState extends State<_ComicSourceWidget> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    border: Border.all(
-                      color: context.colorScheme.outlineVariant,
-                      width: 0.6,
-                    ),
+                    color: context.colorScheme.primaryContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -1080,11 +1052,7 @@ class _ImageFavoritesState extends State<ImageFavorites> {
         decoration: BoxDecoration(
           color: displayType == type
               ? context.colorScheme.primaryContainer
-              : null,
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            width: 0.6,
-          ),
+              : context.colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(radius),
         ),
         duration: AppMotion.micro(context),
@@ -1281,17 +1249,10 @@ class _FavoriteFolderPreviewState extends State<_FavoriteFolderPreview> {
         final exists = data?.exists ?? false;
         final comics = data?.comics ?? const <FavoriteItem>[];
         return SliverToBoxAdapter(
-          child: Container(
+          child: PaperCard(
             margin: EdgeInsets.symmetric(
               horizontal: 8,
               vertical: _compactHome(context) ? 3 : 8,
-            ),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: Theme.of(context).colorScheme.outlineVariant,
-                width: .6,
-              ),
-              borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
               children: [

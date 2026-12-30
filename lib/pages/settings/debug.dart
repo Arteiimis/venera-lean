@@ -127,14 +127,18 @@ class _JsEvaluatorPageState extends State<JsEvaluatorPage> {
               ).toAlign(Alignment.centerRight).paddingRight(16),
               Text(
                 'Result'.tl,
-                style: TextStyle(fontSize: 16),
+                style: ts.s16.copyWith(fontWeight: FontWeight.w600),
               ).toAlign(Alignment.centerLeft).paddingLeft(16),
               Container(
                 height: 200,
                 margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 decoration: BoxDecoration(
-                  border: Border.all(color: context.colorScheme.outline),
-                  borderRadius: BorderRadius.circular(4),
+                  color: context.colorScheme.surfaceContainerLow,
+                  border: Border.all(
+                    color: context.colorScheme.outlineVariant,
+                    width: AppStroke.hairline,
+                  ),
+                  borderRadius: AppRadius.lgAll,
                 ),
                 child: SmoothScrollProvider(
                   builder: (context, controller, physics) =>

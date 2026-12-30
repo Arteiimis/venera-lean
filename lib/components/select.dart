@@ -21,19 +21,22 @@ class Select extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: context.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(4),
+        color: context.colorScheme.surfaceContainer,
+        border: Border.all(
+          color: context.colorScheme.outlineVariant,
+          width: AppStroke.hairline,
+        ),
+        borderRadius: AppRadius.lgAll,
       ),
       child: InkWell(
+        borderRadius: AppRadius.lgAll,
         onTap: () {
           var renderBox = context.findRenderObject() as RenderBox;
           var offset = renderBox.localToGlobal(Offset.zero);
           var size = renderBox.size;
           showMenu(
             elevation: 3,
-            color: context.brightness == Brightness.light
-                ? const Color(0xFFF6F6F6)
-                : const Color(0xFF1E1E1E),
+            color: context.colorScheme.surfaceContainerHigh,
             context: context,
             useRootNavigator: true,
             popUpAnimationStyle: AppMotion.standardStyleFor(context),
@@ -62,26 +65,33 @@ class Select extends StatelessWidget {
             }
           });
         },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minWidth: minWidth != null ? (minWidth! - 32) : 0,
-                ),
-                child: Text(
-                  current ?? ' ',
-                  style: ts.s14,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        child: SizedBox(
+          height: 40,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: minWidth != null ? (minWidth! - 32) : 0,
+                  ),
+                  child: Text(
+                    current ?? ' ',
+                    style: ts.s14,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Icon(Icons.arrow_drop_down, color: context.colorScheme.primary),
-          ],
-        ).padding(const EdgeInsets.symmetric(horizontal: 12, vertical: 4)),
+              const SizedBox(width: 8),
+              Icon(
+                Icons.arrow_drop_down,
+                size: 20,
+                color: context.colorScheme.textSecondary,
+              ),
+            ],
+          ).padding(const EdgeInsets.symmetric(horizontal: 16)),
+        ),
       ),
     );
   }
@@ -108,21 +118,26 @@ class OptionChip extends StatelessWidget {
       curve: AppMotion.microCurve,
       decoration: BoxDecoration(
         color: isSelected
-            ? context.colorScheme.secondaryContainer
-            : context.colorScheme.surface,
-        border: isSelected
-            ? Border.all(color: context.colorScheme.secondaryContainer)
-            : Border.all(color: context.colorScheme.outline),
-        borderRadius: BorderRadius.circular(8),
+            ? context.colorScheme.primaryContainer
+            : context.colorScheme.surfaceContainer,
+        borderRadius: AppRadius.smAll,
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: AppRadius.smAll,
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Text(text),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            child: Text(
+              text,
+              style: AppText.bodySm.copyWith(
+                fontWeight: FontWeight.w600,
+                color: isSelected
+                    ? context.colorScheme.onPrimaryContainer
+                    : context.colorScheme.textSecondary,
+              ),
+            ),
           ),
         ),
       ),

@@ -206,6 +206,14 @@ extension ContentSizeContext on BuildContext {
   ContentSize get contentSize => ContentSizeScope.of(this);
 
   bool get contentIsCompact => contentSize == ContentSize.compact;
+
+  double get pageGutter =>
+      contentIsCompact ? AppLayout.pageGutterCompact : AppLayout.pageGutter;
+
+  double get pageBottomPadding => contentIsCompact ? 40 : 56;
+
+  EdgeInsets get pagePadding =>
+      EdgeInsets.fromLTRB(pageGutter, 0, pageGutter, pageBottomPadding);
 }
 
 class ContentLayout extends StatefulWidget {

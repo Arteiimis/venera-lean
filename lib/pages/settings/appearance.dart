@@ -44,12 +44,19 @@ class AppearanceSettings extends StatelessWidget {
               'custom',
               appdata.settings['customThemeColor'],
             );
-            return ListTile(
-              leading: CircleAvatar(radius: 14, backgroundColor: color),
-              title: Text(entry.titleKey.tl),
-              subtitle: Text(themeColorHex(color)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _editColor(context),
+            return SettingsGroupCard(
+              children: [
+                ListTile(
+                  leading: CircleAvatar(radius: 14, backgroundColor: color),
+                  title: Text(entry.titleKey.tl),
+                  subtitle: Text(themeColorHex(color)),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    color: Theme.of(context).colorScheme.textTertiary,
+                  ),
+                  onTap: () => _editColor(context),
+                ),
+              ],
             );
           },
         );

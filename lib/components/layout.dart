@@ -5,6 +5,8 @@ class SliverGridViewWithFixedItemHeight extends StatelessWidget {
     required this.delegate,
     required this.maxCrossAxisExtent,
     required this.itemHeight,
+    this.crossAxisSpacing = 0,
+    this.mainAxisSpacing = 0,
     super.key,
   });
 
@@ -14,6 +16,10 @@ class SliverGridViewWithFixedItemHeight extends StatelessWidget {
 
   final double itemHeight;
 
+  final double crossAxisSpacing;
+
+  final double mainAxisSpacing;
+
   @override
   Widget build(BuildContext context) {
     return SliverLayoutBuilder(
@@ -21,6 +27,8 @@ class SliverGridViewWithFixedItemHeight extends StatelessWidget {
         delegate: delegate,
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: maxCrossAxisExtent,
+          crossAxisSpacing: crossAxisSpacing,
+          mainAxisSpacing: mainAxisSpacing,
           childAspectRatio: calcChildAspectRatio(constraints.crossAxisExtent),
         ),
       ),
@@ -28,11 +36,10 @@ class SliverGridViewWithFixedItemHeight extends StatelessWidget {
   }
 
   double calcChildAspectRatio(double width) {
-    var crossItems = width ~/ maxCrossAxisExtent;
-    if (width % maxCrossAxisExtent != 0) {
-      crossItems += 1;
-    }
-    final itemWidth = width / crossItems;
+    final stride = maxCrossAxisExtent + crossAxisSpacing;
+    final crossItems = (width / stride).ceil().clamp(1, 1 << 30);
+    final itemWidth =
+        (width - crossAxisSpacing * (crossItems - 1)) / crossItems;
     return itemWidth / itemHeight;
   }
 }
@@ -210,10 +217,17 @@ extension ContentSizeContext on BuildContext {
   double get pageGutter =>
       contentIsCompact ? AppLayout.pageGutterCompact : AppLayout.pageGutter;
 
+  double get pageTopPadding =>
+      contentIsCompact ? AppLayout.pageTopCompact : AppLayout.pageTop;
+
   double get pageBottomPadding => contentIsCompact ? 40 : 56;
 
-  EdgeInsets get pagePadding =>
-      EdgeInsets.fromLTRB(pageGutter, 0, pageGutter, pageBottomPadding);
+  EdgeInsets get pagePadding => EdgeInsets.fromLTRB(
+    pageGutter,
+    pageTopPadding,
+    pageGutter,
+    pageBottomPadding,
+  );
 }
 
 class ContentLayout extends StatefulWidget {

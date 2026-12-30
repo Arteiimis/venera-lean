@@ -8,6 +8,7 @@ abstract final class AppRadius {
   static const double lg = 10;
   static const double xl = 16;
   static const double full = 999;
+  static const double nav = 12;
 
   static const BorderRadius xsAll = BorderRadius.all(Radius.circular(xs));
   static const BorderRadius smAll = BorderRadius.all(Radius.circular(sm));
@@ -15,6 +16,7 @@ abstract final class AppRadius {
   static const BorderRadius lgAll = BorderRadius.all(Radius.circular(lg));
   static const BorderRadius xlAll = BorderRadius.all(Radius.circular(xl));
   static const BorderRadius fullAll = BorderRadius.all(Radius.circular(full));
+  static const BorderRadius navAll = BorderRadius.all(Radius.circular(nav));
 }
 
 /// Type scale from the Folio preview (size / line-height / weight / tracking).

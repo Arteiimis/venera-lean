@@ -36,6 +36,19 @@ abstract final class AppLayout {
 
   static const double pageGutter = 24;
 
+  static const double pageTopCompact = 12;
+
+  static const double pageTop = 16;
+
+  // Vertical rhythm for settings, comic sources and other grouped pages.
+  static const double blockGap = 24;
+
+  // Compact grid/card-list spacing where 24 would break density.
+  static const double cardGap = 12;
+
+  // Keeps overview tiles wide enough for the count badge beside the icon.
+  static const double overviewTileMinWidth = 96;
+
   // Overlays cover the window rather than a shell content box; these measure
   // MediaQuery size on purpose.
   static const double overlayCompactMax = 500;
@@ -45,8 +58,6 @@ abstract final class AppLayout {
   static const double sideBarDefaultWidth = 500;
 
   static const double settingSelectInlineMin = 450;
-
-  static const double settingsSectionGutter = 16;
 }
 
 ShellMode resolveShellMode(double width, {ShellMode? previous}) {

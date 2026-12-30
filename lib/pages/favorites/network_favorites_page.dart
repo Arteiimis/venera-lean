@@ -336,78 +336,89 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
       return SmoothCustomScrollView(
         slivers: [
           sliverAppBar,
-          SliverGridViewWithFixedItemHeight(
-            delegate: SliverChildBuilderDelegate(childCount: length, (
-              context,
-              i,
-            ) {
-              if (widget.data.allFavoritesId != null) {
-                if (i == 0) {
-                  return _FolderTile(
-                    name: "All".tl,
-                    onTap: () =>
-                        openFolder(widget.data.allFavoritesId!, "All".tl),
-                  );
-                } else {
-                  i--;
-                  return _FolderTile(
-                    name: folders![keys[i]]!,
-                    onTap: () => openFolder(keys[i], folders![keys[i]]!),
-                    deleteFolder: widget.data.deleteFolder == null
-                        ? null
-                        : () => widget.data.deleteFolder!(keys[i]),
-                    updateState: () => setState(() {
-                      _loading = true;
-                    }),
-                  );
-                }
-              } else {
-                return _FolderTile(
-                  name: folders![keys[i]]!,
-                  onTap: () => openFolder(keys[i], folders![keys[i]]!),
-                  deleteFolder: widget.data.deleteFolder == null
-                      ? null
-                      : () => widget.data.deleteFolder!(keys[i]),
-                  updateState: () => setState(() {
-                    _loading = true;
-                  }),
-                );
-              }
-            }),
-            maxCrossAxisExtent: 450,
-            itemHeight: 52,
-          ),
-          if (widget.data.addFolder != null)
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 60,
-                width: double.infinity,
-                child: Center(
-                  child: TextButton(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text("Create a folder".tl),
-                        const Icon(Icons.add, size: 18),
-                      ],
-                    ),
-                    onPressed: () {
-                      showAppDialog(
-                        context: context,
-                        builder: (context) {
-                          return _CreateFolderDialog(
-                            widget.data,
-                            () => setState(() {
-                              _loading = true;
-                            }),
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              context.pageGutter,
+              context.pageTopPadding,
+              context.pageGutter,
+              0,
             ),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverGridViewWithFixedItemHeight(
+                  delegate: SliverChildBuilderDelegate(childCount: length, (
+                    context,
+                    i,
+                  ) {
+                    if (widget.data.allFavoritesId != null) {
+                      if (i == 0) {
+                        return _FolderTile(
+                          name: "All".tl,
+                          onTap: () =>
+                              openFolder(widget.data.allFavoritesId!, "All".tl),
+                        );
+                      } else {
+                        i--;
+                        return _FolderTile(
+                          name: folders![keys[i]]!,
+                          onTap: () => openFolder(keys[i], folders![keys[i]]!),
+                          deleteFolder: widget.data.deleteFolder == null
+                              ? null
+                              : () => widget.data.deleteFolder!(keys[i]),
+                          updateState: () => setState(() {
+                            _loading = true;
+                          }),
+                        );
+                      }
+                    } else {
+                      return _FolderTile(
+                        name: folders![keys[i]]!,
+                        onTap: () => openFolder(keys[i], folders![keys[i]]!),
+                        deleteFolder: widget.data.deleteFolder == null
+                            ? null
+                            : () => widget.data.deleteFolder!(keys[i]),
+                        updateState: () => setState(() {
+                          _loading = true;
+                        }),
+                      );
+                    }
+                  }),
+                  maxCrossAxisExtent: 450,
+                  itemHeight: 64,
+                  crossAxisSpacing: AppLayout.cardGap,
+                  mainAxisSpacing: AppLayout.cardGap,
+                ),
+                if (widget.data.addFolder != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: 16,
+                        bottom: context.pageBottomPadding,
+                      ),
+                      child: Center(
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.add, size: 18),
+                          label: Text("Create a folder".tl),
+                          onPressed: () {
+                            showAppDialog(
+                              context: context,
+                              builder: (context) {
+                                return _CreateFolderDialog(
+                                  widget.data,
+                                  () => setState(() {
+                                    _loading = true;
+                                  }),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       );
     }
@@ -432,42 +443,39 @@ class _FolderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Row(
-            children: [
-              Icon(
-                Icons.folder,
-                size: 28,
-                color: Theme.of(context).colorScheme.secondary,
+    final colors = Theme.of(context).colorScheme;
+    return PaperCard(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            Icon(Icons.folder, size: 22, color: colors.secondary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.labelSm.copyWith(color: colors.onSurface),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+            ),
+            if (deleteFolder != null)
+              IconButton(
+                tooltip: "Delete".tl,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 36,
+                  height: 36,
                 ),
-              ),
-              if (deleteFolder != null)
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => onDeleteFolder(context),
-                )
-              else
-                const Icon(Icons.arrow_right),
-            ],
-          ),
+                iconSize: 20,
+                color: colors.textSecondary,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => onDeleteFolder(context),
+              )
+            else
+              Icon(Icons.chevron_right, size: 20, color: colors.textTertiary),
+          ],
         ),
       ),
     );

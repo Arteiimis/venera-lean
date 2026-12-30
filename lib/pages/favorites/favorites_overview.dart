@@ -69,6 +69,7 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
     final networkFavorites = _orderedNetworkFavorites();
     final localFolders = LocalFavoritesManager().folderNames;
     final columns = _columns;
+    final gutter = context.pageGutter;
 
     final localMenuEntries = localFavoritesMenuEntries(controller);
 
@@ -82,7 +83,12 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
             title: Text("Favorites".tl),
           ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          padding: EdgeInsets.fromLTRB(
+            gutter,
+            context.pageTopPadding,
+            gutter,
+            4,
+          ),
           sliver: SliverToBoxAdapter(
             child: Row(
               children: [
@@ -136,46 +142,54 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisExtent: columns >= 3 ? 64 : 42,
-              crossAxisSpacing: 6,
-              mainAxisSpacing: 4,
-            ),
-            itemCount: localFolders.length + 1,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return _OverviewFolderTile(
-                  icon: Icons.folder,
-                  title: "Favorite Folders".tl,
-                  count: LocalFavoritesManager().totalComics,
-                  columns: columns,
-                  onTap: () => controller.push(
-                    const LocalFolderLocation(_localAllFolderLabel),
-                  ),
-                );
-              }
-              final folder = localFolders[index - 1];
-              return _OverviewFolderTile(
-                icon: Icons.folder,
-                title: getFavoriteDataOrNull(folder)?.title ?? folder,
-                count: LocalFavoritesManager().folderComics(folder),
-                columns: columns,
-                onTap: () => controller.push(LocalFolderLocation(folder)),
+          padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 16),
+          sliver: SliverLayoutBuilder(
+            builder: (context, constraints) {
+              final effective = _effectiveColumns(
+                columns,
+                constraints.crossAxisExtent,
+              );
+              return SliverGrid.builder(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: effective,
+                  mainAxisExtent: _gridExtent(effective),
+                  crossAxisSpacing: AppLayout.cardGap,
+                  mainAxisSpacing: AppLayout.cardGap,
+                ),
+                itemCount: localFolders.length + 1,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return _OverviewFolderTile(
+                      icon: Icons.folder,
+                      title: "Favorite Folders".tl,
+                      count: LocalFavoritesManager().totalComics,
+                      columns: effective,
+                      onTap: () => controller.push(
+                        const LocalFolderLocation(_localAllFolderLabel),
+                      ),
+                    );
+                  }
+                  final folder = localFolders[index - 1];
+                  return _OverviewFolderTile(
+                    icon: Icons.folder,
+                    title: getFavoriteDataOrNull(folder)?.title ?? folder,
+                    count: LocalFavoritesManager().folderComics(folder),
+                    columns: effective,
+                    onTap: () => controller.push(LocalFolderLocation(folder)),
+                  );
+                },
               );
             },
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 0),
           sliver: SliverToBoxAdapter(
             child: Divider(color: context.colorScheme.outlineVariant),
           ),
         ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: EdgeInsets.fromLTRB(gutter, 12, gutter, 4),
           sliver: SliverToBoxAdapter(
             child: Row(
               children: [
@@ -190,32 +204,41 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
         ),
         if (networkFavorites.isEmpty)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            padding: EdgeInsets.fromLTRB(gutter, 8, gutter, 20),
             sliver: SliverToBoxAdapter(
               child: Text(
                 "No folders available".tl,
-                style: TextStyle(color: context.colorScheme.outline),
+                style: TextStyle(color: context.colorScheme.textSecondary),
               ),
             ),
           )
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-            sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                mainAxisExtent: columns >= 3 ? 64 : 42,
-                crossAxisSpacing: 6,
-                mainAxisSpacing: 4,
-              ),
-              itemCount: networkFavorites.length,
-              itemBuilder: (context, index) {
-                final data = networkFavorites[index];
-                return _OverviewFolderTile(
-                  icon: Icons.folder_special,
-                  title: data.title,
-                  columns: columns,
-                  onTap: () => controller.push(NetworkFolderLocation(data.key)),
+            padding: EdgeInsets.fromLTRB(gutter, 4, gutter, AppLayout.blockGap),
+            sliver: SliverLayoutBuilder(
+              builder: (context, constraints) {
+                final effective = _effectiveColumns(
+                  columns,
+                  constraints.crossAxisExtent,
+                );
+                return SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: effective,
+                    mainAxisExtent: _gridExtent(effective),
+                    crossAxisSpacing: AppLayout.cardGap,
+                    mainAxisSpacing: AppLayout.cardGap,
+                  ),
+                  itemCount: networkFavorites.length,
+                  itemBuilder: (context, index) {
+                    final data = networkFavorites[index];
+                    return _OverviewFolderTile(
+                      icon: Icons.folder_special,
+                      title: data.title,
+                      columns: effective,
+                      onTap: () =>
+                          controller.push(NetworkFolderLocation(data.key)),
+                    );
+                  },
                 );
               },
             ),
@@ -224,6 +247,15 @@ class _FavoritesOverviewState extends State<_FavoritesOverview> {
     );
   }
 }
+
+int _effectiveColumns(int requested, double width) {
+  const gap = AppLayout.cardGap;
+  final maximum = ((width + gap) / (AppLayout.overviewTileMinWidth + gap))
+      .floor();
+  return requested.clamp(1, maximum < 1 ? 1 : maximum);
+}
+
+double _gridExtent(int columns) => columns >= 3 ? 64.0 : 48.0;
 
 class _OverviewActionContent extends StatelessWidget {
   const _OverviewActionContent({required this.icon, required this.label});
@@ -338,29 +370,27 @@ class _OverviewFolderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = columns >= 3;
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
+    final colors = context.colorScheme;
+    return PaperCard(
       onTap: onTap,
       child: compact
           ? Stack(
               children: [
                 Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          icon,
-                          size: 22,
-                          color: context.colorScheme.secondary,
-                        ),
+                        Icon(icon, size: 20, color: colors.secondary),
                         const SizedBox(height: 2),
                         Text(
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: ts.s12,
+                          style: AppText.caption.copyWith(
+                            color: colors.onSurface,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -369,24 +399,24 @@ class _OverviewFolderTile extends StatelessWidget {
                 ),
                 if (count != null)
                   Positioned(
-                    top: 2,
-                    right: 2,
+                    top: 4,
+                    right: 4,
                     child: _OverviewCount(count: count!),
                   ),
               ],
             )
           : Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
-                  Icon(icon, size: 24, color: context.colorScheme.secondary),
+                  Icon(icon, size: 22, color: colors.secondary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ts.s14,
+                      style: AppText.labelSm.copyWith(color: colors.onSurface),
                     ),
                   ),
                   if (count != null) ...[
@@ -410,10 +440,15 @@ class _OverviewCount extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: context.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(8),
+        color: context.colorScheme.surfaceContainerHigh,
+        borderRadius: AppRadius.smAll,
       ),
-      child: Text(count.toString(), style: ts.s12),
+      child: Text(
+        count.toString(),
+        style: AppText.caption.copyWith(
+          color: context.colorScheme.textSecondary,
+        ),
+      ),
     );
   }
 }

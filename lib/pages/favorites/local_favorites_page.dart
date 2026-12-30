@@ -389,7 +389,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
                 child: IconButton(
                   icon: const Icon(Icons.sort_rounded),
                   color: readFilterSelect != readFilterList[0]
-                      ? context.colorScheme.primaryContainer
+                      ? context.colorScheme.primary
                       : null,
                   onPressed: () {
                     showAppDialog(

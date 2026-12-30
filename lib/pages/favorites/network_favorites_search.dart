@@ -289,7 +289,7 @@ class _NetworkFavoritesSearchPageState
               ? "Enter a keyword to search all favorites".tl
               : "Enter a keyword to search this folder".tl,
           textAlign: TextAlign.center,
-          style: TextStyle(color: context.colorScheme.outline),
+          style: TextStyle(color: context.colorScheme.textSecondary),
         ),
       ),
     );
@@ -337,7 +337,7 @@ class _NetworkFavoritesSearchPageState
                 child: Center(
                   child: Text(
                     "No results".tl,
-                    style: TextStyle(color: context.colorScheme.outline),
+                    style: TextStyle(color: context.colorScheme.textSecondary),
                   ),
                 ),
               ),

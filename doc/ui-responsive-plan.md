@@ -315,13 +315,12 @@ PaneController
 
 | 角色 | 取值 |
 | --- | --- |
-| 主导航选中 | `primaryContainer` / `onPrimaryContainer`，整行圆角胶囊 |
-| 二级行选中 | `primaryContainer` 36% + 左侧 3px `primary` 指示条 |
+| 主导航与二级行选中 | `SidebarNavItem`：`primaryContainer` / `onPrimaryContainer`，整行圆角胶囊，无左侧指示条；未选中前景 `onSurface` |
 | 悬停 | `onSurface` 6% |
 | 焦点环 | `primary` 2px，位于行外侧，圆角与行一致 |
 | 分隔线 | `outlineVariant`；面板边界 1px，列表内分隔 0.6px |
-| 侧栏底色 | `surface`；内容区保持页面自身底色 |
-| 计数徽标 | `surfaceContainer` 底 + `textSecondary` 文字 |
+| 侧栏底色 | `surfaceContainerLow`；内容区保持页面自身底色 |
+| 计数徽标 | `surfaceContainerHigh` 底 + `textSecondary` 文字 |
 
 不使用新阴影。头部 blur 只保留在 regular / wide，compact 用现有 shadow 样式。
 

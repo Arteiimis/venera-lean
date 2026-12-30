@@ -616,6 +616,7 @@ class _SidebarLabelRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.showTitle,
+    this.selected = false,
   });
 
   final Widget icon;
@@ -624,15 +625,36 @@ class _SidebarLabelRow extends StatelessWidget {
 
   final bool showTitle;
 
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
-    if (!showTitle) return Align(alignment: Alignment.centerLeft, child: icon);
+    final colors = Theme.of(context).colorScheme;
+    final foreground = SidebarNavItem.foregroundColor(
+      colors,
+      selected: selected,
+    );
+    final content = IconTheme.merge(
+      data: IconThemeData(color: foreground),
+      child: icon,
+    );
+    if (!showTitle) {
+      return Align(alignment: Alignment.centerLeft, child: content);
+    }
     return Row(
       children: [
-        icon,
+        content,
         const SizedBox(width: 12),
         Expanded(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.labelSm.copyWith(
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: foreground,
+            ),
+          ),
         ),
       ],
     );
@@ -658,32 +680,17 @@ class _SideNaviWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final icon = Icon(enabled ? entry.activeIcon : entry.icon);
-    final content = AnimatedContainer(
-      duration: AppMotion.micro(context),
-      curve: AppMotion.microCurve,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      height: AppLayout.navRowHeight,
-      decoration: BoxDecoration(
-        color: enabled ? colorScheme.primaryContainer : null,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: _SidebarLabelRow(
-        icon: icon,
-        label: entry.label,
-        showTitle: showTitle,
-      ),
-    );
-    return Semantics(
-      selected: enabled,
-      button: true,
-      child: Tooltip(
-        message: entry.label,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: content,
+    return Tooltip(
+      message: entry.label,
+      child: SidebarNavItem(
+        selected: enabled,
+        onTap: onTap,
+        child: _SidebarLabelRow(
+          icon: icon,
+          label: entry.label,
+          showTitle: showTitle,
+          selected: enabled,
         ),
       ),
     );
@@ -704,23 +711,17 @@ class _PaneActionWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = entry.iconBuilder?.call() ?? Icon(entry.icon);
-    final content = AnimatedContainer(
-      duration: AppMotion.micro(context),
-      curve: AppMotion.microCurve,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      height: AppLayout.navRowHeight,
-      child: _SidebarLabelRow(
-        icon: icon,
-        label: entry.label,
-        showTitle: showTitle,
-      ),
-    );
     return Tooltip(
       message: entry.label,
-      child: InkWell(
+      child: SidebarNavItem(
+        selected: false,
+        selectable: false,
         onTap: entry.onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: content,
+        child: _SidebarLabelRow(
+          icon: icon,
+          label: entry.label,
+          showTitle: showTitle,
+        ),
       ),
     );
   }

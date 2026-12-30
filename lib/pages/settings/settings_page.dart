@@ -488,7 +488,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     BlurEffect(
                       blur: 15,
                       child: Material(
-                        color: colors.surface.toOpacity(0.88),
+                        color: colors.surfaceContainerLow.toOpacity(0.88),
                         elevation: 0,
                       ),
                     ),
@@ -706,81 +706,34 @@ class _SettingsPageState extends State<SettingsPage> {
     required bool inline,
     required String? selected,
   }) {
-    Widget buildItem(SettingsCategorySpec category, {required bool isLast}) {
+    Widget buildItem(SettingsCategorySpec category) {
       final bool isSelected = category.id == selected;
-
-      Widget content = AnimatedContainer(
+      final foreground = SidebarNavItem.foregroundColor(
+        colors,
+        selected: isSelected,
+      );
+      return SidebarNavItem(
         key: ValueKey(category.id),
-        duration: AppMotion.micro(context),
-        curve: AppMotion.microCurve,
-        width: double.infinity,
-        height: AppLayout.navRowHeight,
-        decoration: BoxDecoration(
-          color: isSelected ? colors.primaryContainer : null,
-          borderRadius: AppRadius.lgAll,
-        ),
-        child: Stack(
+        selected: isSelected,
+        onTap: () => _selectCategory(category.id),
+        child: Row(
           children: [
-            if (isSelected)
-              Positioned(
-                left: 0,
-                top: (AppLayout.navRowHeight - 20) / 2,
-                child: Container(
-                  width: 2,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+            Icon(category.icon, size: 20, color: foreground),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                category.titleKey.tl,
+                style: AppText.labelSm.copyWith(
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                  color: foreground,
                 ),
-              ),
-            Positioned.fill(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Icon(
-                      category.icon,
-                      size: 20,
-                      color: isSelected ? colors.primary : colors.textSecondary,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        category.titleKey.tl,
-                        style: AppText.labelSm.copyWith(
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: isSelected
-                              ? colors.primary
-                              : colors.textSecondary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
       );
-
-      Widget item = Semantics(
-        selected: isSelected,
-        button: true,
-        child: InkWell(
-          onTap: () => _selectCategory(category.id),
-          borderRadius: AppRadius.lgAll,
-          child: content,
-        ),
-      );
-      if (!isLast) {
-        item = Padding(padding: const EdgeInsets.only(bottom: 2), child: item);
-      }
-      return item;
     }
 
     return SmoothScrollProvider(
@@ -790,10 +743,8 @@ class _SettingsPageState extends State<SettingsPage> {
         physics: physics,
         padding: EdgeInsets.fromLTRB(12, 8, 12, 24 + context.padding.bottom),
         itemCount: SettingsRegistry.categories.length,
-        itemBuilder: (context, index) => buildItem(
-          SettingsRegistry.categories[index],
-          isLast: index == SettingsRegistry.categories.length - 1,
-        ),
+        itemBuilder: (context, index) =>
+            buildItem(SettingsRegistry.categories[index]),
       ),
     );
   }

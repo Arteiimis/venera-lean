@@ -283,7 +283,7 @@
 - **帮助**：行副标题只陈述当前状态/后果，最多两行；较长解释放统一的 `help` 图标 + `ContentDialog("Help")`；不再用第三种信息条解释（除非是操作确认前的高风险提示，放确认对话框正文）。
 - **破坏性动作**：`Clear Cache`、`Delete invalid favorites`、`Import App Data`、`Migrate from Venera Prime`、`Restore defaults`、清空 comic/device 覆盖、开启 Ignore Certificate Errors → 统一 `showConfirmDialog`（明确动词、取消可用、非主色确认按钮）；执行结果用现有 `showMessage` + 背景任务状态反馈。
 - **可访问性**：所有行最小 48×48 命中区（去掉 `fixHeight(28/32)`，改为列表行标准高度）；Switch/Select 提供 `Semantics(value, toggled)`；图标按钮有 `Tooltip`；分类行保留 `Semantics(selected, button)`；固定高度布局改为可随文字缩放换行（`mainAxisExtent` 改 `minHeight` 或自适应）；焦点顺序与键盘操作覆盖全部分类与子页；减少动效遵循 `AppMotion`。
-- **视觉**：`SettingsSection` 统一分区标题（沿用现有 `_SettingPartTitle` 的 `ts.s18` + 图标 + 细底边，或等价的统一 token；只在设置内定义一个 token，不新增阴影/字体）；分组之间留白，不每行画分隔线；分类主列表选中态沿用现有 3px 主色指示条 + `primaryContainer 36%`。
+- **视觉**：`SettingsSection` 统一分区标题（沿用现有 `_SettingPartTitle` 的 `ts.s18` + 图标 + 细底边，或等价的统一 token；只在设置内定义一个 token，不新增阴影/字体）；分组之间留白，不每行画分隔线；分类主列表选中态与主导航、收藏二级侧栏共用 `SidebarNavItem`（`primaryContainer` 整行圆角胶囊，无左侧指示条）。
 
 ### 4.3 保存与副作用
 

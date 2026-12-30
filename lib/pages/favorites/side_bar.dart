@@ -38,30 +38,37 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: double.infinity,
-      decoration: BoxDecoration(
-        color: context.colorScheme.surfaceContainerLow,
-        border: Border(
-          right: BorderSide(
-            color: context.colorScheme.outlineVariant,
-            width: 0.6,
+    return Material(
+      color: context.colorScheme.surfaceContainerLow,
+      child: Container(
+        width: double.infinity,
+        height: double.infinity,
+        decoration: BoxDecoration(
+          border: Border(
+            right: BorderSide(
+              color: context.colorScheme.outlineVariant,
+              width: AppStroke.hairline,
+            ),
           ),
         ),
-      ),
-      child: SmoothScrollProvider(
-        builder: (context, controller, physics) => ListView(
-          controller: controller,
-          physics: physics,
-          padding: EdgeInsets.only(top: context.padding.top),
-          children: [
-            buildLocalTitle(),
-            buildLocalFolder(_localAllFolderLabel),
-            for (final name in folders) buildLocalFolder(name),
-            buildNetworkTitle(),
-            for (final key in networkFolders) buildNetworkFolder(key),
-          ],
+        child: SmoothScrollProvider(
+          builder: (context, controller, physics) => ListView(
+            controller: controller,
+            physics: physics,
+            padding: EdgeInsets.fromLTRB(
+              12,
+              context.padding.top + 8,
+              12,
+              16 + context.padding.bottom,
+            ),
+            children: [
+              buildLocalTitle(),
+              buildLocalFolder(_localAllFolderLabel),
+              for (final name in folders) buildLocalFolder(name),
+              buildNetworkTitle(),
+              for (final key in networkFolders) buildNetworkFolder(key),
+            ],
+          ),
         ),
       ),
     );
@@ -69,16 +76,22 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
 
   Widget buildLocalTitle() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
       child: Row(
         children: [
           Icon(Icons.local_activity, color: context.colorScheme.secondary),
           const SizedBox(width: 12),
-          Text("Local".tl),
+          Text(
+            "Local".tl,
+            style: AppText.labelSm.copyWith(
+              color: context.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const Spacer(),
           IconButton(
             tooltip: "Create Folder".tl,
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add, size: 20),
             onPressed: () => newFolder(),
           ),
           MenuButton(
@@ -86,19 +99,19 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
             entries: localFavoritesMenuEntries(controller),
           ),
         ],
-      ).paddingHorizontal(16),
+      ),
     );
   }
 
   Widget buildNetworkTitle() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
       margin: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
             color: context.colorScheme.outlineVariant,
-            width: 0.6,
+            width: AppStroke.hairline,
           ),
         ),
       ),
@@ -106,14 +119,20 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
         children: [
           Icon(Icons.cloud, color: context.colorScheme.secondary),
           const SizedBox(width: 12),
-          Text("Network".tl),
+          Text(
+            "Network".tl,
+            style: AppText.labelSm.copyWith(
+              color: context.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const Spacer(),
           MenuButton(
             key: const Key('favorites-sidebar-network-menu'),
             entries: networkFavoritesMenuEntries(),
           ),
         ],
-      ).paddingHorizontal(16),
+      ),
     );
   }
 
@@ -140,13 +159,19 @@ class _FavoritesSideBarState extends State<_FavoritesSideBar> {
             ),
           ),
           Container(
-            margin: const EdgeInsets.only(right: 8),
+            margin: const EdgeInsets.only(right: 4),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: context.colorScheme.surfaceContainer,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(count.toString()),
+            child: Text(
+              count.toString(),
+              style: AppText.caption.copyWith(
+                color: context.colorScheme.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
       ),
@@ -199,28 +224,23 @@ class _SideBarItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final colors = Theme.of(context).colorScheme;
+    final foreground = SidebarNavItem.foregroundColor(
+      colors,
+      selected: isSelected,
+    );
+    return SidebarNavItem(
+      selected: isSelected,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: AppMotion.micro(context),
-        curve: AppMotion.microCurve,
-        height: AppLayout.navRowHeight,
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? context.colorScheme.primaryContainer.toOpacity(0.36)
-              : null,
-          border: Border(
-            left: BorderSide(
-              color: isSelected
-                  ? context.colorScheme.primary
-                  : Colors.transparent,
-              width: 3,
-            ),
-          ),
+      child: DefaultTextStyle.merge(
+        style: AppText.labelSm.copyWith(
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+          color: foreground,
         ),
-        padding: const EdgeInsets.only(left: 16),
-        child: child,
+        child: IconTheme.merge(
+          data: IconThemeData(color: foreground),
+          child: child,
+        ),
       ),
     );
   }

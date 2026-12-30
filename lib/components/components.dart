@@ -67,6 +67,7 @@ part 'scroll.dart';
 part 'select.dart';
 part 'tag_suggestions.dart';
 part 'side_bar.dart';
+part 'sidebar_nav_item.dart';
 part 'comic.dart';
 part 'effects.dart';
 part 'gesture.dart';

@@ -14,38 +14,70 @@ class _SourceCheckTile extends StatelessWidget {
       builder: (context, _) {
         final result = manager.resultFor(source);
         final checking = manager.isChecking(source.key);
-        return ListTile(
-          title: Text('Check readability'.tl),
-          subtitle: Text(
-            checking
-                ? 'Checking readability…'.tl
-                : result == null
-                ? 'Not checked'.tl
-                : result.readable
-                ? 'Readable'.tl
-                : 'Check failed at @stage'.tlParams({
-                    'stage': _sourceCheckStageLabel(result.stage),
-                  }),
-          ),
-          leading: checking
-              ? const SizedBox(
-                  width: 24,
-                  height: 24,
+        final colors = Theme.of(context).colorScheme;
+        final failed = !checking && result != null && !result.readable;
+        return _sourceRowFrame(
+          context,
+          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+          child: Row(
+            children: [
+              if (checking)
+                const SizedBox.square(
+                  dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Icon(
+              else
+                Icon(
                   result == null
                       ? Icons.help_outline
                       : result.readable
                       ? Icons.check_circle_outline
                       : Icons.error_outline,
+                  size: 20,
+                  color: failed ? colors.error : colors.textSecondary,
                 ),
-          trailing: TextButton(
-            onPressed: () => showAppDialog(
-              context: context,
-              builder: (_) => _SourceCheckDialog(source: source),
-            ),
-            child: Text('Check'.tl),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Check readability'.tl,
+                      style: AppText.labelSm.copyWith(color: colors.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      checking
+                          ? 'Checking readability…'.tl
+                          : result == null
+                          ? 'Not checked'.tl
+                          : result.readable
+                          ? 'Readable'.tl
+                          : 'Check failed at @stage'.tlParams({
+                              'stage': _sourceCheckStageLabel(result.stage),
+                            }),
+                      style: AppText.caption.copyWith(
+                        color: failed ? colors.error : colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              TextButton(
+                onPressed: () => showAppDialog(
+                  context: context,
+                  builder: (_) => _SourceCheckDialog(source: source),
+                ),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(64, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text('Check'.tl),
+              ),
+            ],
           ),
         );
       },

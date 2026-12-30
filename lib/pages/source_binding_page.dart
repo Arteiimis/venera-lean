@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_source/source_library.dart';
@@ -120,28 +121,87 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
       final sources = ComicSource.all()
           .where((s) => ComicSourceLibraryManager.isUnbound(s.key))
           .toList();
+      final colors = Theme.of(context).colorScheme;
       return Scaffold(
-        appBar: AppBar(title: Text('Manual binding'.tl)),
+        appBar: Appbar(title: Text('Manual binding'.tl)),
         body: sources.isEmpty
-            ? Center(child: Text('No unbound sources'.tl))
+            ? Center(
+                child: Text(
+                  'No unbound sources'.tl,
+                  style: AppText.bodyMd.copyWith(color: colors.textSecondary),
+                ),
+              )
             : SmoothScrollProvider(
                 builder: (context, controller, physics) => ListView.builder(
                   controller: controller,
                   physics: physics,
+                  padding: EdgeInsets.fromLTRB(
+                    context.pageGutter,
+                    context.pageTopPadding,
+                    context.pageGutter,
+                    context.pageBottomPadding,
+                  ),
                   itemCount: sources.length,
                   itemBuilder: (context, index) {
                     final source = sources[index];
-                    return ListTile(
-                      title: Text(source.name),
-                      subtitle: Text(source.key),
-                      onTap: busyKey == null ? () => _bind(source) : null,
-                      trailing: busyKey == source.key
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.link),
+                    return Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppLayout.blockGap,
+                      ),
+                      child: PaperCard(
+                        onTap: busyKey == null ? () => _bind(source) : null,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 56),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        source.name,
+                                        style: AppText.labelSm.copyWith(
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        source.key,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.caption.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                if (busyKey == source.key)
+                                  const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.link,
+                                    size: 20,
+                                    color: colors.textSecondary,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     );
                   },
                 ),

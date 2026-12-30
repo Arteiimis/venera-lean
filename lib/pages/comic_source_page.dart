@@ -6,9 +6,11 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/components/background_tasks.dart';
+import 'package:venera/components/settings_tiles.dart';
+import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/source_update_service.dart';
-import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_source/availability.dart';
@@ -28,6 +30,56 @@ import 'package:venera/utils/atomic_file.dart';
 import 'package:venera/utils/translations.dart';
 
 part 'source_check.dart';
+
+Widget _sourceRowDivider(BuildContext context) => Divider(
+  height: AppStroke.rule,
+  thickness: AppStroke.rule,
+  color: Theme.of(context).colorScheme.outlineVariant,
+);
+
+Widget _sourceRowFrame(
+  BuildContext context, {
+  required Widget child,
+  VoidCallback? onTap,
+  EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 8,
+  ),
+  double minHeight = 56,
+}) {
+  Widget content = ConstrainedBox(
+    constraints: BoxConstraints(minHeight: minHeight),
+    child: Padding(padding: padding, child: child),
+  );
+  if (onTap != null) {
+    content = Semantics(
+      button: true,
+      enabled: true,
+      child: InkWell(onTap: onTap, child: content),
+    );
+  }
+  return content;
+}
+
+Widget _sourceIconAction({
+  required String tooltip,
+  required IconData icon,
+  required VoidCallback? onPressed,
+}) {
+  return Builder(
+    builder: (context) => Tooltip(
+      message: tooltip,
+      child: IconButton(
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+        color: Theme.of(context).colorScheme.textSecondary,
+        onPressed: onPressed,
+        icon: Icon(icon),
+      ),
+    ),
+  );
+}
 
 typedef _CatalogSource = ({String version, String? url, String? fileName});
 
@@ -668,13 +720,24 @@ class _BodyState extends State<_Body> {
             ),
           ],
         ),
-        buildCard(context),
-        SliverList.builder(
-          itemCount: _order.length,
-          findChildIndexCallback: _findSourceIndex,
-          itemBuilder: (context, index) => _rows[_order[index]]!.widget,
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            context.pageGutter,
+            context.pageTopPadding,
+            context.pageGutter,
+            context.pageBottomPadding,
+          ),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              buildCard(context),
+              SliverList.builder(
+                itemCount: _order.length,
+                findChildIndexCallback: _findSourceIndex,
+                itemBuilder: (context, index) => _rows[_order[index]]!.widget,
+              ),
+            ],
+          ),
         ),
-        SliverPadding(padding: EdgeInsets.only(bottom: context.padding.bottom)),
       ],
     );
   }
@@ -808,96 +871,188 @@ class _BodyState extends State<_Body> {
   }
 
   Widget buildCard(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    void setAutoUpdate(bool value) {
+      appdata.settings['autoUpdateComicSources'] = value;
+      unawaited(appdata.saveData());
+      if (value) unawaited(ComicSourcePage.runStartupUpdates());
+    }
+
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: AppRadius.lgAll,
+      borderSide: BorderSide(
+        color: colors.outline.withValues(alpha: 0.35),
+        width: AppStroke.hairline,
+      ),
+    );
+
     return SliverToBoxAdapter(
-      child: SizedBox(
-        width: double.infinity,
+      child: PaperCard(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              title: Text("Add comic source".tl),
-              leading: const Icon(Icons.dashboard_customize),
-            ),
-            TextField(
-              decoration: InputDecoration(
-                hintText: "URL",
-                border: const UnderlineInputBorder(),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                suffix: IconButton(
-                  onPressed: () => handleAddSource(url),
-                  icon: const Icon(Icons.check),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.dashboard_customize_outlined,
+                    size: 20,
+                    color: colors.textSecondary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      "Add comic source".tl,
+                      style: AppText.labelSm.copyWith(color: colors.onSurface),
+                    ),
+                  ),
+                ],
               ),
-              onChanged: (value) {
-                url = value;
-              },
-              onSubmitted: handleAddSource,
-            ).paddingHorizontal(16).paddingBottom(8),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: "URL",
+                  hintStyle: AppText.bodyMd.copyWith(
+                    color: colors.textTertiary,
+                  ),
+                  filled: true,
+                  fillColor: colors.surfaceContainer,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  border: fieldBorder,
+                  enabledBorder: fieldBorder,
+                  focusedBorder: fieldBorder.copyWith(
+                    borderSide: BorderSide(color: colors.primary, width: 1.4),
+                  ),
+                  suffixIcon: IconButton(
+                    onPressed: () => handleAddSource(url),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                    color: colors.textSecondary,
+                    icon: const Icon(Icons.check, size: 20),
+                  ),
+                  suffixIconConstraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
+                ),
+                onChanged: (value) {
+                  url = value;
+                },
+                onSubmitted: handleAddSource,
+              ),
+            ),
             ListenableBuilder(
               listenable: Listenable.merge([
                 appdata.settings,
                 ComicSourceManager(),
               ]),
-              builder: (context, _) => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  FilledButton.tonalIcon(
-                    icon: const Icon(Icons.library_books_outlined),
-                    label: Text("Source libraries".tl),
-                    onPressed: () =>
-                        context.to(() => const SourceLibrariesPage()),
-                  ),
-                  FilledButton.tonalIcon(
-                    icon: Icon(Icons.file_open_outlined),
-                    label: Text("Use a config file".tl),
-                    onPressed: _selectFile,
-                  ),
-                  FilledButton.tonalIcon(
-                    icon: Icon(Icons.help_outline),
-                    label: Text("Help".tl),
-                    onPressed: help,
-                  ),
-                  const _CheckUpdatesButton(),
-                  if (ComicSourceManager().availableUpdates.isNotEmpty)
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
                     FilledButton.tonalIcon(
-                      icon: const Icon(Icons.system_update_alt),
-                      label: Text("Update all".tl),
-                      onPressed: showSourceUpdateDialog,
-                    ),
-                  if (ComicSource.all().any(
-                    (source) => ComicSourceLibraryManager.isUnbound(source.key),
-                  ))
-                    FilledButton.tonalIcon(
-                      icon: const Icon(Icons.link),
-                      label: Text('Manual binding'.tl),
+                      icon: const Icon(Icons.library_books_outlined),
+                      label: Text("Source libraries".tl),
                       onPressed: () =>
-                          context.to(() => const SourceBindingPage()),
+                          context.to(() => const SourceLibrariesPage()),
                     ),
-                ],
-              ),
-            ).paddingHorizontal(12).paddingVertical(8),
-            const TaskStatusText(taskKey: 'source-check').paddingHorizontal(16),
-            const TaskStatusText(
-              taskKey: 'source-update-all',
-            ).paddingHorizontal(16),
-            ListenableBuilder(
-              listenable: appdata.settings,
-              builder: (context, _) => SwitchListTile(
-                title: Text("Automatically update comic sources".tl),
-                subtitle: Text(
-                  "Only update sources from their bound libraries".tl,
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.file_open_outlined),
+                      label: Text("Use a config file".tl),
+                      onPressed: _selectFile,
+                    ),
+                    FilledButton.tonalIcon(
+                      icon: const Icon(Icons.help_outline),
+                      label: Text("Help".tl),
+                      onPressed: help,
+                    ),
+                    const _CheckUpdatesButton(),
+                    if (ComicSourceManager().availableUpdates.isNotEmpty)
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.system_update_alt),
+                        label: Text("Update all".tl),
+                        onPressed: showSourceUpdateDialog,
+                      ),
+                    if (ComicSource.all().any(
+                      (source) =>
+                          ComicSourceLibraryManager.isUnbound(source.key),
+                    ))
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.link),
+                        label: Text('Manual binding'.tl),
+                        onPressed: () =>
+                            context.to(() => const SourceBindingPage()),
+                      ),
+                  ],
                 ),
-                value: appdata.settings['autoUpdateComicSources'] == true,
-                onChanged: (value) {
-                  appdata.settings['autoUpdateComicSources'] = value;
-                  unawaited(appdata.saveData());
-                  if (value) unawaited(ComicSourcePage.runStartupUpdates());
-                },
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TaskStatusText(taskKey: 'source-check'),
+                  TaskStatusText(taskKey: 'source-update-all'),
+                ],
               ),
             ),
             const SizedBox(height: 8),
+            _sourceRowDivider(context),
+            ListenableBuilder(
+              listenable: appdata.settings,
+              builder: (context, _) {
+                final colors = Theme.of(context).colorScheme;
+                final value =
+                    appdata.settings['autoUpdateComicSources'] == true;
+                return _sourceRowFrame(
+                  context,
+                  onTap: () => setAutoUpdate(!value),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Automatically update comic sources".tl,
+                              style: AppText.labelSm.copyWith(
+                                color: colors.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              "Only update sources from their bound libraries"
+                                  .tl,
+                              style: AppText.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      CompactSwitch(value: value, onChanged: setAutoUpdate),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),
@@ -1237,8 +1392,9 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
   @override
   Widget build(BuildContext context) {
     final items = libraries;
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(
+      appBar: Appbar(
         title: Text("Source libraries".tl),
         actions: [
           const _CheckUpdatesButton(),
@@ -1250,85 +1406,144 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
         ],
       ),
       body: items.isEmpty
-          ? Center(child: Text("No source libraries".tl))
+          ? Center(
+              child: Text(
+                "No source libraries".tl,
+                style: AppText.bodyMd.copyWith(color: colors.textSecondary),
+              ),
+            )
           : SmoothScrollProvider(
-              builder: (context, controller, physics) =>
-                  ReorderableListView.builder(
-                    scrollController: controller,
-                    physics: physics,
-                    padding: const EdgeInsets.all(12),
-                    itemCount: items.length,
-                    onReorderItem: _reorderLibrary,
-                    itemBuilder: (context, index) {
-                      final library = items[index];
-                      return ListTile(
-                        key: ValueKey(library.id),
-                        leading: ReorderableDragStartListener(
-                          index: index,
-                          child: const Icon(Icons.drag_handle),
-                        ),
-                        title: Text(library.name),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(library.url),
-                            Text(
-                              library.lastChecked == null
-                                  ? "Never checked".tl
-                                  : 'Last checked: @time'.tlParams({
-                                      'time':
-                                          DateTime.fromMillisecondsSinceEpoch(
-                                                library.lastChecked!,
-                                              )
-                                              .toLocal()
-                                              .toString()
-                                              .split('.')
-                                              .first,
-                                    }),
-                            ),
-                          ],
-                        ),
+              builder: (context, controller, physics) => ReorderableListView.builder(
+                scrollController: controller,
+                physics: physics,
+                buildDefaultDragHandles: false,
+                padding: EdgeInsets.fromLTRB(
+                  context.pageGutter,
+                  context.pageTopPadding,
+                  context.pageGutter,
+                  context.pageBottomPadding,
+                ),
+                itemCount: items.length,
+                onReorderItem: _reorderLibrary,
+                itemBuilder: (context, index) {
+                  final library = items[index];
+                  return Padding(
+                    key: ValueKey(library.id),
+                    padding: const EdgeInsets.only(bottom: AppLayout.blockGap),
+                    child: PaperCard(
+                      child: InkWell(
                         onTap: () => context.to(
                           () => _LibraryCatalogPage(library: library),
                         ),
-                        trailing: PopupMenuButton<String>(
-                          popUpAnimationStyle: AppMotion.standardStyleFor(
-                            context,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 56),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                            child: Row(
+                              children: [
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Icon(
+                                      Icons.drag_handle,
+                                      size: 20,
+                                      color: colors.textTertiary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        library.name,
+                                        style: AppText.labelSm.copyWith(
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        library.url,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppText.caption.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                      Text(
+                                        library.lastChecked == null
+                                            ? "Never checked".tl
+                                            : 'Last checked: @time'.tlParams({
+                                                'time':
+                                                    DateTime.fromMillisecondsSinceEpoch(
+                                                          library.lastChecked!,
+                                                        )
+                                                        .toLocal()
+                                                        .toString()
+                                                        .split('.')
+                                                        .first,
+                                              }),
+                                        style: AppText.caption.copyWith(
+                                          color: colors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                PopupMenuButton<String>(
+                                  icon: Icon(
+                                    Icons.more_horiz,
+                                    size: 20,
+                                    color: colors.textSecondary,
+                                  ),
+                                  popUpAnimationStyle:
+                                      AppMotion.standardStyleFor(context),
+                                  onSelected: (value) {
+                                    if (value == 'toggle') {
+                                      _flushPendingOrder();
+                                      ComicSourceLibraryManager.setEnabled(
+                                        library.id,
+                                        !library.enabled,
+                                      );
+                                      setState(() {});
+                                    } else if (value == 'edit') {
+                                      _editLibrary(library);
+                                    } else if (value == 'delete') {
+                                      _removeLibrary(library);
+                                    }
+                                  },
+                                  itemBuilder: (context) => [
+                                    PopupMenuItem(
+                                      value: 'toggle',
+                                      child: Text(
+                                        library.enabled
+                                            ? "Disable".tl
+                                            : "Enable".tl,
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'edit',
+                                      child: Text("Edit".tl),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text("Delete".tl),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          onSelected: (value) {
-                            if (value == 'toggle') {
-                              _flushPendingOrder();
-                              ComicSourceLibraryManager.setEnabled(
-                                library.id,
-                                !library.enabled,
-                              );
-                              setState(() {});
-                            } else if (value == 'edit') {
-                              _editLibrary(library);
-                            } else if (value == 'delete') {
-                              _removeLibrary(library);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            PopupMenuItem(
-                              value: 'toggle',
-                              child: Text(
-                                library.enabled ? "Disable".tl : "Enable".tl,
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text("Edit".tl),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              child: Text("Delete".tl),
-                            ),
-                          ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
     );
   }
@@ -1415,12 +1630,16 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     if (loading) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.library.name)),
+        appBar: Appbar(title: Text(widget.library.name)),
         body: Center(
           child: TextButton.icon(
-            icon: const CircularProgressIndicator(),
+            icon: const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
             label: Text("View task".tl),
             onPressed: () => showBackgroundTask(
               context,
@@ -1434,11 +1653,17 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
     }
     final installed = ComicSource.all().map((source) => source.key).toSet();
     return Scaffold(
-      appBar: AppBar(title: Text(widget.library.name)),
+      appBar: Appbar(title: Text(widget.library.name)),
       body: SmoothScrollProvider(
         builder: (context, controller, physics) => ListView.builder(
           controller: controller,
           physics: physics,
+          padding: EdgeInsets.fromLTRB(
+            context.pageGutter,
+            context.pageTopPadding,
+            context.pageGutter,
+            context.pageBottomPadding,
+          ),
           itemCount: entries!.length,
           itemBuilder: (context, index) {
             final entry = entries![index];
@@ -1462,47 +1687,89 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
             final isCurrentVariant =
                 provenance?.originId == widget.library.id &&
                 entryFileName == currentFileName;
-            return ListTile(
-              title: Text(entry['name']?.toString() ?? key),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(entry['version']?.toString() ?? ''),
-                  if (entry['description']?.toString().trim().isNotEmpty ==
-                      true)
-                    Text(entry['description'].toString().trim()),
-                ],
+            final description = entry['description']?.toString().trim() ?? '';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppLayout.blockGap),
+              child: PaperCard(
+                child: _sourceRowFrame(
+                  context,
+                  padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry['name']?.toString() ?? key,
+                              style: AppText.labelSm.copyWith(
+                                color: colors.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              entry['version']?.toString() ?? '',
+                              style: AppText.caption.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                            if (description.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  description,
+                                  style: AppText.caption.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (installed.contains(key))
+                        isCurrentVariant
+                            ? Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Icon(
+                                  Icons.check,
+                                  size: 20,
+                                  color: colors.primary,
+                                ),
+                              )
+                            : _sourceIconAction(
+                                tooltip: "Switch source library".tl,
+                                icon: Icons.swap_horiz,
+                                onPressed: source == null || url == null
+                                    ? null
+                                    : () async {
+                                        await _switchSourceLibrary(
+                                          source: source,
+                                          library: widget.library,
+                                          url: url,
+                                        );
+                                        if (mounted) setState(() {});
+                                      },
+                              )
+                      else
+                        _sourceIconAction(
+                          tooltip: "Add".tl,
+                          icon: Icons.add,
+                          onPressed: url == null
+                              ? null
+                              : () async {
+                                  await _installSourceFromLibrary(
+                                    url,
+                                    widget.library.id,
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                        ),
+                    ],
+                  ),
+                ),
               ),
-              trailing: installed.contains(key)
-                  ? isCurrentVariant
-                        ? const Icon(Icons.check)
-                        : IconButton(
-                            tooltip: "Switch source library".tl,
-                            icon: const Icon(Icons.swap_horiz),
-                            onPressed: source == null || url == null
-                                ? null
-                                : () async {
-                                    await _switchSourceLibrary(
-                                      source: source,
-                                      library: widget.library,
-                                      url: url,
-                                    );
-                                    if (mounted) setState(() {});
-                                  },
-                          )
-                  : IconButton(
-                      tooltip: "Add".tl,
-                      icon: const Icon(Icons.add),
-                      onPressed: url == null
-                          ? null
-                          : () async {
-                              await _installSourceFromLibrary(
-                                url,
-                                widget.library.id,
-                              );
-                              if (mounted) setState(() {});
-                            },
-                    ),
             );
           },
         ),
@@ -1642,24 +1909,40 @@ class _CheckUpdatesButton extends StatelessWidget {
       builder: (context, _) {
         final running =
             BackgroundTasks.instance.latest('source-check')?.isRunning == true;
+        final label = running ? "Checking".tl : "Check updates".tl;
+        void check() {
+          final future = ComicSourcePage.checkComicSourceUpdate();
+          unawaited(
+            future.catchError((Object error, StackTrace stack) {
+              Log.error('ComicSource', error, stack);
+              return -1;
+            }),
+          );
+          unawaited(
+            showBackgroundTask(
+              context,
+              BackgroundTasks.instance.latest('source-check')!,
+            ),
+          );
+        }
+
+        if (context.contentIsCompact) {
+          return IconButton(
+            tooltip: label,
+            onPressed: check,
+            icon: running
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.update),
+          );
+        }
         return FilledButton.tonalIcon(
           icon: const Icon(Icons.update),
-          label: Text(running ? "Checking".tl : "Check updates".tl),
-          onPressed: () {
-            final future = ComicSourcePage.checkComicSourceUpdate();
-            unawaited(
-              future.catchError((Object error, StackTrace stack) {
-                Log.error('ComicSource', error, stack);
-                return -1;
-              }),
-            );
-            unawaited(
-              showBackgroundTask(
-                context,
-                BackgroundTasks.instance.latest('source-check')!,
-              ),
-            );
-          },
+          label: Text(label),
+          onPressed: check,
         );
       },
     );
@@ -1705,13 +1988,26 @@ class _CallbackSettingState extends State<_CallbackSetting> {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(title.ts(widget.sourceKey)),
-      trailing: Button.normal(
-        onPressed: onClick,
-        isLoading: isLoading,
-        child: Text(buttonText.ts(widget.sourceKey)),
-      ).fixHeight(32),
+    final colors = Theme.of(context).colorScheme;
+    return _sourceRowFrame(
+      context,
+      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title.ts(widget.sourceKey),
+              style: AppText.labelSm.copyWith(color: colors.onSurface),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Button.normal(
+            onPressed: onClick,
+            isLoading: isLoading,
+            child: Text(buttonText.ts(widget.sourceKey)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1785,6 +2081,7 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final snapshot = widget.snapshot;
     final updateState = snapshot.updateState;
     final stateLabel = switch (updateState) {
@@ -1798,128 +2095,172 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
       null => null,
     };
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 16),
-        ListTile(
-          onTap: () => setState(() => _expanded = !_expanded),
-          title: LayoutBuilder(
-            builder: (context, constraints) {
-              return Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                    child: Text(
-                      source.name,
-                      style: ts.s18,
-                      overflow: TextOverflow.ellipsis,
+    return Padding(
+      padding: const EdgeInsets.only(top: AppLayout.blockGap),
+      child: PaperCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.extension_outlined,
+                          size: 20,
+                          color: colors.textSecondary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  return Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      ConstrainedBox(
+                                        constraints: BoxConstraints(
+                                          maxWidth: constraints.maxWidth,
+                                        ),
+                                        child: Text(
+                                          source.name,
+                                          style: AppText.titleSm.copyWith(
+                                            color: colors.onSurface,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: colors.surfaceContainer,
+                                          borderRadius: AppRadius.smAll,
+                                        ),
+                                        child: Text(
+                                          source.version,
+                                          style: AppText.caption.copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                      if (snapshot.hasUpdate)
+                                        Tooltip(
+                                          message: snapshot.newVersion ?? '',
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colors.primaryContainer,
+                                              borderRadius: AppRadius.smAll,
+                                            ),
+                                            child: Text(
+                                              "New Version".tl,
+                                              style: AppText.caption.copyWith(
+                                                color:
+                                                    colors.onPrimaryContainer,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      if (stateLabel != null)
+                                        Text(
+                                          stateLabel,
+                                          style: AppText.caption.copyWith(
+                                            color:
+                                                updateState ==
+                                                    ComicSourceUpdateState
+                                                        .failed
+                                                ? colors.error
+                                                : colors.primary,
+                                          ),
+                                        ),
+                                    ],
+                                  );
+                                },
+                              ),
+                              if (snapshot.provenanceText != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    snapshot.provenanceText!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppText.caption.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        _sourceIconAction(
+                          tooltip: "Edit".tl,
+                          icon: Icons.edit_note,
+                          onPressed: updateState == null
+                              ? () => widget.edit(source)
+                              : null,
+                        ),
+                        _sourceIconAction(
+                          tooltip: "Update".tl,
+                          icon: Icons.update,
+                          onPressed: () => widget.update(source),
+                        ),
+                        _sourceIconAction(
+                          tooltip: "Delete".tl,
+                          icon: Icons.delete,
+                          onPressed: updateState == null
+                              ? () => widget.delete(source)
+                              : null,
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          _expanded ? Icons.expand_less : Icons.expand_more,
+                          size: 20,
+                          color: colors.textTertiary,
+                        ),
+                      ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.colorScheme.surfaceContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      source.version,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                  ),
-                  if (snapshot.hasUpdate)
-                    Tooltip(
-                      message: snapshot.newVersion ?? '',
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          "New Version".tl,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  if (stateLabel != null)
-                    Text(
-                      stateLabel,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: updateState == ComicSourceUpdateState.failed
-                            ? context.colorScheme.error
-                            : context.colorScheme.primary,
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          subtitle: snapshot.provenanceText == null
-              ? null
-              : Text(
-                  snapshot.provenanceText!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Tooltip(
-                message: "Edit".tl,
-                child: IconButton(
-                  onPressed: updateState == null
-                      ? () => widget.edit(source)
-                      : null,
-                  icon: const Icon(Icons.edit_note),
-                ),
-              ),
-              Tooltip(
-                message: "Update".tl,
-                child: IconButton(
-                  onPressed: () => widget.update(source),
-                  icon: const Icon(Icons.update),
-                ),
-              ),
-              Tooltip(
-                message: "Delete".tl,
-                child: IconButton(
-                  onPressed: updateState == null
-                      ? () => widget.delete(source)
-                      : null,
-                  icon: const Icon(Icons.delete),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: context.colorScheme.outlineVariant,
-                width: 0.6,
               ),
             ),
-          ),
+            SettingsAnimatedVisibility(
+              visible: _expanded,
+              child: _expanded
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final row in [
+                          ...buildSourceSettings(),
+                          _SourceCheckTile(source: source),
+                          ..._buildAccount(),
+                        ]) ...[_sourceRowDivider(context), row],
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
         ),
-        if (_expanded) ...[
-          Column(children: buildSourceSettings().toList()),
-          _SourceCheckTile(source: source),
-          Column(children: _buildAccount().toList()),
-        ],
-      ],
+      ),
     );
   }
 
@@ -1961,65 +2302,116 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
                   )['text'] ??
                   current;
             }
-            yield ListTile(
-              title: Text((item.value['title'] as String).ts(source.key)),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Select(
-                    current: current?.toString().ts(source.key),
-                    values: (item.value['options'] as List)
-                        .map<String>(
-                          (e) => ((e['text'] ?? e['value']) as String).ts(
-                            source.key,
-                          ),
-                        )
-                        .toList(),
-                    onTap: (i) {
-                      writeSetting(key, item.value['options'][i]['value']);
-                    },
+            yield _sourceRowFrame(
+              context,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    (item.value['title'] as String).ts(source.key),
+                    style: AppText.labelSm.copyWith(
+                      color: context.colorScheme.onSurface,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Select(
+                      current: current?.toString().ts(source.key),
+                      values: (item.value['options'] as List)
+                          .map<String>(
+                            (e) => ((e['text'] ?? e['value']) as String).ts(
+                              source.key,
+                            ),
+                          )
+                          .toList(),
+                      onTap: (i) {
+                        writeSetting(key, item.value['options'][i]['value']);
+                      },
+                    ),
+                  ),
+                ],
               ),
             );
           case "switch":
-            var current = source.data['settings'][key] ?? item.value['default'];
-            yield ListTile(
-              title: Text((item.value['title'] as String).ts(source.key)),
-              trailing: Switch(
-                value: current,
-                onChanged: (v) {
-                  writeSetting(key, v);
-                },
+            final current =
+                (source.data['settings'][key] ?? item.value['default']) == true;
+            yield _sourceRowFrame(
+              context,
+              onTap: () => writeSetting(key, !current),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      (item.value['title'] as String).ts(source.key),
+                      style: AppText.labelSm.copyWith(
+                        color: context.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  CompactSwitch(
+                    value: current,
+                    onChanged: (v) {
+                      writeSetting(key, v);
+                    },
+                  ),
+                ],
               ),
             );
           case "input":
             var current =
                 source.data['settings'][key] ?? item.value['default'] ?? '';
-            yield ListTile(
-              title: Text((item.value['title'] as String).ts(source.key)),
-              subtitle: Text(
-                current,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: IconButton(
-                icon: const Icon(Icons.edit),
-                onPressed: () {
-                  showInputDialog(
-                    context: context,
-                    title: (item.value['title'] as String).ts(source.key),
-                    initialValue: current,
-                    inputValidator: item.value['validator'] == null
-                        ? null
-                        : RegExp(item.value['validator']),
-                    onConfirm: (value) {
-                      writeSetting(key, value);
-                      return null;
+            yield _sourceRowFrame(
+              context,
+              padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (item.value['title'] as String).ts(source.key),
+                          style: AppText.labelSm.copyWith(
+                            color: context.colorScheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          current,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.caption.copyWith(
+                            color: context.colorScheme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  _sourceIconAction(
+                    tooltip: "Edit".tl,
+                    icon: Icons.edit,
+                    onPressed: () {
+                      showInputDialog(
+                        context: context,
+                        title: (item.value['title'] as String).ts(source.key),
+                        initialValue: current,
+                        inputValidator: item.value['validator'] == null
+                            ? null
+                            : RegExp(item.value['validator']),
+                        onConfirm: (value) {
+                          writeSetting(key, value);
+                          return null;
+                        },
+                      );
                     },
-                  );
-                },
+                  ),
+                ],
               ),
             );
           case "callback":
@@ -2035,11 +2427,13 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
 
   Iterable<Widget> _buildAccount() sync* {
     if (source.account == null) return;
+    final colors = Theme.of(context).colorScheme;
+    final titleStyle = AppText.labelSm.copyWith(color: colors.onSurface);
+    final subtitleStyle = AppText.caption.copyWith(color: colors.textSecondary);
     final bool logged = source.isLogged;
     if (!logged) {
-      yield ListTile(
-        title: Text("Log in".tl),
-        trailing: const Icon(Icons.arrow_right),
+      yield _sourceRowFrame(
+        context,
         onTap: () async {
           await context.to(
             () => _LoginPage(config: source.account!, source: source),
@@ -2047,6 +2441,12 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
           source.saveData();
           setState(() {});
         },
+        child: Row(
+          children: [
+            Expanded(child: Text("Log in".tl, style: titleStyle)),
+            Icon(Icons.chevron_right, size: 20, color: colors.textTertiary),
+          ],
+        ),
       );
     }
     if (logged) {
@@ -2054,18 +2454,40 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
         if (item.builder != null) {
           yield item.builder!(context);
         } else {
-          yield ListTile(
-            title: Text(item.title.tl),
-            subtitle: item.data == null ? null : Text(item.data!()),
+          yield _sourceRowFrame(
+            context,
             onTap: item.onTap,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.title.tl, style: titleStyle),
+                      if (item.data != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(item.data!(), style: subtitleStyle),
+                        ),
+                    ],
+                  ),
+                ),
+                if (item.onTap != null)
+                  Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: colors.textTertiary,
+                  ),
+              ],
+            ),
           );
         }
       }
       if (source.data["account"] is List) {
         bool loading = _reLogin[source.key] == true;
-        yield ListTile(
-          title: Text("Re-login".tl),
-          subtitle: Text("Click if login expired".tl),
+        yield _sourceRowFrame(
+          context,
           onTap: () async {
             if (source.data["account"] == null) {
               context.showMessage(message: "No data".tl);
@@ -2085,16 +2507,33 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
               _reLogin[source.key] = false;
             });
           },
-          trailing: loading
-              ? const SizedBox.square(
-                  dimension: 24,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("Re-login".tl, style: titleStyle),
+                    const SizedBox(height: 2),
+                    Text("Click if login expired".tl, style: subtitleStyle),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (loading)
+                const SizedBox.square(
+                  dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.refresh),
+              else
+                Icon(Icons.refresh, size: 20, color: colors.textSecondary),
+            ],
+          ),
         );
       }
-      yield ListTile(
-        title: Text("Log out".tl),
+      yield _sourceRowFrame(
+        context,
         onTap: () {
           source.data["account"] = null;
           NetworkFavoriteStatusManager().clearSource(source.key);
@@ -2103,7 +2542,12 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
           ComicSourceManager().notifyStateChange();
           setState(() {});
         },
-        trailing: const Icon(Icons.logout),
+        child: Row(
+          children: [
+            Expanded(child: Text("Log out".tl, style: titleStyle)),
+            Icon(Icons.logout, size: 20, color: colors.textSecondary),
+          ],
+        ),
       );
     }
   }
@@ -2129,99 +2573,111 @@ class _LoginPageState extends State<_LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: const Appbar(title: Text('')),
       body: Center(
-        child: Container(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          constraints: const BoxConstraints(maxWidth: 400),
-          child: AutofillGroup(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text("Login".tl, style: const TextStyle(fontSize: 24)),
-                const SizedBox(height: 32),
-                if (widget.config.cookieFields == null)
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: "Username".tl,
-                      border: const OutlineInputBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: PaperCard(
+              padding: const EdgeInsets.all(20),
+              child: AutofillGroup(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      "Login".tl,
+                      textAlign: TextAlign.center,
+                      style: AppText.headline.copyWith(color: colors.onSurface),
                     ),
-                    enabled: widget.config.login != null,
-                    onChanged: (s) {
-                      username = s;
-                    },
-                    autofillHints: const [AutofillHints.username],
-                  ).paddingBottom(16),
-                if (widget.config.cookieFields == null)
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: "Password".tl,
-                      border: const OutlineInputBorder(),
-                    ),
-                    obscureText: true,
-                    enabled: widget.config.login != null,
-                    onChanged: (s) {
-                      password = s;
-                    },
-                    onSubmitted: (s) => login(),
-                    autofillHints: const [AutofillHints.password],
-                  ).paddingBottom(16),
-                for (var field in widget.config.cookieFields ?? <String>[])
-                  TextField(
-                    decoration: InputDecoration(
-                      labelText: field,
-                      border: const OutlineInputBorder(),
-                    ),
-                    obscureText: true,
-                    enabled: widget.config.validateCookies != null,
-                    onChanged: (s) {
-                      _cookies[field] = s;
-                    },
-                  ).paddingBottom(16),
-                if (widget.config.login == null &&
-                    widget.config.cookieFields == null)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.error_outline),
-                      const SizedBox(width: 8),
-                      Text("Login with password is disabled".tl),
-                    ],
-                  )
-                else
-                  Button.filled(
-                    isLoading: loading,
-                    onPressed: login,
-                    child: Text("Continue".tl),
-                  ),
-                const SizedBox(height: 24),
-                if (widget.config.loginWebsite != null)
-                  TextButton(
-                    onPressed: () {
-                      if (App.isLinux) {
-                        loginWithWebview2();
-                      } else {
-                        loginWithWebview();
-                      }
-                    },
-                    child: Text("Login with webview".tl),
-                  ),
-                const SizedBox(height: 8),
-                if (widget.config.registerWebsite != null)
-                  TextButton(
-                    onPressed: () =>
-                        launchUrlString(widget.config.registerWebsite!),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.link),
-                        const SizedBox(width: 8),
-                        Text("Create Account".tl),
-                      ],
-                    ),
-                  ),
-              ],
+                    const SizedBox(height: 24),
+                    if (widget.config.cookieFields == null)
+                      TextField(
+                        decoration: InputDecoration(labelText: "Username".tl),
+                        enabled: widget.config.login != null,
+                        onChanged: (s) {
+                          username = s;
+                        },
+                        autofillHints: const [AutofillHints.username],
+                      ).paddingBottom(16),
+                    if (widget.config.cookieFields == null)
+                      TextField(
+                        decoration: InputDecoration(labelText: "Password".tl),
+                        obscureText: true,
+                        enabled: widget.config.login != null,
+                        onChanged: (s) {
+                          password = s;
+                        },
+                        onSubmitted: (s) => login(),
+                        autofillHints: const [AutofillHints.password],
+                      ).paddingBottom(16),
+                    for (var field in widget.config.cookieFields ?? <String>[])
+                      TextField(
+                        decoration: InputDecoration(labelText: field),
+                        obscureText: true,
+                        enabled: widget.config.validateCookies != null,
+                        onChanged: (s) {
+                          _cookies[field] = s;
+                        },
+                      ).paddingBottom(16),
+                    if (widget.config.login == null &&
+                        widget.config.cookieFields == null)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 20,
+                            color: colors.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              "Login with password is disabled".tl,
+                              style: AppText.bodySm.copyWith(
+                                color: colors.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      Button.filled(
+                        isLoading: loading,
+                        onPressed: login,
+                        child: Text("Continue".tl),
+                      ),
+                    const SizedBox(height: 16),
+                    if (widget.config.loginWebsite != null)
+                      TextButton(
+                        onPressed: () {
+                          if (App.isLinux) {
+                            loginWithWebview2();
+                          } else {
+                            loginWithWebview();
+                          }
+                        },
+                        child: Text("Login with webview".tl),
+                      ),
+                    if (widget.config.registerWebsite != null)
+                      TextButton(
+                        onPressed: () =>
+                            launchUrlString(widget.config.registerWebsite!),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.link, size: 18),
+                            const SizedBox(width: 8),
+                            Text("Create Account".tl),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

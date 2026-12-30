@@ -41,7 +41,11 @@ class PaperCard extends StatelessWidget {
       content = Padding(padding: padding!, child: content);
     }
     if (onTap != null) {
-      content = InkWell(onTap: onTap, customBorder: shape, child: content);
+      content = Semantics(
+        button: true,
+        enabled: true,
+        child: InkWell(onTap: onTap, customBorder: shape, child: content),
+      );
     }
     Widget card = Material(
       color: color ?? colors.surfaceContainerLow,

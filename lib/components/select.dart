@@ -19,11 +19,12 @@ class Select extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colorScheme;
     return Container(
       decoration: BoxDecoration(
-        color: context.colorScheme.surfaceContainer,
+        color: colors.surfaceContainer,
         border: Border.all(
-          color: context.colorScheme.outlineVariant,
+          color: colors.outline.withValues(alpha: 0.45),
           width: AppStroke.hairline,
         ),
         borderRadius: AppRadius.lgAll,
@@ -113,13 +114,21 @@ class OptionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colorScheme;
+    final foreground = isSelected
+        ? colors.onPrimaryContainer
+        : colors.textSecondary;
     return AnimatedContainer(
       duration: AppMotion.micro(context),
       curve: AppMotion.microCurve,
       decoration: BoxDecoration(
-        color: isSelected
-            ? context.colorScheme.primaryContainer
-            : context.colorScheme.surfaceContainer,
+        color: isSelected ? colors.primaryContainer : colors.surfaceContainer,
+        border: Border.all(
+          color: isSelected
+              ? colors.primary.withValues(alpha: 0.4)
+              : colors.outline.withValues(alpha: 0.35),
+          width: AppStroke.hairline,
+        ),
         borderRadius: AppRadius.smAll,
       ),
       child: Material(
@@ -132,10 +141,8 @@ class OptionChip extends StatelessWidget {
             child: Text(
               text,
               style: AppText.bodySm.copyWith(
-                fontWeight: FontWeight.w600,
-                color: isSelected
-                    ? context.colorScheme.onPrimaryContainer
-                    : context.colorScheme.textSecondary,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: foreground,
               ),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/components/rich_comment_content.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
@@ -540,22 +541,32 @@ class _CommentTileState extends State<CommentTile> {
     ).paddingTop(8);
   }
 
+  BoxDecoration _actionDecoration(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return BoxDecoration(
+      color: colors.surfaceContainer,
+      borderRadius: AppRadius.fullAll,
+      border: Border.all(
+        color: colors.outline.withValues(alpha: 0.3),
+        width: AppStroke.hairline,
+      ),
+    );
+  }
+
   Widget buildReply() {
+    final iconColor = Theme.of(context).colorScheme.textSecondary;
     return Container(
       margin: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: _actionDecoration(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.fullAll,
         onTap: () {
           widget.onReply(context);
         },
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.insert_comment_outlined, size: 16),
+            Icon(Icons.insert_comment_outlined, size: 16, color: iconColor),
             const SizedBox(width: 8),
             Text(widget.comment.replyCount.toString()),
           ],
@@ -571,14 +582,12 @@ class _CommentTileState extends State<CommentTile> {
   var likes = 0;
 
   Widget buildLike() {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: _actionDecoration(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.fullAll,
         onTap: () async {
           if (isLiking) return;
           setState(() {
@@ -610,13 +619,13 @@ class _CommentTileState extends State<CommentTile> {
                 child: CircularProgressIndicator(),
               )
             else if (isLiked)
-              Icon(
-                Icons.favorite,
-                size: 16,
-                color: context.useTextColor(Colors.red),
-              )
+              Icon(Icons.favorite, size: 16, color: colors.primary)
             else
-              const Icon(Icons.favorite_border, size: 16),
+              Icon(
+                Icons.favorite_border,
+                size: 16,
+                color: colors.textSecondary,
+              ),
             const SizedBox(width: 8),
             Text(likes.toString()),
           ],
@@ -670,24 +679,19 @@ class _CommentTileState extends State<CommentTile> {
   }
 
   Widget buildVote() {
-    var upColor = context.colorScheme.outline;
+    final colors = Theme.of(context).colorScheme;
+    var upColor = colors.textSecondary;
     if (voteStatus == 1) {
-      upColor = context.useTextColor(Colors.red);
+      upColor = colors.primary;
     }
-    var downColor = context.colorScheme.outline;
+    var downColor = colors.textSecondary;
     if (voteStatus == -1) {
-      downColor = context.useTextColor(Colors.blue);
+      downColor = colors.primary;
     }
 
     return Container(
       margin: const EdgeInsets.only(left: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          width: 0.6,
-        ),
-      ),
+      decoration: _actionDecoration(context),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

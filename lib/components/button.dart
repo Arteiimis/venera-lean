@@ -73,6 +73,7 @@ class Button extends StatefulWidget {
     String? tooltip,
     bool isLoading = false,
     HitTestBehavior behavior = HitTestBehavior.deferToChild,
+    double boxPadding = 6,
   }) {
     return _IconButton(
       key: key,
@@ -83,6 +84,7 @@ class Button extends StatefulWidget {
       tooltip: tooltip,
       behavior: behavior,
       isLoading: isLoading,
+      boxPadding: boxPadding,
     );
   }
 
@@ -123,7 +125,11 @@ class _ButtonState extends State<Button> {
 
   @override
   Widget build(BuildContext context) {
-    var padding = widget.padding ?? const EdgeInsets.symmetric(horizontal: 16);
+    var padding =
+        widget.padding ??
+        EdgeInsets.symmetric(
+          horizontal: widget.type == ButtonType.text ? 12 : 20,
+        );
     var width = widget.width;
     if (width != null) {
       width = width - padding.horizontal;
@@ -135,12 +141,14 @@ class _ButtonState extends State<Button> {
     Widget child = IconTheme(
       data: IconThemeData(color: textColor),
       child: DefaultTextStyle(
-        style: TextStyle(color: textColor, fontSize: 14),
+        style: TextStyle(
+          color: textColor,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
         child: isLoading
             ? CircularProgressIndicator(
-                color: widget.type == ButtonType.filled
-                    ? context.colorScheme.inversePrimary
-                    : context.colorScheme.primary,
+                color: textColor,
                 strokeWidth: 1.8,
               ).fixWidth(16).fixHeight(16)
             : widget.child,
@@ -167,10 +175,10 @@ class _ButtonState extends State<Button> {
           duration: AppMotion.micro(context),
           curve: AppMotion.microCurve,
           padding: padding,
-          constraints: const BoxConstraints(minWidth: 76, minHeight: 32),
+          constraints: const BoxConstraints(minWidth: 76, minHeight: 40),
           decoration: BoxDecoration(
             color: buttonColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: AppRadius.fullAll,
             boxShadow:
                 (isHover &&
                     !isLoading &&
@@ -187,9 +195,9 @@ class _ButtonState extends State<Button> {
             border: widget.type == ButtonType.outlined
                 ? Border.all(
                     color:
-                        widget.color ??
-                        Theme.of(context).colorScheme.outlineVariant,
-                    width: 0.6,
+                        widget.color?.withValues(alpha: 0.55) ??
+                        context.colorScheme.outline.withValues(alpha: 0.55),
+                    width: AppStroke.hairline,
                   )
                 : null,
           ),
@@ -209,7 +217,7 @@ class _ButtonState extends State<Button> {
 
   Color get buttonColor {
     if (widget.type == ButtonType.filled) {
-      var color = widget.color ?? context.colorScheme.primary;
+      var color = widget.color ?? context.colorScheme.primaryContainer;
       if (isHover) {
         return color.toOpacity(0.9);
       } else {
@@ -217,7 +225,7 @@ class _ButtonState extends State<Button> {
       }
     }
     if (widget.type == ButtonType.normal) {
-      var color = widget.color ?? context.colorScheme.surfaceContainer;
+      var color = widget.color ?? context.colorScheme.primaryContainer;
       if (isHover) {
         return color.toOpacity(0.9);
       } else {
@@ -234,11 +242,24 @@ class _ButtonState extends State<Button> {
     if (widget.type == ButtonType.outlined) {
       return widget.color ?? context.colorScheme.primary;
     }
-    return widget.type == ButtonType.filled
-        ? context.colorScheme.onPrimary
-        : (widget.type == ButtonType.text
-              ? widget.color ?? context.colorScheme.primary
-              : context.colorScheme.onSurface);
+    if (widget.type == ButtonType.filled) {
+      if (widget.color == null) {
+        return context.colorScheme.primary;
+      }
+      if (widget.color == context.colorScheme.error) {
+        return context.colorScheme.onError;
+      }
+      return ThemeData.estimateBrightnessForColor(widget.color!) ==
+              Brightness.dark
+          ? Colors.white
+          : Colors.black;
+    }
+    if (widget.type == ButtonType.text) {
+      return widget.color ?? context.colorScheme.primary;
+    }
+    return widget.color == null
+        ? context.colorScheme.primary
+        : context.colorScheme.onSurface;
   }
 }
 
@@ -252,6 +273,7 @@ class _IconButton extends StatefulWidget {
     this.tooltip,
     this.isLoading = false,
     this.behavior = HitTestBehavior.deferToChild,
+    this.boxPadding = 6,
   });
 
   final Widget icon;
@@ -268,6 +290,8 @@ class _IconButton extends StatefulWidget {
 
   final bool isLoading;
 
+  final double boxPadding;
+
   @override
   State<_IconButton> createState() => _IconButtonState();
 }
@@ -281,7 +305,7 @@ class _IconButtonState extends State<_IconButton> {
     Widget icon = IconTheme(
       data: IconThemeData(
         size: iconSize,
-        color: widget.color ?? context.colorScheme.primary,
+        color: widget.color ?? context.colorScheme.onSurface,
       ),
       child: widget.icon,
     );
@@ -305,11 +329,11 @@ class _IconButtonState extends State<_IconButton> {
           child: Container(
             decoration: BoxDecoration(
               color: isHover
-                  ? Theme.of(context).colorScheme.outlineVariant.toOpacity(0.4)
+                  ? context.colorScheme.outlineVariant.toOpacity(0.4)
                   : null,
-              borderRadius: BorderRadius.circular((iconSize + 12) / 2),
+              borderRadius: AppRadius.fullAll,
             ),
-            padding: const EdgeInsets.all(6),
+            padding: EdgeInsets.all(widget.boxPadding),
             child: icon,
           ),
         ),
@@ -334,6 +358,8 @@ class _MenuButtonState extends State<MenuButton> {
       message: 'more'.tl,
       child: Button.icon(
         icon: const Icon(Icons.more_horiz),
+        size: 20,
+        boxPadding: 14,
         onPressed: () {
           var renderBox = context.findRenderObject() as RenderBox;
           var offset = renderBox.localToGlobal(Offset.zero);

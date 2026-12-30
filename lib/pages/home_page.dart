@@ -4,6 +4,7 @@ import 'package:sliver_tools/sliver_tools.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/home_layout.dart';
 import 'package:venera/foundation/home_prefetch.dart';
@@ -655,7 +656,15 @@ class _Local extends StatelessWidget {
               Row(
                 children: [
                   const Spacer(),
-                  Button.filled(
+                  FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: context.colorScheme.primaryContainer,
+                      foregroundColor: context.colorScheme.primary,
+                      minimumSize: const Size(64, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: const StadiumBorder(),
+                    ),
                     onPressed: _showImportComicsDialog,
                     child: Text("Import".tl),
                   ),
@@ -1031,9 +1040,10 @@ class _ImageFavoritesState extends State<ImageFavorites> {
   }
 
   Widget buildTypeButton(int type, String text) {
-    const radius = 24.0;
+    final colors = context.colorScheme;
+    final selected = displayType == type;
     return InkWell(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: AppRadius.fullAll,
       onTap: () async {
         setState(() {
           displayType = type;
@@ -1047,17 +1057,29 @@ class _ImageFavoritesState extends State<ImageFavorites> {
         );
       },
       child: AnimatedContainer(
-        width: 96,
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        height: 32,
+        constraints: const BoxConstraints(minWidth: 76),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: displayType == type
-              ? context.colorScheme.primaryContainer
-              : context.colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(radius),
+          color: selected ? colors.primaryContainer : null,
+          borderRadius: AppRadius.fullAll,
+          border: Border.all(
+            color: selected
+                ? colors.primary.withValues(alpha: 0.4)
+                : colors.outline.withValues(alpha: 0.4),
+            width: AppStroke.hairline,
+          ),
         ),
         duration: AppMotion.micro(context),
         curve: AppMotion.microCurve,
-        child: Center(child: Text(text, style: ts.s16)),
+        child: Text(
+          text,
+          style: AppText.bodySm.copyWith(
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? colors.primary : colors.textSecondary,
+          ),
+        ),
       ),
     );
   }

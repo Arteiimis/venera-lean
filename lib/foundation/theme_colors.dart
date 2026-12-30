@@ -135,6 +135,8 @@ ThemeData buildAppTheme(
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        backgroundColor: scheme.primaryContainer,
+        foregroundColor: scheme.primary,
         shape: const StadiumBorder(),
         minimumSize: const Size(64, 40),
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -147,7 +149,10 @@ ThemeData buildAppTheme(
         shape: const StadiumBorder(),
         minimumSize: const Size(64, 40),
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        side: BorderSide(color: scheme.outlineVariant, width: 0.8),
+        side: BorderSide(
+          color: scheme.outline.withValues(alpha: 0.55),
+          width: 0.8,
+        ),
         textStyle: buttonText,
       ),
     ),
@@ -244,7 +249,10 @@ ThemeData buildAppTheme(
     ),
     chipTheme: ChipThemeData(
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
-      side: BorderSide(color: scheme.outlineVariant, width: 0.6),
+      side: BorderSide(
+        color: scheme.outline.withValues(alpha: 0.4),
+        width: 0.6,
+      ),
       backgroundColor: scheme.surfaceContainer,
       selectedColor: scheme.primaryContainer,
       labelStyle: theme.textTheme.labelLarge?.copyWith(
@@ -266,7 +274,28 @@ ThemeData buildAppTheme(
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(
         borderRadius: AppRadius.lgAll,
-        borderSide: BorderSide(color: scheme.outlineVariant, width: 0.8),
+        borderSide: BorderSide(
+          color: scheme.outline.withValues(alpha: 0.35),
+          width: AppStroke.hairline,
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: AppRadius.lgAll,
+        borderSide: BorderSide(
+          color: scheme.outline.withValues(alpha: 0.35),
+          width: AppStroke.hairline,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: AppRadius.lgAll,
+        borderSide: BorderSide(color: scheme.primary, width: 1.4),
+      ),
+      disabledBorder: OutlineInputBorder(
+        borderRadius: AppRadius.lgAll,
+        borderSide: BorderSide(
+          color: scheme.outline.withValues(alpha: 0.2),
+          width: AppStroke.hairline,
+        ),
       ),
     ),
     tooltipTheme: TooltipThemeData(
@@ -321,6 +350,16 @@ ColorScheme _paperScheme(ColorScheme base, Brightness brightness) {
       surface,
     ),
     onPrimaryContainer: base.primary,
+    secondaryContainer: Color.alphaBlend(
+      base.secondary.withValues(alpha: dark ? 0.18 : 0.12),
+      surface,
+    ),
+    onSecondaryContainer: base.secondary,
+    tertiaryContainer: Color.alphaBlend(
+      base.tertiary.withValues(alpha: dark ? 0.18 : 0.12),
+      surface,
+    ),
+    onTertiaryContainer: base.tertiary,
     inverseSurface: onSurface,
     onInverseSurface: surface,
     error: dark ? PaperPalette.darkDanger : PaperPalette.lightDanger,

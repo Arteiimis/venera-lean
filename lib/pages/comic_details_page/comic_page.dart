@@ -11,6 +11,7 @@ import 'package:venera/components/comic_author_link.dart';
 import 'package:venera/components/comment_widgets.dart';
 import 'package:venera/components/rich_comment_content.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/foundation/comic_type.dart';
@@ -397,113 +398,124 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   Widget buildActions() {
-    bool isMobile = context.contentSize == ContentSize.compact;
-    bool hasHistory = history != null && (history!.ep > 1 || history!.page > 1);
+    final isCompact = context.contentSize == ContentSize.compact;
+    final colors = context.colorScheme;
+    final hasHistory =
+        history != null && (history!.ep > 1 || history!.page > 1);
+    final primaryAction = FilledButton.icon(
+      onPressed: hasHistory ? continueRead : read,
+      icon: Icon(hasHistory ? Icons.menu_book : Icons.play_arrow, size: 18),
+      label: Text((hasHistory ? 'Continue' : 'Read').tl),
+    );
+    final downloadAction = OutlinedButton.icon(
+      onPressed: download,
+      icon: const Icon(Icons.download, size: 18),
+      label: Text('Download'.tl),
+    );
+    final startAction = hasHistory
+        ? _ActionButton(
+            icon: const Icon(Icons.play_circle_outline),
+            text: 'Start'.tl,
+            onPressed: read,
+          )
+        : null;
+    final likeAction = data!.isLiked != null
+        ? _ActionButton(
+            icon: const Icon(Icons.favorite_border),
+            activeIcon: const Icon(Icons.favorite),
+            isActive: isLiked,
+            text:
+                ((data!.likesCount != null)
+                        ? (data!.likesCount! + (isLiked ? 1 : 0))
+                        : (isLiked ? 'Liked'.tl : 'Like'.tl))
+                    .toString(),
+            isLoading: isLiking,
+            onPressed: likeOrUnlike,
+          )
+        : null;
+    final favoriteAction = _ActionButton(
+      icon: const Icon(Icons.bookmark_outline_outlined),
+      activeIcon: const Icon(Icons.bookmark),
+      isActive: isFavorite || isAddToLocalFav,
+      text: 'Favorite'.tl,
+      onPressed: openFavPanel,
+      onLongPressed: quickFavorite,
+    );
+    final commentsAction = comicSource.commentsLoader != null
+        ? _ActionButton(
+            icon: const Icon(Icons.comment),
+            text: (comic.commentCount ?? 'Comments'.tl).toString(),
+            onPressed: showComments,
+          )
+        : null;
+    final shareAction = _ActionButton(
+      icon: const Icon(Icons.share),
+      text: 'Share'.tl,
+      onPressed: share,
+    );
+    final secondaryActions = <Widget>[
+      ?startAction,
+      if (hasLocalCopy)
+        _ActionButton(
+          icon: const Icon(Icons.refresh),
+          text: 'Re-download'.tl,
+          onPressed: () => download(replace: true),
+        ),
+      ?likeAction,
+      favoriteAction,
+      ?commentsAction,
+      shareAction,
+    ];
+    final toolbar = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: isCompact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: primaryAction),
+                    if (!isDownloaded) ...[
+                      const SizedBox(width: 8),
+                      Expanded(child: downloadAction),
+                    ],
+                  ],
+                ),
+                if (secondaryActions.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: secondaryActions),
+                ],
+              ],
+            )
+          : Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                primaryAction,
+                if (!isDownloaded) downloadAction,
+                ...secondaryActions,
+              ],
+            ),
+    );
+
     return SliverLazyToBoxAdapter(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            children: [
-              if (hasHistory && !isMobile)
-                _ActionButton(
-                  icon: const Icon(Icons.menu_book),
-                  text: 'Continue'.tl,
-                  onPressed: continueRead,
-                  iconColor: context.useTextColor(Colors.yellow),
-                ),
-              if (!isMobile || hasHistory)
-                _ActionButton(
-                  icon: const Icon(Icons.play_circle_outline),
-                  text: 'Start'.tl,
-                  onPressed: read,
-                  iconColor: context.useTextColor(Colors.orange),
-                ),
-              if (!isMobile && !isDownloaded)
-                _ActionButton(
-                  icon: const Icon(Icons.download),
-                  text: 'Download'.tl,
-                  onPressed: download,
-                  iconColor: context.useTextColor(Colors.cyan),
-                ),
-              if (hasLocalCopy)
-                _ActionButton(
-                  icon: const Icon(Icons.refresh),
-                  text: 'Re-download'.tl,
-                  onPressed: () => download(replace: true),
-                  iconColor: context.useTextColor(Colors.cyan),
-                ),
-              if (data!.isLiked != null)
-                _ActionButton(
-                  icon: const Icon(Icons.favorite_border),
-                  activeIcon: const Icon(Icons.favorite),
-                  isActive: isLiked,
-                  text:
-                      ((data!.likesCount != null)
-                              ? (data!.likesCount! + (isLiked ? 1 : 0))
-                              : (isLiked ? 'Liked'.tl : 'Like'.tl))
-                          .toString(),
-                  isLoading: isLiking,
-                  onPressed: likeOrUnlike,
-                  iconColor: context.useTextColor(Colors.red),
-                ),
-              _ActionButton(
-                icon: const Icon(Icons.bookmark_outline_outlined),
-                activeIcon: const Icon(Icons.bookmark),
-                isActive: isFavorite || isAddToLocalFav,
-                text: 'Favorite'.tl,
-                onPressed: openFavPanel,
-                onLongPressed: quickFavorite,
-                iconColor: context.useTextColor(Colors.purple),
-              ),
-              if (comicSource.commentsLoader != null)
-                _ActionButton(
-                  icon: const Icon(Icons.comment),
-                  text: (comic.commentCount ?? 'Comments'.tl).toString(),
-                  onPressed: showComments,
-                  iconColor: context.useTextColor(Colors.green),
-                ),
-              _ActionButton(
-                icon: const Icon(Icons.share),
-                text: 'Share'.tl,
-                onPressed: share,
-                iconColor: context.useTextColor(Colors.blue),
-              ),
-            ],
-          ).fixHeight(48),
-          if (isMobile)
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.tonal(
-                    onPressed: download,
-                    child: Text("Download".tl),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: hasHistory
-                      ? FilledButton(
-                          onPressed: continueRead,
-                          child: Text("Continue".tl),
-                        )
-                      : FilledButton(onPressed: read, child: Text("Read".tl)),
-                ),
-              ],
-            ).paddingHorizontal(16).paddingVertical(8),
+          toolbar,
           if (history != null)
             Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: context.colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(24),
+                color: colors.surfaceContainer,
+                borderRadius: AppRadius.fullAll,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.history, color: context.useTextColor(Colors.teal)),
+                  Icon(Icons.history, size: 16, color: colors.textSecondary),
                   const SizedBox(width: 8),
                   Builder(
                     builder: (context) {
@@ -538,16 +550,30 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                       } else {
                         text = "${"Last Reading".tl}: P$page";
                       }
-                      return Text(text);
+                      return Text(
+                        text,
+                        style: AppText.bodySm.copyWith(
+                          height: 20 / 13,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
+                        ),
+                      );
                     },
                   ),
                   const SizedBox(width: 4),
                 ],
               ),
             ).toAlign(Alignment.centerLeft),
-          const Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Divider(
+              height: 1,
+              thickness: AppStroke.rule,
+              color: colors.outlineVariant,
+            ),
+          ),
         ],
-      ).paddingTop(16),
+      ),
     );
   }
 
@@ -581,51 +607,41 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       return const SliverPadding(padding: EdgeInsets.zero);
     }
 
-    int i = 0;
-
     Widget buildTag({
       required String text,
       VoidCallback? onTap,
       bool isTitle = false,
       Widget? icon,
     }) {
-      Color color;
-      if (isTitle) {
-        const colors = [
-          Colors.blue,
-          Colors.cyan,
-          Colors.red,
-          Colors.pink,
-          Colors.purple,
-          Colors.indigo,
-          Colors.teal,
-          Colors.green,
-          Colors.lime,
-          Colors.yellow,
-        ];
-        color = context.useBackgroundColor(colors[(i++) % (colors.length)]);
-      } else {
-        color = context.colorScheme.surfaceContainerLow;
-      }
-
-      final borderRadius = BorderRadius.circular(12);
-
-      const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 6);
-
-      final label = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[icon, const SizedBox(width: 4)],
-          Flexible(child: Text(text.displayText)),
-        ],
+      final colors = context.colorScheme;
+      final label = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[icon, const SizedBox(width: 6)],
+            Flexible(
+              child: Text(
+                text.displayText,
+                style: AppText.labelSm.copyWith(
+                  leadingDistribution: TextLeadingDistribution.even,
+                  fontWeight: isTitle ? FontWeight.w600 : FontWeight.w500,
+                  color: isTitle ? colors.textSecondary : colors.onSurface,
+                ),
+              ),
+            ),
+          ],
+        ),
       );
-
+      final color = isTitle
+          ? colors.surfaceContainerHigh
+          : colors.surfaceContainer;
       if (onTap != null) {
         return Material(
           color: color,
-          borderRadius: borderRadius,
+          borderRadius: AppRadius.smAll,
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: borderRadius,
             onTap: onTap,
             onLongPress: () {
               Clipboard.setData(ClipboardData(text: text));
@@ -648,15 +664,14 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                 ),
               ]);
             },
-            child: label.padding(padding),
+            child: label,
           ),
         );
-      } else {
-        return Container(
-          decoration: BoxDecoration(color: color, borderRadius: borderRadius),
-          child: label.padding(padding),
-        );
       }
+      return Container(
+        decoration: BoxDecoration(color: color, borderRadius: AppRadius.smAll),
+        child: label,
+      );
     }
 
     String formatTime(String time) {
@@ -728,7 +743,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                           )
                         : tag,
                     icon: enableTranslation
-                        ? TagIcons.image(e.key, tag, height: 14)
+                        ? TagIcons.image(e.key, tag, height: 16)
                         : null,
                     onTap: () => onTapTag(tag, e.key),
                   ),
@@ -862,7 +877,6 @@ class _ActionButton extends StatelessWidget {
     this.activeIcon,
     this.isActive,
     this.isLoading,
-    this.iconColor,
   });
 
   final Widget icon;
@@ -877,46 +891,101 @@ class _ActionButton extends StatelessWidget {
 
   final bool? isLoading;
 
-  final Color? iconColor;
-
   final void Function()? onLongPressed;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colorScheme;
     final active = isActive ?? false;
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-      decoration: BoxDecoration(
-        color: active
-            ? context.colorScheme.primaryContainer
-            : context.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: InkWell(
-        onTap: () {
-          if (!(isLoading ?? false)) {
-            onPressed();
-          }
-        },
-        onLongPress: onLongPressed,
-        borderRadius: BorderRadius.circular(18),
-        child: IconTheme.merge(
-          data: IconThemeData(size: 20, color: iconColor),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (isLoading ?? false)
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 1.8),
-                )
-              else
-                (isActive ?? false) ? (activeIcon ?? icon) : icon,
-              const SizedBox(width: 8),
-              Text(text),
-            ],
-          ).paddingHorizontal(16),
+    final loading = isLoading ?? false;
+    final foreground = active ? colors.onPrimaryContainer : colors.onSurface;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () {
+            if (!loading) {
+              onPressed();
+            }
+          },
+          onLongPress: onLongPressed,
+          customBorder: const StadiumBorder(),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: active ? 1 : 0),
+              duration: AppMotion.micro(context),
+              curve: AppMotion.microCurve,
+              builder: (context, t, child) => Ink(
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                    colors.surfaceContainer,
+                    colors.primaryContainer,
+                    t,
+                  ),
+                  borderRadius: AppRadius.fullAll,
+                  border: Border.all(
+                    color: Color.lerp(
+                      colors.outline.withValues(alpha: 0.35),
+                      colors.primary.withValues(alpha: 0.4),
+                      t,
+                    )!,
+                    width: AppStroke.hairline,
+                  ),
+                ),
+                child: child,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 40),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: Center(
+                          child: loading
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                  ),
+                                )
+                              : IconTheme.merge(
+                                  data: IconThemeData(
+                                    size: 18,
+                                    color: foreground,
+                                  ),
+                                  child: active ? (activeIcon ?? icon) : icon,
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.labelSm.copyWith(
+                            fontWeight: active
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: foreground,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

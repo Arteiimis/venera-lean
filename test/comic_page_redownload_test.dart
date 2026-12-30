@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'dart:ui' show Tristate;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/window_frame.dart';
@@ -65,6 +67,11 @@ void main() {
     await fixture.settle(tester);
 
     expect(find.text('Re-download'), findsOneWidget);
+    final reDownload = tester
+        .getSemantics(find.text('Re-download'))
+        .flagsCollection;
+    expect(reDownload.isButton, isTrue);
+    expect(reDownload.isEnabled, Tristate.isTrue);
     await tester.tap(find.text('Re-download'));
     await tester.pumpAndSettle();
     expect(find.text('Download Selected'), findsOneWidget);

@@ -664,10 +664,7 @@ class _LocalFavoritesPageState extends State<_LocalFavoritesPage> {
             title: SearchField(
               controller: searchController,
               autofocus: true,
-              decoration: InputDecoration(
-                hintText: "Search".tl,
-                border: const UnderlineInputBorder(),
-              ),
+              decoration: InputDecoration(hintText: "Search".tl).underlined,
               onChanged: (v) {
                 keyword = v;
                 updateSearchResult();

@@ -1241,7 +1241,7 @@ class _SearchFieldState extends State<SearchField> {
         InputDecoration(
           hintText: widget.hintText ?? "Search".tl,
           border: InputBorder.none,
-        );
+        ).borderless;
     Widget field = TextField(
       controller: widget.controller,
       focusNode: _focusNode,

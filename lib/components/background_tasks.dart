@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/utils/translations.dart';
 
 class BackgroundTaskEntryIcon extends StatefulWidget {
@@ -595,6 +596,12 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
       decoration: BoxDecoration(
         color: expanded ? colors.primaryContainer : colors.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: expanded
+              ? colors.primary.withValues(alpha: 0.4)
+              : colors.outlineVariant,
+          width: AppStroke.hairline,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(

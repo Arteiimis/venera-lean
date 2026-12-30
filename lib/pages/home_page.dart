@@ -479,7 +479,10 @@ class _SyncDataWidgetState extends State<_SyncDataWidget>
             vertical: _compactHome(context) ? 3 : 8,
           ),
           color: Theme.of(context).colorScheme.primaryContainer,
-          side: BorderSide.none,
+          side: BorderSide(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
+            width: AppStroke.hairline,
+          ),
           child: ListTile(
             leading: const Icon(Icons.sync),
             title: Text(

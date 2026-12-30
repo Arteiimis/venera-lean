@@ -214,7 +214,7 @@ class _CodeEditorState extends State<CodeEditor> {
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
                                 contentPadding: EdgeInsets.all(8),
-                              ),
+                              ).borderless,
                               onChanged: (value) {
                                 widget.onChanged?.call(value);
                                 final nextLineCount = calculateLineCount(value);

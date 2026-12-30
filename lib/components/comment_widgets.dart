@@ -364,7 +364,7 @@ class _CommentComposerState extends State<CommentComposer> {
                   border: InputBorder.none,
                   isCollapsed: true,
                   hintText: "Comment".tl,
-                ),
+                ).borderless,
                 minLines: 1,
                 maxLines: 5,
               ),

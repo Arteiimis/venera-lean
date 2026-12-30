@@ -87,6 +87,23 @@ abstract final class AppStroke {
   static const double rule = 1;
 }
 
+/// The theme supplies enabled/focused borders, which win over [border] alone,
+/// so borderless fields must clear every state explicitly.
+extension BorderlessInputDecoration on InputDecoration {
+  InputDecoration get borderless => _withBorder(InputBorder.none);
+
+  InputDecoration get underlined => _withBorder(const UnderlineInputBorder());
+
+  InputDecoration _withBorder(InputBorder border) => copyWith(
+    border: border,
+    enabledBorder: border,
+    focusedBorder: border,
+    disabledBorder: border,
+    errorBorder: border,
+    focusedErrorBorder: border,
+  );
+}
+
 /// Paper surface colors. Neutral surfaces keep cover art and seeded accents
 /// as the only saturated areas of the UI.
 abstract final class PaperPalette {

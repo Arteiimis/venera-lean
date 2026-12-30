@@ -384,7 +384,7 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
                     }
                   }),
                   maxCrossAxisExtent: 450,
-                  itemHeight: 64,
+                  itemHeight: 48,
                   crossAxisSpacing: AppLayout.cardGap,
                   mainAxisSpacing: AppLayout.cardGap,
                 ),
@@ -447,11 +447,11 @@ class _FolderTile extends StatelessWidget {
     return PaperCard(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
             Icon(Icons.folder, size: 22, color: colors.secondary),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 name,

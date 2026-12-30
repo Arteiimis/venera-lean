@@ -216,13 +216,14 @@ ThemeData buildAppTheme(
         fontSize: 14,
         fontWeight: FontWeight.w500,
       ),
-      actionTextColor: scheme.primary,
+      actionTextColor: scheme.inversePrimary,
     ),
     sliderTheme: SliderThemeData(
       trackHeight: 3,
       activeTrackColor: scheme.primary,
       inactiveTrackColor: scheme.surfaceContainerHighest,
       thumbColor: scheme.primary,
+      disabledThumbColor: scheme.onSurface.withValues(alpha: 0.38),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) {
@@ -244,7 +245,7 @@ ThemeData buildAppTheme(
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? Colors.transparent
-            : scheme.outlineVariant,
+            : scheme.outline,
       ),
     ),
     chipTheme: ChipThemeData(
@@ -268,21 +269,21 @@ ThemeData buildAppTheme(
     scrollbarTheme: ScrollbarThemeData(
       thickness: const WidgetStatePropertyAll(6),
       radius: const Radius.circular(3),
-      thumbColor: WidgetStatePropertyAll(scheme.outlineVariant),
+      thumbColor: WidgetStatePropertyAll(scheme.outline),
       crossAxisMargin: 2,
     ),
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(
         borderRadius: AppRadius.lgAll,
         borderSide: BorderSide(
-          color: scheme.outline.withValues(alpha: 0.35),
+          color: scheme.outline,
           width: AppStroke.hairline,
         ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: AppRadius.lgAll,
         borderSide: BorderSide(
-          color: scheme.outline.withValues(alpha: 0.35),
+          color: scheme.outline,
           width: AppStroke.hairline,
         ),
       ),
@@ -367,6 +368,17 @@ ColorScheme _paperScheme(ColorScheme base, Brightness brightness) {
         ? PaperPalette.darkDangerContainer
         : PaperPalette.lightDangerContainer,
     onErrorContainer: dark ? PaperPalette.darkDanger : PaperPalette.lightDanger,
+  );
+}
+
+ColorScheme previewPaperScheme(Color primary, Brightness brightness) {
+  return _paperScheme(
+    SeedColorScheme.fromSeeds(
+      primaryKey: primary,
+      brightness: brightness,
+      tones: FlexTones.vividBackground(brightness),
+    ),
+    brightness,
   );
 }
 

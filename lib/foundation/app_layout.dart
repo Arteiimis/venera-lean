@@ -58,6 +58,8 @@ abstract final class AppLayout {
   static const double sideBarDefaultWidth = 500;
 
   static const double settingSelectInlineMin = 450;
+
+  static const double settingSliderInlineMin = 520;
 }
 
 ShellMode resolveShellMode(double width, {ShellMode? previous}) {

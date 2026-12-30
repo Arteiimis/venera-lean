@@ -1,12 +1,12 @@
 # 发现子 Tab 滑动、覆盖层暗化与宽屏主侧栏收起方案
 
-状态：已实施（2026-12-25）。基线：`398b9ce`。
+状态：已实施（2026-12-25）。基线：`398b9ce`。后续更新：分类页也已切换为 `SlideTabBarView`，`FadeTabBarView` 与 `test/fade_tab_view_test.dart` 已删除。
 
 三项需求分别对应一份可独立提交的改动。前两项只动转场与动效，第三项只动 shell 布局与一个持久化偏好；三者共享 `doc/ui-responsive-plan.md` 的约束：动效只用 `AppMotion` token、减少动效按 `MediaQuery.disableAnimationsOf` 归零、宽度变化不播补间、动效不驱动布局。
 
 ## 0. 结论
 
-1. **发现页子 tab 改为按相对位置定向滑动。** 新增 `SlideTabBarView` 紧挨现有 `FadeTabBarView`；发现页改用前者，分类页保持淡入淡出。目标 tab 在当前 tab 右侧时，旧页向左滑出、新页从右滑入；在左侧时镜像。滑动时长沿用 `AppMotion.standard`（200ms，easeOutCubic），跨多个 tab 只滑一屏、不挂载中间 tab。
+1. **发现页与分类页子 tab 改为按相对位置定向滑动。** 新增 `SlideTabBarView`；两页均由 `FadeTabBarView` 切换为 `SlideTabBarView`。目标 tab 在当前 tab 右侧时，旧页向左滑出、新页从右滑入；在左侧时镜像。滑动时长沿用 `AppMotion.standard`（200ms，easeOutCubic），跨多个 tab 只滑一屏、不挂载中间 tab。
 2. **滑入滑出时暗化被覆盖层。** 新增共享的 `CoveredScrim`（浅色 0.28 / 深色 0.42 黑色遮罩），只加在被覆盖的旧层上：路由转场的 `_SecondarySlideTransition`（同时覆盖 `SlidePageTransitionBuilder` 与 shell 内层 `StaticPageTransitionBuilder`）和 `AdaptiveDetailStack` 的 compact master / inline 下层详情。已有 barrier 的 `SideBarRoute`、`Flyout` 保持不变；淡入淡出、toast、阅读器工具栏、发现页 FAB 与并行滑动的子 tab 没有“被覆盖的层”，不暗化。
 3. **宽屏主侧栏可收起。** 只在 `ShellMode.expanded`（窗口 ≥ 1300）生效：224px 带标签侧栏 ↔ 72px 图标栏，收起后省 152px。侧栏顶部提供折叠/展开按钮，`Appearance > Sidebar` 提供同一个持久化偏好 `mainSidebarCollapsed`（默认 `false`）。`ShellMode`、迟滞和内容宽度分类不变（1300 宽下 224 与 72 都让内容 ≥ 1076，始终 `ContentSize.wide`）；用户点按导致的切换瞬时落位，不做宽度补间。
 
@@ -14,14 +14,14 @@
 
 ### 1.1 现状
 
-发现页 `lib/pages/explore_page.dart:194` 和分类页 `lib/pages/categories_page.dart:102` 都用 `FadeTabBarView`（`lib/components/appbar.dart:695-878`）：点击 tab 后，旧页留在底层，新页 200ms 淡入。`AppTabBar` 的指示条与横向滚动已经跟随 `TabController.animation`（`appbar.dart:458-489, 580-649`），但内容页没有方向感。
+方案制定时发现页 `lib/pages/explore_page.dart:194` 和分类页 `lib/pages/categories_page.dart:102` 都用 `FadeTabBarView`（现已都改为 `SlideTabBarView`）：点击 tab 后，旧页留在底层，新页 200ms 淡入。`AppTabBar` 的指示条与横向滚动已经跟随 `TabController.animation`（`appbar.dart:458-489, 580-649`），但内容页没有方向感。
 
 ### 1.2 组件形态
 
 在 `lib/components/appbar.dart` 的 `FadeTabBarView` 之后新增公开的 `SlideTabBarView`（`appbar.dart` 是 `components.dart` 的 part，不需新 export）：
 
 - 构造参数与 `FadeTabBarView` 相同：`controller`、`children`。
-- 保留 `FadeTabBarView` 原样，供分类页与现有 `test/fade_tab_view_test.dart` 使用；两套算法（透明度与位移重定向）不共用一个模式开关。
+- 最终两页共用 `SlideTabBarView`；`FadeTabBarView` 与 `test/fade_tab_view_test.dart` 已随分类页切换删除。
 - 复用同一套页面宿主约定：已访问页保存在 `_built` 中，非活动页 `Offstage + TickerMode(false) + IgnorePointer + ExcludeSemantics + ExcludeFocus`，页面外包不透明 `ColoredBox(colorScheme.surface)`，状态与滚动位置不重建。
 
 ### 1.3 方向与动效
@@ -38,7 +38,6 @@
 
 - 新增 `test/slide_tab_view_test.dart`：向右/向左方向、0→2 不挂载中间页、快速同向/反向重定向连续性、状态保留、减少动效、直接设 index / controller 替换不播动画、不透明表面与 `ClipRect`、完成后的清理。
 - `test/explore_scroll_test.dart:74,94,98,104` 与 `test/explore_initialization_test.dart:117,131,162` 的控件类型从 `FadeTabBarView` 改为 `SlideTabBarView`，断言意图不变。
-- `test/fade_tab_view_test.dart` 保持通过（分类页仍用 fade）。
 - `doc/ui-responsive-plan.md` §7.2 的表格补充“发现页子 tab 切换：按相对位置的 200ms 横向滑动”。
 
 ## 2. 滑入滑出动画的覆盖层暗化
@@ -80,7 +79,7 @@
 - 新页没有遮罩；旧页 `secondaryAnimation = 0` 时 `FadeTransition` 不绘制任何可见颜色，无闪烁。
 - 每个转场层只多一个 `Stack` 与一个 `FadeTransition`；页面内容始终通过 `child` 复用，`RepaintBoundary` 沿用现有结构（`AppPageRoute` 的 `PhysicalModel`、`AdaptiveDetailStack` 的 `RepaintBoundary`）。
 - 不新增 `AnimationController`；遮罩只读取已有转场进度，因此与位移严格同帧、可被中断，减少动效时随进度瞬间归零。
-- `FadePageTransitionBuilder`、`FadeTabBarView`、`SlideTabBarView` 与主导航 `_NaviPageHost` 不接入遮罩。
+- `FadePageTransitionBuilder`、`SlideTabBarView` 与主导航 `_NaviPageHost` 不接入遮罩。
 
 ### 2.5 测试
 
@@ -162,7 +161,7 @@
 
 ```text
 fvm flutter analyze
-fvm flutter test test/covered_scrim_test.dart test/route_transition_cache_test.dart test/adaptive_transition_test.dart test/slide_tab_view_test.dart test/fade_tab_view_test.dart test/explore_scroll_test.dart test/explore_initialization_test.dart test/app_layout_test.dart test/responsive_shell_test.dart test/navigation_bar_layout_test.dart test/shell_perf_test.dart test/settings_registry_test.dart
+fvm flutter test test/covered_scrim_test.dart test/route_transition_cache_test.dart test/adaptive_transition_test.dart test/slide_tab_view_test.dart test/explore_scroll_test.dart test/explore_initialization_test.dart test/app_layout_test.dart test/responsive_shell_test.dart test/navigation_bar_layout_test.dart test/shell_perf_test.dart test/settings_registry_test.dart
 fvm flutter test --exclude-tags environment
 git diff --check
 pwsh tool/test_performance_windows.ps1
@@ -177,5 +176,5 @@ pwsh tool/test_performance_windows.ps1
 1. **主侧栏收起目标：** 推荐 224 → 72 图标栏（保留导航可达性，沿用现有 rail 视觉）；不推荐收到 0（expanded 没有顶栏，隐藏后需要新的常驻入口和抽屉，且与“每屏一个头部”约束冲突）。
 2. **主侧栏切换动效：** 推荐瞬时落位、不做宽度补间（符合响应式方案）；如希望轻微反馈，只允许侧栏自身的 ≤120ms 透明度淡入，内容不做宽度补间。
 3. **子 tab 滑动形态：** 推荐新旧页并行整屏滑动（PageView 手感，200ms），旧页不做 0.4 视差；若希望与下钻转场一致，可改为新页整屏滑入 + 旧页 0.4 视差，并同步给旧页加暗化。
-4. **分类页子 tab：** 需求只点名发现页，推荐分类页继续淡入淡出；若要一致，改一行换成 `SlideTabBarView`。
+4. **分类页子 tab：** 需求只点名发现页，方案时推荐分类页继续淡入淡出；最终已按一致方向改为 `SlideTabBarView`。
 5. **暗化范围：** 推荐只对滑入滑出的“被覆盖层”生效（路由下钻、shell 内页、自适应详情），`AdaptiveDetailStack` 同级 fade 替换、工具栏与 FAB 不暗化；若希望 fade 替换也压暗旧层，可复用同一 `CoveredScrim` 加在替换项上。

@@ -25,25 +25,17 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
       context.showMessage(message: 'No enabled source libraries'.tl);
       return;
     }
-    final library = await showAppDialog<ComicSourceLibrary>(
+    final library = await showChoiceDialog<ComicSourceLibrary>(
       context: context,
-      builder: (context) => ContentDialog(
-        title: 'Select source library'.tl,
-        content: Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final library in libraries)
-                ListTile(
-                  title: Text(library.name),
-                  subtitle: Text(library.url),
-                  onTap: () => Navigator.pop(context, library),
-                ),
-            ],
+      title: 'Select source library'.tl,
+      choices: [
+        for (final library in libraries)
+          DialogChoice(
+            value: library,
+            title: library.name,
+            subtitle: library.url,
           ),
-        ),
-      ),
+      ],
     );
     if (library == null || !mounted) return;
     setState(() => busyKey = source.key);
@@ -82,25 +74,17 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
         context.showMessage(message: 'No matching source in this library'.tl);
         return;
       }
-      final fileName = await showAppDialog<String>(
+      final fileName = await showChoiceDialog<String>(
         context: context,
-        builder: (context) => ContentDialog(
-          title: 'Bind source'.tl,
-          content: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final entry in matches)
-                  ListTile(
-                    title: Text(entry.name),
-                    subtitle: Text('${entry.version}\n${entry.fileName}'),
-                    onTap: () => Navigator.pop(context, entry.fileName),
-                  ),
-              ],
+        title: 'Bind source'.tl,
+        choices: [
+          for (final entry in matches)
+            DialogChoice(
+              value: entry.fileName,
+              title: entry.name,
+              subtitle: '${entry.version}\n${entry.fileName}',
             ),
-          ),
-        ),
+        ],
       );
       if (fileName == null || !mounted) return;
       if (ComicSource.find(source.key) != source ||

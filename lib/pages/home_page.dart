@@ -235,7 +235,8 @@ class _RandomComicAction extends StatelessWidget {
                       collection = value ?? 'favorites';
                     }),
                   ),
-                  if (collection == 'favorites')
+                  if (collection == 'favorites') ...[
+                    const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       key: ValueKey('random-folder-$folder'),
                       initialValue: folder,
@@ -250,6 +251,8 @@ class _RandomComicAction extends StatelessWidget {
                       onChanged: (value) =>
                           setState(() => folder = value ?? ''),
                     ),
+                  ],
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<RandomComicStatus>(
                     key: ValueKey('random-status-$status'),
                     initialValue: status,
@@ -663,15 +666,7 @@ class _Local extends StatelessWidget {
               Row(
                 children: [
                   const Spacer(),
-                  FilledButton.tonal(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: context.colorScheme.primaryContainer,
-                      foregroundColor: context.colorScheme.primary,
-                      minimumSize: const Size(64, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: const StadiumBorder(),
-                    ),
+                  FilledButton(
                     onPressed: _showImportComicsDialog,
                     child: Text("Import".tl),
                   ),

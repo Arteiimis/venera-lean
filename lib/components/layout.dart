@@ -220,7 +220,8 @@ extension ContentSizeContext on BuildContext {
   double get pageTopPadding =>
       contentIsCompact ? AppLayout.pageTopCompact : AppLayout.pageTop;
 
-  double get pageBottomPadding => contentIsCompact ? 40 : 56;
+  double get pageBottomPadding =>
+      (contentIsCompact ? 40 : 56) + MediaQuery.paddingOf(this).bottom;
 
   EdgeInsets get pagePadding => EdgeInsets.fromLTRB(
     pageGutter,

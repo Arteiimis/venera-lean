@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:venera/foundation/app.dart';
+import 'package:venera/foundation/app_style.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/theme_colors.dart';
@@ -42,6 +43,51 @@ void main() {
       }
     },
   );
+  test('paper preview scheme matches the applied theme tones', () {
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      final theme = buildAppTheme(Colors.blue, null, null, brightness);
+      final preview = previewPaperScheme(Colors.blue, brightness);
+      expect(preview.surface, theme.colorScheme.surface);
+      expect(preview.primaryContainer, theme.colorScheme.primaryContainer);
+      expect(preview.onPrimaryContainer, theme.colorScheme.onPrimaryContainer);
+    }
+  });
+  test('theme contrast roles stay readable on paper surfaces', () {
+    final theme = buildAppTheme(Colors.blue, null, null, Brightness.light);
+    final scheme = theme.colorScheme;
+    expect(theme.snackBarTheme.actionTextColor, scheme.inversePrimary);
+    expect(theme.scrollbarTheme.thumbColor?.resolve({}), scheme.outline);
+    expect(theme.sliderTheme.disabledThumbColor, isNotNull);
+    expect(theme.switchTheme.trackOutlineColor?.resolve({}), scheme.outline);
+    final enabledBorder =
+        theme.inputDecorationTheme.enabledBorder as OutlineInputBorder;
+    expect(enabledBorder.borderSide.color, scheme.outline);
+    final focusedBorder =
+        theme.inputDecorationTheme.focusedBorder as OutlineInputBorder;
+    expect(focusedBorder.borderSide.color, scheme.primary);
+  });
+  test('borderless and underlined decorations clear every border state', () {
+    const base = InputDecoration(labelText: 'Name');
+    final borderless = base.borderless;
+    expect(borderless.border, InputBorder.none);
+    expect(borderless.enabledBorder, InputBorder.none);
+    expect(borderless.focusedBorder, InputBorder.none);
+    expect(borderless.disabledBorder, InputBorder.none);
+    expect(borderless.errorBorder, InputBorder.none);
+    expect(borderless.focusedErrorBorder, InputBorder.none);
+    final underlined = base.underlined;
+    for (final border in [
+      underlined.border,
+      underlined.enabledBorder,
+      underlined.focusedBorder,
+      underlined.disabledBorder,
+      underlined.errorBorder,
+      underlined.focusedErrorBorder,
+    ]) {
+      expect(border, isA<UnderlineInputBorder>());
+      expect(border, isNot(InputBorder.none));
+    }
+  });
   testWidgets('custom dialog validates HEX and returns selected RGB', (
     tester,
   ) async {

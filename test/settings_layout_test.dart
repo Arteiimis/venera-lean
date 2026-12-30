@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
-import 'package:venera/foundation/app_layout.dart';
 import 'package:venera/pages/settings/settings_page.dart';
 import 'package:venera/utils/translations.dart';
 
@@ -247,6 +247,34 @@ void main() {
       tester.widget<ListView>(inlineList).controller!.offset,
       closeTo(offset, 0.5),
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('category labels wrap at double text scale without overflow', (
+    tester,
+  ) async {
+    _setSize(tester, const Size(1100, 900));
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: App.rootNavigatorKey,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: const SettingsPage(initialCategory: 'reading'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final label = find.text('Network & Security');
+    expect(label, findsOneWidget);
+    expect(tester.widget<Text>(label).maxLines, 2);
+    final item = find.ancestor(
+      of: label,
+      matching: find.byType(SidebarNavItem),
+    );
+    expect(tester.getRect(item).height, greaterThan(48));
     expect(tester.takeException(), isNull);
   });
 }

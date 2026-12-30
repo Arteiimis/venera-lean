@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/components.dart';
+import 'package:venera/foundation/theme_colors.dart';
 
 import 'support/test_translations.dart';
 
@@ -42,5 +43,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(confirmed, 1);
     expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('destructive confirm keeps readable foreground on error fill', (
+    tester,
+  ) async {
+    final theme = buildAppTheme(Colors.blue, null, null, Brightness.light);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showConfirmDialog(
+                context: context,
+                title: 'Delete',
+                content: 'Delete it?',
+                confirmText: 'Delete',
+                btnColor: theme.colorScheme.error,
+                onConfirm: () {},
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final style = tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Delete'))
+        .style!;
+    expect(style.backgroundColor?.resolve({}), theme.colorScheme.error);
+    expect(style.foregroundColor?.resolve({}), theme.colorScheme.onError);
   });
 }

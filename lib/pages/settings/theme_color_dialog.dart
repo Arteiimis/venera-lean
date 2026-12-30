@@ -34,10 +34,7 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
     }
     _previewSeed = previewColor;
     _previewBrightness = brightness;
-    return _previewScheme = ColorScheme.fromSeed(
-      seedColor: previewColor,
-      brightness: brightness,
-    );
+    return _previewScheme = previewPaperScheme(previewColor, brightness);
   }
 
   void setChannel(int shift, double value) {

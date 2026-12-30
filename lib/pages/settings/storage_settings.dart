@@ -124,7 +124,7 @@ class StorageSettings extends StatelessWidget {
               tooltip: 'Copy'.tl,
               iconSize: 20,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
               icon: const Icon(Icons.copy),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: path));

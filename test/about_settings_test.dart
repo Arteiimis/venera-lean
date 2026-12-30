@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/foundation/app.dart';
-import 'package:venera/foundation/app_layout.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/pages/settings/settings_page.dart';
@@ -53,9 +52,7 @@ void main() {
           expect(finder, findsOneWidget);
           expect(tester.widget<Text>(finder).textAlign, TextAlign.center);
           final rect = tester.getRect(finder);
-          final gutter = contentSizeFor(width) == ContentSize.compact
-              ? AppLayout.pageGutterCompact
-              : AppLayout.pageGutter;
+          final gutter = width == 320 ? 16.0 : 24.0;
           expect(rect.left, greaterThanOrEqualTo(gutter));
           expect(width - rect.right, closeTo(rect.left, 0.01));
           expect(tester.takeException(), isNull);

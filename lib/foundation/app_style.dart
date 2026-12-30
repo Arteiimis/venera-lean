@@ -2,17 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 /// Visual-only radii for the paper theme. Layout metrics stay in [AppLayout].
 abstract final class AppRadius {
-  static const double xs = 2;
   static const double sm = 4;
-  static const double md = 6;
   static const double lg = 10;
   static const double xl = 16;
   static const double full = 999;
   static const double nav = 12;
 
-  static const BorderRadius xsAll = BorderRadius.all(Radius.circular(xs));
   static const BorderRadius smAll = BorderRadius.all(Radius.circular(sm));
-  static const BorderRadius mdAll = BorderRadius.all(Radius.circular(md));
   static const BorderRadius lgAll = BorderRadius.all(Radius.circular(lg));
   static const BorderRadius xlAll = BorderRadius.all(Radius.circular(xl));
   static const BorderRadius fullAll = BorderRadius.all(Radius.circular(full));
@@ -21,22 +17,11 @@ abstract final class AppRadius {
 
 /// Type scale from the Folio preview (size / line-height / weight / tracking).
 abstract final class AppText {
-  static const TextStyle display = TextStyle(
-    fontSize: 32,
-    height: 38 / 32,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -0.3,
-  );
   static const TextStyle headline = TextStyle(
     fontSize: 22,
     height: 28 / 22,
     fontWeight: FontWeight.w600,
     letterSpacing: -0.1,
-  );
-  static const TextStyle titleLg = TextStyle(
-    fontSize: 20,
-    height: 26 / 20,
-    fontWeight: FontWeight.w600,
   );
   static const TextStyle titleMd = TextStyle(
     fontSize: 16,
@@ -53,11 +38,6 @@ abstract final class AppText {
     height: 20 / 14,
     fontWeight: FontWeight.w500,
   );
-  static const TextStyle bodyLg = TextStyle(
-    fontSize: 16,
-    height: 24 / 16,
-    fontWeight: FontWeight.w400,
-  );
   static const TextStyle bodyMd = TextStyle(
     fontSize: 14,
     height: 20 / 14,
@@ -72,12 +52,6 @@ abstract final class AppText {
     fontSize: 12,
     height: 16 / 12,
     fontWeight: FontWeight.w500,
-  );
-  static const TextStyle eyebrow = TextStyle(
-    fontSize: 11,
-    height: 14 / 11,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 1.4,
   );
 }
 
@@ -133,7 +107,4 @@ abstract final class PaperPalette {
   static const Color lightDangerContainer = Color(0xFFF9DEDC);
   static const Color darkDanger = Color(0xFFF2B8B5);
   static const Color darkDangerContainer = Color(0xFF4A1F1C);
-
-  static const Color lightSuccess = Color(0xFF2E7D4F);
-  static const Color darkSuccess = Color(0xFF7BD8A0);
 }

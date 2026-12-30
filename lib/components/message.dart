@@ -261,17 +261,30 @@ Future<void> showConfirmDialog({
   final confirmed = await showAppDialog<bool>(
     context: context,
     animationStyle: animationStyle,
-    builder: (context) => ContentDialog(
-      title: title,
-      content: Text(content).paddingHorizontal(16).paddingVertical(8),
-      actions: [
-        FilledButton(
-          onPressed: () => context.pop(true),
-          style: FilledButton.styleFrom(backgroundColor: btnColor),
-          child: Text(confirmText.tl),
-        ),
-      ],
-    ),
+    builder: (context) {
+      final colors = Theme.of(context).colorScheme;
+      return ContentDialog(
+        title: title,
+        content: Text(content).paddingHorizontal(16).paddingVertical(8),
+        actions: [
+          FilledButton(
+            onPressed: () => context.pop(true),
+            style: btnColor == null
+                ? null
+                : FilledButton.styleFrom(
+                    backgroundColor: btnColor,
+                    foregroundColor: btnColor == colors.error
+                        ? colors.onError
+                        : ThemeData.estimateBrightnessForColor(btnColor) ==
+                              Brightness.dark
+                        ? Colors.white
+                        : Colors.black,
+                  ),
+            child: Text(confirmText.tl),
+          ),
+        ],
+      );
+    },
   );
   if (confirmed == true) {
     await Future<void>.delayed(animationStyle.reverseDuration ?? Duration.zero);
@@ -526,10 +539,13 @@ class ContentDialog extends StatelessWidget {
         children: [
           if (title != null)
             Appbar(
-              leading: IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: dismissible ? context.pop : null,
-              ),
+              leading: dismissible
+                  ? IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Close'.tl,
+                      onPressed: context.pop,
+                    )
+                  : const SizedBox(width: 48, height: 48),
               title: Text(title!),
               backgroundColor: context.colorScheme.surfaceContainerHigh,
             ),
@@ -543,7 +559,10 @@ class ContentDialog extends StatelessWidget {
                     SingleChildScrollView(
                       controller: controller,
                       physics: physics,
-                      child: content,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: title == null ? 0 : 12),
+                        child: content,
+                      ),
                     ),
               ),
             ),
@@ -573,16 +592,61 @@ class ContentDialog extends StatelessWidget {
       );
     }
     return Dialog(
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
       clipBehavior: Clip.antiAlias,
       insetPadding: inset,
-      elevation: 3,
-      shadowColor: context.colorScheme.shadow,
-      surfaceTintColor: Colors.transparent,
-      backgroundColor: context.colorScheme.surfaceContainerHigh,
       child: card,
     );
   }
+}
+
+class DialogChoice<T> {
+  const DialogChoice({required this.value, required this.title, this.subtitle});
+
+  final T value;
+  final String title;
+  final String? subtitle;
+}
+
+Future<T?> showChoiceDialog<T>({
+  required BuildContext context,
+  required String title,
+  String? message,
+  required List<DialogChoice<T>> choices,
+}) {
+  return showAppDialog<T>(
+    context: context,
+    builder: (context) => ContentDialog(
+      title: title,
+      content: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (message != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(message),
+                ),
+              ),
+            for (final choice in choices)
+              ListTile(
+                title: Text(
+                  choice.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: choice.subtitle == null
+                    ? null
+                    : Text(choice.subtitle!),
+                onTap: () => Navigator.of(context).pop(choice.value),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 Future<void> showInputDialog({

@@ -378,21 +378,18 @@ class SettingsGroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return PaperCard(
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: AppStroke.rule,
-            child: IgnorePointer(
-              child: ColoredBox(color: colors.surfaceContainerLow),
-            ),
-          ),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: AppStroke.rule,
+                thickness: AppStroke.rule,
+                color: colors.outlineVariant,
+              ),
+            children[i],
+          ],
         ],
       ),
     );
@@ -414,17 +411,13 @@ class _SettingActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 36,
-      height: 36,
-      child: IconButton(
-        icon: Icon(icon, size: 18),
-        tooltip: tooltip,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-        color: color,
-        onPressed: onPressed,
-      ),
+    return IconButton(
+      icon: Icon(icon, size: 18),
+      tooltip: tooltip,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      color: color,
+      onPressed: onPressed,
     );
   }
 }
@@ -469,9 +462,6 @@ class _SettingRow extends StatelessWidget {
     final titleColor = enabled
         ? colors.onSurface
         : colors.onSurface.withValues(alpha: 0.38);
-    final actionColor = enabled
-        ? colors.textSecondary
-        : colors.textSecondary.withValues(alpha: 0.4);
     Widget? sub = subtitleWidget;
     if (subtitle != null) {
       sub = Text(subtitle!, style: AppText.caption.copyWith(color: secondary));
@@ -487,11 +477,11 @@ class _SettingRow extends StatelessWidget {
     Widget content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final trailingMax =
-                (constraints.maxWidth - 12 - 80 - actionCount * 36).clamp(
+                (constraints.maxWidth - 12 - 80 - actionCount * 48).clamp(
                   0.0,
                   double.infinity,
                 );
@@ -540,7 +530,7 @@ class _SettingRow extends StatelessWidget {
                   _SettingActionButton(
                     icon: Icons.help_outline,
                     tooltip: 'Help'.tl,
-                    color: actionColor,
+                    color: secondary,
                     onPressed: enabled
                         ? () => showSettingHelpDialog(context, help!)
                         : null,
@@ -549,7 +539,7 @@ class _SettingRow extends StatelessWidget {
                   _SettingActionButton(
                     icon: Icons.restore,
                     tooltip: 'Reset to default'.tl,
-                    color: actionColor,
+                    color: secondary,
                     onPressed: enabled ? onReset : null,
                   ),
                 if (trailing != null) ...[
@@ -565,20 +555,12 @@ class _SettingRow extends StatelessWidget {
         ),
       ),
     );
-    content = DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: colors.outlineVariant,
-            width: AppStroke.rule,
-          ),
-        ),
-      ),
-      child: content,
-    );
-    if (onTap != null) {
-      content = InkWell(onTap: onTap, child: content);
+    if (onTap != null || !enabled) {
+      content = Semantics(
+        button: onTap != null,
+        enabled: enabled,
+        child: InkWell(onTap: enabled ? onTap : null, child: content),
+      );
     }
     return content;
   }
@@ -617,21 +599,29 @@ class CompactSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 44,
-      height: 24,
-      child: OverflowBox(
-        minWidth: 52,
-        maxWidth: 52,
-        minHeight: 40,
-        maxHeight: 40,
-        child: Transform.scale(
-          scale: 0.75,
-          child: Switch(
-            value: value,
-            onChanged: onChanged,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.zero,
+    return Semantics(
+      toggled: value,
+      enabled: onChanged != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Transform.scale(
+              scale: 0.75,
+              child: ExcludeSemantics(
+                child: IgnorePointer(
+                  child: Switch(
+                    value: value,
+                    onChanged: onChanged,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -665,13 +655,12 @@ class _RingSliderThumbShape extends SliderComponentShape {
     required double textScaleFactor,
     required Size sizeWithOverflow,
   }) {
+    final enabledColor = sliderTheme.thumbColor ?? ringColor;
+    final disabledColor =
+        sliderTheme.disabledThumbColor ?? enabledColor.withValues(alpha: 0.38);
     final color =
-        ColorTween(
-          begin: sliderTheme.disabledThumbColor,
-          end: sliderTheme.thumbColor,
-        ).evaluate(enableAnimation) ??
-        sliderTheme.thumbColor ??
-        ringColor;
+        Color.lerp(disabledColor, enabledColor, enableAnimation.value) ??
+        enabledColor;
     final canvas = context.canvas;
     canvas.drawCircle(
       center,
@@ -770,7 +759,7 @@ PopupMenuItem<Object?> _settingMenuOption({
 }) {
   return PopupMenuItem<Object?>(
     value: value,
-    height: 40,
+    height: 48,
     padding: const EdgeInsets.symmetric(horizontal: 10),
     child: Row(
       children: [
@@ -1117,7 +1106,8 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
 
         return LayoutBuilder(
           builder: (context, constraints) {
-            final inline = constraints.maxWidth >= 520;
+            final inline =
+                constraints.maxWidth >= AppLayout.settingSliderInlineMin;
             return _SettingRow(
               title: widget.title,
               help: widget.help,
@@ -1371,7 +1361,6 @@ class SettingsActionTile extends StatelessWidget {
           foregroundColor: destructive ? colors.error : null,
           minimumSize: const Size(64, 40),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         child: Text(actionLabel.tl),
       ),

@@ -74,11 +74,16 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
 
   @override
   Widget build(BuildContext context) => ContentDialog(
-    title: '${widget.release.title} (${widget.release.version})',
+    title: 'Update available'.tl,
     content: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        Text(
+          '${widget.release.title} (${widget.release.version})',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 4),
         Text('A new version is available. Do you want to update now?'.tl),
         if (_asset != null)
           Text(

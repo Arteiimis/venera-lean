@@ -37,18 +37,16 @@ Widget _sourceRowDivider(BuildContext context) => Divider(
   color: Theme.of(context).colorScheme.outlineVariant,
 );
 
-Widget _sourceRowFrame(
-  BuildContext context, {
+Widget _sourceRowFrame({
   required Widget child,
   VoidCallback? onTap,
   EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
     horizontal: 16,
     vertical: 8,
   ),
-  double minHeight = 56,
 }) {
   Widget content = ConstrainedBox(
-    constraints: BoxConstraints(minHeight: minHeight),
+    constraints: const BoxConstraints(minHeight: 56),
     child: Padding(padding: padding, child: child),
   );
   if (onTap != null) {
@@ -70,7 +68,7 @@ Widget _sourceIconAction({
     builder: (context) => Tooltip(
       message: tooltip,
       child: IconButton(
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
         padding: EdgeInsets.zero,
         iconSize: 20,
         color: Theme.of(context).colorScheme.textSecondary,
@@ -620,7 +618,6 @@ class _BodyState extends State<_Body> {
       changed = true;
       nextRows[source.key] = _SourceRowEntry(
         snapshot: snapshot,
-        revision: (previous?.revision ?? 0) + 1,
         widget: _ComicSourceItem(
           key: ValueKey(source.key),
           snapshot: snapshot,
@@ -1021,7 +1018,6 @@ class _BodyState extends State<_Body> {
                 final value =
                     appdata.settings['autoUpdateComicSources'] == true;
                 return _sourceRowFrame(
-                  context,
                   onTap: () => setAutoUpdate(!value),
                   child: Row(
                     children: [
@@ -1700,7 +1696,6 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
               padding: const EdgeInsets.only(bottom: AppLayout.blockGap),
               child: PaperCard(
                 child: _sourceRowFrame(
-                  context,
                   padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
                   child: Row(
                     children: [
@@ -1998,7 +1993,6 @@ class _CallbackSettingState extends State<_CallbackSetting> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return _sourceRowFrame(
-      context,
       padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
       child: Row(
         children: [
@@ -2052,14 +2046,9 @@ class _SourceRowSnapshot {
 }
 
 class _SourceRowEntry {
-  const _SourceRowEntry({
-    required this.snapshot,
-    required this.revision,
-    required this.widget,
-  });
+  const _SourceRowEntry({required this.snapshot, required this.widget});
 
   final _SourceRowSnapshot snapshot;
-  final int revision;
   final _ComicSourceItem widget;
 }
 
@@ -2311,7 +2300,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
                   current;
             }
             yield _sourceRowFrame(
-              context,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2347,7 +2335,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
             final current =
                 (source.data['settings'][key] ?? item.value['default']) == true;
             yield _sourceRowFrame(
-              context,
               onTap: () => writeSetting(key, !current),
               child: Row(
                 children: [
@@ -2373,7 +2360,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
             var current =
                 source.data['settings'][key] ?? item.value['default'] ?? '';
             yield _sourceRowFrame(
-              context,
               padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
               child: Row(
                 children: [
@@ -2441,7 +2427,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
     final bool logged = source.isLogged;
     if (!logged) {
       yield _sourceRowFrame(
-        context,
         onTap: () async {
           await context.to(
             () => _LoginPage(config: source.account!, source: source),
@@ -2463,7 +2448,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
           yield item.builder!(context);
         } else {
           yield _sourceRowFrame(
-            context,
             onTap: item.onTap,
             child: Row(
               children: [
@@ -2495,7 +2479,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
       if (source.data["account"] is List) {
         bool loading = _reLogin[source.key] == true;
         yield _sourceRowFrame(
-          context,
           onTap: () async {
             if (source.data["account"] == null) {
               context.showMessage(message: "No data".tl);
@@ -2541,7 +2524,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
         );
       }
       yield _sourceRowFrame(
-        context,
         onTap: () {
           source.data["account"] = null;
           NetworkFavoriteStatusManager().clearSource(source.key);
@@ -2584,106 +2566,113 @@ class _LoginPageState extends State<_LoginPage> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: const Appbar(title: Text('')),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: PaperCard(
-              padding: const EdgeInsets.all(20),
-              child: AutofillGroup(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      "Login".tl,
-                      textAlign: TextAlign.center,
-                      style: AppText.headline.copyWith(color: colors.onSurface),
-                    ),
-                    const SizedBox(height: 24),
-                    if (widget.config.cookieFields == null)
-                      TextField(
-                        decoration: InputDecoration(labelText: "Username".tl),
-                        enabled: widget.config.login != null,
-                        onChanged: (s) {
-                          username = s;
-                        },
-                        autofillHints: const [AutofillHints.username],
-                      ).paddingBottom(16),
-                    if (widget.config.cookieFields == null)
-                      TextField(
-                        decoration: InputDecoration(labelText: "Password".tl),
-                        obscureText: true,
-                        enabled: widget.config.login != null,
-                        onChanged: (s) {
-                          password = s;
-                        },
-                        onSubmitted: (s) => login(),
-                        autofillHints: const [AutofillHints.password],
-                      ).paddingBottom(16),
-                    for (var field in widget.config.cookieFields ?? <String>[])
-                      TextField(
-                        decoration: InputDecoration(labelText: field),
-                        obscureText: true,
-                        enabled: widget.config.validateCookies != null,
-                        onChanged: (s) {
-                          _cookies[field] = s;
-                        },
-                      ).paddingBottom(16),
-                    if (widget.config.login == null &&
-                        widget.config.cookieFields == null)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 20,
-                            color: colors.error,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              "Login with password is disabled".tl,
-                              style: AppText.bodySm.copyWith(
-                                color: colors.error,
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      Button.filled(
-                        isLoading: loading,
-                        onPressed: login,
-                        child: Text("Continue".tl),
-                      ),
-                    const SizedBox(height: 16),
-                    if (widget.config.loginWebsite != null)
-                      TextButton(
-                        onPressed: () {
-                          if (App.isLinux) {
-                            loginWithWebview2();
-                          } else {
-                            loginWithWebview();
-                          }
-                        },
-                        child: Text("Login with webview".tl),
-                      ),
-                    if (widget.config.registerWebsite != null)
-                      TextButton(
-                        onPressed: () =>
-                            launchUrlString(widget.config.registerWebsite!),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.link, size: 18),
-                            const SizedBox(width: 8),
-                            Text("Create Account".tl),
-                          ],
+      body: SmoothScrollProvider(
+        builder: (context, controller, physics) => Center(
+          child: SingleChildScrollView(
+            controller: controller,
+            physics: physics,
+            padding: const EdgeInsets.all(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: PaperCard(
+                padding: const EdgeInsets.all(20),
+                child: AutofillGroup(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        "Login".tl,
+                        textAlign: TextAlign.center,
+                        style: AppText.headline.copyWith(
+                          color: colors.onSurface,
                         ),
                       ),
-                  ],
+                      const SizedBox(height: 24),
+                      if (widget.config.cookieFields == null)
+                        TextField(
+                          decoration: InputDecoration(labelText: "Username".tl),
+                          enabled: widget.config.login != null,
+                          onChanged: (s) {
+                            username = s;
+                          },
+                          autofillHints: const [AutofillHints.username],
+                        ).paddingBottom(16),
+                      if (widget.config.cookieFields == null)
+                        TextField(
+                          decoration: InputDecoration(labelText: "Password".tl),
+                          obscureText: true,
+                          enabled: widget.config.login != null,
+                          onChanged: (s) {
+                            password = s;
+                          },
+                          onSubmitted: (s) => login(),
+                          autofillHints: const [AutofillHints.password],
+                        ).paddingBottom(16),
+                      for (var field
+                          in widget.config.cookieFields ?? <String>[])
+                        TextField(
+                          decoration: InputDecoration(labelText: field),
+                          obscureText: true,
+                          enabled: widget.config.validateCookies != null,
+                          onChanged: (s) {
+                            _cookies[field] = s;
+                          },
+                        ).paddingBottom(16),
+                      if (widget.config.login == null &&
+                          widget.config.cookieFields == null)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 20,
+                              color: colors.error,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                "Login with password is disabled".tl,
+                                style: AppText.bodySm.copyWith(
+                                  color: colors.error,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Button.filled(
+                          isLoading: loading,
+                          onPressed: login,
+                          child: Text("Continue".tl),
+                        ),
+                      const SizedBox(height: 16),
+                      if (widget.config.loginWebsite != null)
+                        TextButton(
+                          onPressed: () {
+                            if (App.isLinux) {
+                              loginWithWebview2();
+                            } else {
+                              loginWithWebview();
+                            }
+                          },
+                          child: Text("Login with webview".tl),
+                        ),
+                      if (widget.config.registerWebsite != null)
+                        TextButton(
+                          onPressed: () =>
+                              launchUrlString(widget.config.registerWebsite!),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.link, size: 18),
+                              const SizedBox(width: 8),
+                              Text("Create Account".tl),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

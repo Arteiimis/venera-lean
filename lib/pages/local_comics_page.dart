@@ -536,35 +536,21 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   }
 
   Future<void> _moveComics(List<LocalComic> items) async {
-    await showAppDialog<void>(
+    final target = await showChoiceDialog<({int? id})>(
       context: context,
-      builder: (dialogContext) => ContentDialog(
-        title: 'Move to folder'.tl,
-        content: Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final target in [
-                (id: null, name: 'Uncategorized'.tl),
-                ..._folders,
-              ])
-                ListTile(
-                  title: Text(target.name),
-                  onTap: () {
-                    LocalManager().library.move(
-                      items.map((c) => (c.id, c.comicType.value)).toList(),
-                      target.id,
-                    );
-                    Navigator.pop(dialogContext);
-                    update();
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
+      title: 'Move to folder'.tl,
+      choices: [
+        DialogChoice(value: (id: null), title: 'Uncategorized'.tl),
+        for (final folder in _folders)
+          DialogChoice(value: (id: folder.id), title: folder.name),
+      ],
     );
+    if (target == null) return;
+    LocalManager().library.move(
+      items.map((c) => (c.id, c.comicType.value)).toList(),
+      target.id,
+    );
+    update();
   }
 
   Future<void> _folderName({int? id, String name = ''}) async {

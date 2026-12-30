@@ -246,9 +246,11 @@ class _JSCallbackButtonState extends State<_JSCallbackButton> {
         onPressed: onClick,
         style: ButtonStyle(
           backgroundColor: WidgetStateProperty.all(context.colorScheme.error),
+          foregroundColor: WidgetStateProperty.all(context.colorScheme.onError),
         ),
         child: isLoading
             ? CircularProgressIndicator(
+                color: context.colorScheme.onError,
                 strokeWidth: 1.4,
               ).fixWidth(18).fixHeight(18)
             : Text(widget.text),

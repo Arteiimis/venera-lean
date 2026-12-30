@@ -465,8 +465,8 @@ class _FolderTile extends StatelessWidget {
                 tooltip: "Delete".tl,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(
-                  width: 36,
-                  height: 36,
+                  width: 48,
+                  height: 48,
                 ),
                 iconSize: 20,
                 color: colors.textSecondary,

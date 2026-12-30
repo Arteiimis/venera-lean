@@ -282,8 +282,8 @@
 - **可见性**：平台不支持（Windows 的 QR 扫描、Android 独有项在桌面）→ 隐藏；当前模式下无意义（如非画廊模式的双页/屏内页数、关闭夜间模式后的强度）→ 按现有 `SliverAnimatedVisibility` 隐藏，切换模式后自动出现；有前置开关但用户可能想先看到选项（如反向点击、长按缩放位置）→ 保留显示，父开关关闭时禁用并显示原因（“需先开启…”）。规则的判断写在注册表的 `visibility` / `disabledReason` 回调里。
 - **帮助**：行副标题只陈述当前状态/后果，最多两行；较长解释放统一的 `help` 图标 + `ContentDialog("Help")`；不再用第三种信息条解释（除非是操作确认前的高风险提示，放确认对话框正文）。
 - **破坏性动作**：`Clear Cache`、`Delete invalid favorites`、`Import App Data`、`Migrate from Venera Prime`、`Restore defaults`、清空 comic/device 覆盖、开启 Ignore Certificate Errors → 统一 `showConfirmDialog`（明确动词、取消可用、非主色确认按钮）；执行结果用现有 `showMessage` + 背景任务状态反馈。
-- **可访问性**：所有行最小 48×48 命中区（去掉 `fixHeight(28/32)`，改为列表行标准高度）；Switch/Select 提供 `Semantics(value, toggled)`；图标按钮有 `Tooltip`；分类行保留 `Semantics(selected, button)`；固定高度布局改为可随文字缩放换行（`mainAxisExtent` 改 `minHeight` 或自适应）；焦点顺序与键盘操作覆盖全部分类与子页；减少动效遵循 `AppMotion`。
-- **视觉**：`SettingsSection` 统一分区标题（沿用现有 `_SettingPartTitle` 的 `ts.s18` + 图标 + 细底边，或等价的统一 token；只在设置内定义一个 token，不新增阴影/字体）；分组之间留白，不每行画分隔线；分类主列表选中态与主导航、收藏二级侧栏共用 `SidebarNavItem`（`primaryContainer` 整行圆角胶囊，无左侧指示条）。
+- **可访问性**：所有行与操作按钮最小 48×48 命中区（去掉 `fixHeight(28/32)` 与 `shrinkWrap`，改为列表行标准高度）；Switch 用 `CompactSwitch` 提供 48×48 命中区与 `Semantics(toggled)`，Select/Number 提供 `Semantics(value, button)`，可点击行提供 `Semantics(button, enabled)`；图标按钮有 `Tooltip`；分类行保留 `Semantics(selected, button)`，长标题允许两行；固定高度布局改为可随文字缩放换行（`mainAxisExtent` 改 `minHeight` 或自适应）；焦点顺序与键盘操作覆盖全部分类与子页；减少动效遵循 `AppMotion`。
+- **视觉**：`SettingsSection` 统一分区标题（18px w600 + 图标，无底边）；设置行放在 `SettingsGroupCard` 内，行与行之间画 1px 分隔线（末行不画），分组之间留白；分类主列表选中态与主导航、收藏二级侧栏共用 `SidebarNavItem`（`primaryContainer` 整行圆角胶囊，无左侧指示条）。
 
 ### 4.3 保存与副作用
 
@@ -346,7 +346,7 @@ SettingEntry(
 
 - 保留现有 `AdaptivePaneScaffold`：分类栏 256、720/696 迟滞、单页/跨页同一详情元素。设置主列表行高 48、选中态与收藏侧栏共用；主列表头部与详情头部统一为 52px `AppHeader` 体系。
 - 宽屏详情区当前铺满（1600 宽时内容宽 1344），研究建议限制可读宽度（约 800–1000px，居中）。建议新增 `AppLayout.settingsContentMaxWidth = 960`，详情滚动容器仍满宽、内部内容居中限宽；这会改 `test/settings_layout_test.dart` 的 `inline detail fills the wide detail pane`，需更新断言。列为待确认项。
-- 不新增字体、阴影、配色；所有颜色来自主题，去掉所有硬编码菜单底色；分区标题、留白、分隔线使用统一 token。
+- 不新增字体与阴影；中性表面、描边与危险色集中定义在 `PaperPalette`（`app_style.dart`），强调色按主题种子生成；页面内不再写固定色值（去掉硬编码菜单底色）；分区标题、留白、分隔线使用统一 token。
 - 压缩/合并现有冗余：去掉顶层重复的 WebDAV QR 两行（移入子页）；把 `Home settings` 弹窗并入 Customize home 页；`_SettingPartTitle` 等私有壳替换为公共 `SettingsSection`。
 
 ### 4.9 文案与翻译

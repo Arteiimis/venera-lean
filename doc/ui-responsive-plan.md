@@ -174,6 +174,8 @@
 | actions | 右侧 48 命中区，保持现有全局动作顺序：后台任务 → 当前页动作 → 设置 |
 | 样式 | 内容 compact：`shadow`；regular / wide：`blur`。由 `AppHeader` 按 `ContentSize` 决定，页面不再自己写 `context.width < 600` |
 
+桌面 36px 标题栏左上角不再绘制 “Venera Lean” 文字，整段留作 `DragToMoveArea`。
+
 归属规则，始终只有一个头部：
 
 1. **窄屏 tab 根页**：shell 顶栏显示当前 tab 标题 + 全局动作；页面不画自己的头部（首页、探索、分类照旧，由 shell 提供标题区）。
@@ -311,14 +313,14 @@ PaneController
 
 ### 8.1 颜色角色
 
-不新增固定色值；全部取当前动态主题：
+中性表面、描边与危险色集中定义在 `PaperPalette`（`lib/foundation/app_style.dart`），强调色由当前主题种子生成；页面内不写固定色值：
 
 | 角色 | 取值 |
 | --- | --- |
 | 主导航与二级行选中 | `SidebarNavItem`：`primaryContainer` / `onPrimaryContainer`，整行圆角胶囊，无左侧指示条；未选中前景 `onSurface` |
 | 悬停 | `onSurface` 6% |
 | 焦点环 | `primary` 2px，位于行外侧，圆角与行一致 |
-| 分隔线 | `outlineVariant`；面板边界 1px，列表内分隔 0.6px |
+| 分隔线 | `outlineVariant`；面板边界 `AppStroke.hairline` 0.6px，列表内分隔 `AppStroke.rule` 1px |
 | 侧栏底色 | `surfaceContainerLow`；内容区保持页面自身底色 |
 | 计数徽标 | `surfaceContainerHigh` 底 + `textSecondary` 文字 |
 
@@ -327,7 +329,7 @@ PaneController
 ### 8.2 文字与尺寸
 
 - 字体沿用现有 Noto Sans CJK / 系统回退，不换字体。
-- 标题 20 / w600；分区标题 18 / w600；导航与列表行 14 / w500（选中 w600）；辅助说明 12 / w400，取 `textSecondary`；不再增加全大写或字距标签。
+- 标题 20 / w600；分区标题 18 / w600；导航与列表行 14 / w500（选中 w600）；辅助说明 12 / w500，取 `textSecondary`；不再增加全大写或字距标签。
 - 关键尺寸：shell 侧栏 72 / 224（大屏可收起为 72 图标栏）；二级栏 256；头部 52；底部导航 58；导航行 48；页面留白 16 / 24；桌面最小窗口 500×600（已存在）。
 - 命中区不小于 48×48；折叠侧栏动作项必须有 `Tooltip`；选中项带 `selected` 语义；窄屏隐藏的侧栏移出语义与焦点；2 倍文字缩放下侧栏可滚动（已有测试）。
 

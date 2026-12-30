@@ -17,7 +17,6 @@ class _SourceCheckTile extends StatelessWidget {
         final colors = Theme.of(context).colorScheme;
         final failed = !checking && result != null && !result.readable;
         return _sourceRowFrame(
-          context,
           padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
           child: Row(
             children: [
@@ -73,7 +72,6 @@ class _SourceCheckTile extends StatelessWidget {
                 style: TextButton.styleFrom(
                   minimumSize: const Size(64, 40),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text('Check'.tl),
               ),
@@ -120,13 +118,18 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
         final result = manager.resultFor(source);
         final checking = manager.isChecking(source.key);
         return ContentDialog(
-          title: '${'Check readability'.tl} · ${source.name}',
+          title: 'Check readability'.tl,
           content: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  source.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
                 Text(
                   'Checks a sample comic, its chapter and an image using your current source settings.'
                       .tl,

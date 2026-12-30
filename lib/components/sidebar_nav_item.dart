@@ -35,9 +35,9 @@ class SidebarNavItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: AppMotion.micro(context),
           curve: AppMotion.microCurve,
-          height: AppLayout.navRowHeight,
+          constraints: const BoxConstraints(minHeight: AppLayout.navRowHeight),
           alignment: Alignment.centerLeft,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: selected ? colors.primaryContainer : null,
             borderRadius: AppRadius.navAll,

@@ -597,7 +597,7 @@ class _SettingsPageState extends State<SettingsPage> {
           context.pageGutter,
           8,
           context.pageGutter,
-          context.pageBottomPadding + context.padding.bottom,
+          context.pageBottomPadding,
         ),
         children: [
           PaperCard(
@@ -716,7 +716,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: foreground,
                 ),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),

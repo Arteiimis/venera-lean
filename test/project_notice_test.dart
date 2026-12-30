@@ -63,6 +63,7 @@ void main() {
           );
           await tester.tap(find.text('Open'));
           await tester.pumpAndSettle();
+          expect(find.byTooltip('Close'), findsNothing);
           expect(find.text('Independent project'.tl), findsOneWidget);
           expect(
             tester.getTopLeft(find.text('Independent project'.tl)).dy,

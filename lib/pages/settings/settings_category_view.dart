@@ -53,7 +53,7 @@ class SettingsCategoryView extends StatelessWidget {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
             context.pageGutter,
-            context.contentIsCompact ? 12 : 16,
+            context.pageTopPadding,
             context.pageGutter,
             context.pageBottomPadding,
           ),

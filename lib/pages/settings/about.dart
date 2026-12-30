@@ -14,26 +14,18 @@ class AboutSettings extends StatelessWidget {
           final hasUpdate =
               task?.status == BackgroundTaskStatus.completed &&
               task?.onOpenResult != null;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SettingsActionTile(
-                title: entry.titleKey.tl,
-                subtitle: hasUpdate ? 'New version available'.tl : null,
-                actionLabel: task?.isRunning == true
-                    ? 'Checking'
-                    : hasUpdate
-                    ? 'View update'
-                    : 'Check',
-                onAction: hasUpdate
-                    ? task!.onOpenResult!
-                    : () => checkUpdateUi(),
-              ),
-              if (!hasUpdate)
-                const TaskStatusText(
-                  taskKey: 'app-update-check',
-                ).paddingLeft(16),
-            ],
+          return SettingsActionTile(
+            title: entry.titleKey.tl,
+            subtitle: hasUpdate ? 'New version available'.tl : null,
+            footer: hasUpdate
+                ? null
+                : const TaskStatusText(taskKey: 'app-update-check'),
+            actionLabel: task?.isRunning == true
+                ? 'Checking'
+                : hasUpdate
+                ? 'View update'
+                : 'Check',
+            onAction: hasUpdate ? task!.onOpenResult! : () => checkUpdateUi(),
           );
         },
       ),

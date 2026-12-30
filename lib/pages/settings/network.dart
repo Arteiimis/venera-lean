@@ -191,12 +191,7 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
         builder: (context, controller, physics) => SingleChildScrollView(
           controller: controller,
           physics: physics,
-          padding: EdgeInsets.only(
-            left: context.pageGutter,
-            right: context.pageGutter,
-            top: context.contentIsCompact ? 12 : 16,
-            bottom: context.pageBottomPadding,
-          ),
+          padding: context.pagePadding,
           child: RadioGroup<String>(
             groupValue: type,
             onChanged: (v) {
@@ -385,12 +380,7 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
         builder: (context, controller, physics) => SingleChildScrollView(
           controller: controller,
           physics: physics,
-          padding: EdgeInsets.only(
-            left: context.pageGutter,
-            right: context.pageGutter,
-            top: context.contentIsCompact ? 12 : 16,
-            bottom: context.pageBottomPadding,
-          ),
+          padding: context.pagePadding,
           child: Column(
             children: [
               SettingsGroupCard(

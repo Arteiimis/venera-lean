@@ -95,8 +95,15 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
                 ReorderableListView.builder(
                   scrollController: controller,
                   physics: physics,
+                  padding: EdgeInsets.only(
+                    top: context.pageTopPadding,
+                    bottom: context.pageBottomPadding,
+                  ),
                   buildDefaultDragHandles: false,
                   header: SwitchListTile(
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: context.pageGutter,
+                    ),
                     key: const ValueKey('compact-home'),
                     title: Text('Compact home'.tl),
                     subtitle: Text('Reduce control height and spacing'.tl),
@@ -118,6 +125,9 @@ class _HomeLayoutPageState extends State<HomeLayoutPage> {
                     final id = layout.order[index];
                     return ListTile(
                       key: ValueKey(id),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: context.pageGutter,
+                      ),
                       leading: ReorderableDragStartListener(
                         index: index,
                         child: Tooltip(

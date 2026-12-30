@@ -122,6 +122,9 @@ class StorageSettings extends StatelessWidget {
             subtitle: Text(path, softWrap: false),
             trailing: IconButton(
               tooltip: 'Copy'.tl,
+              iconSize: 20,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
               icon: const Icon(Icons.copy),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: path));
@@ -191,17 +194,13 @@ class StorageSettings extends StatelessWidget {
         dialogTitle: 'Set extraction size limit',
         hintText: 'Size in MB',
       ),
-      'storage.clearCache': (context, entry) => Column(
-        children: [
-          SettingsActionTile(
-            title: entry.titleKey.tl,
-            subtitle: entry.subtitleKey?.tl,
-            actionLabel: 'Clear',
-            destructive: true,
-            onAction: () => _clearCache(context),
-          ),
-          const TaskStatusText(taskKey: 'cache-cleanup').paddingHorizontal(16),
-        ],
+      'storage.clearCache': (context, entry) => SettingsActionTile(
+        title: entry.titleKey.tl,
+        subtitle: entry.subtitleKey?.tl,
+        footer: const TaskStatusText(taskKey: 'cache-cleanup'),
+        actionLabel: 'Clear',
+        destructive: true,
+        onAction: () => _clearCache(context),
       ),
       'storage.downloadThreads': (context, entry) => SettingsSliderTile(
         title: entry.titleKey.tl,

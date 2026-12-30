@@ -108,7 +108,12 @@ class _JsEvaluatorPageState extends State<JsEvaluatorPage> {
             children: [
               Container(
                 height: 200,
-                margin: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                margin: EdgeInsets.fromLTRB(
+                  context.pageGutter,
+                  context.pageTopPadding,
+                  context.pageGutter,
+                  8,
+                ),
                 child: TextField(
                   controller: controller,
                   maxLines: null,
@@ -124,14 +129,19 @@ class _JsEvaluatorPageState extends State<JsEvaluatorPage> {
               TextButton(
                 onPressed: _run,
                 child: Text('Run'.tl),
-              ).toAlign(Alignment.centerRight).paddingRight(16),
+              ).toAlign(Alignment.centerRight).paddingRight(context.pageGutter),
               Text(
                 'Result'.tl,
                 style: ts.s16.copyWith(fontWeight: FontWeight.w600),
-              ).toAlign(Alignment.centerLeft).paddingLeft(16),
+              ).toAlign(Alignment.centerLeft).paddingLeft(context.pageGutter),
               Container(
                 height: 200,
-                margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                margin: EdgeInsets.fromLTRB(
+                  context.pageGutter,
+                  8,
+                  context.pageGutter,
+                  context.pageBottomPadding,
+                ),
                 decoration: BoxDecoration(
                   color: context.colorScheme.surfaceContainerLow,
                   border: Border.all(

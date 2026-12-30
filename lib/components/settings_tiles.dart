@@ -345,7 +345,7 @@ class _SettingsSectionState extends State<SettingsSection> {
     final showChildren = !widget.collapsible || _expanded;
     return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.only(top: 24),
+        padding: const EdgeInsets.only(top: AppLayout.blockGap),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -399,67 +399,32 @@ class SettingsGroupCard extends StatelessWidget {
   }
 }
 
-class _SettingTitleRow extends StatelessWidget {
-  const _SettingTitleRow({
-    required this.title,
-    this.help,
-    this.showReset = false,
-    this.onReset,
-    this.enabled = true,
+class _SettingActionButton extends StatelessWidget {
+  const _SettingActionButton({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onPressed,
   });
 
-  final String title;
-  final String? help;
-  final bool showReset;
-  final VoidCallback? onReset;
-  final bool enabled;
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final titleColor = enabled
-        ? colors.onSurface
-        : colors.onSurface.withValues(alpha: 0.38);
-    final actionColor = enabled
-        ? colors.textSecondary
-        : colors.textSecondary.withValues(alpha: 0.4);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: AppText.labelSm.copyWith(color: titleColor),
-          ),
-        ),
-        if (help != null)
-          SizedBox(
-            width: 36,
-            height: 36,
-            child: IconButton(
-              icon: const Icon(Icons.help_outline, size: 18),
-              tooltip: 'Help'.tl,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-              color: actionColor,
-              onPressed: enabled
-                  ? () => showSettingHelpDialog(context, help!)
-                  : null,
-            ),
-          ),
-        if (showReset)
-          SizedBox(
-            width: 36,
-            height: 36,
-            child: IconButton(
-              icon: const Icon(Icons.restore, size: 18),
-              tooltip: 'Reset to default'.tl,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-              color: actionColor,
-              onPressed: enabled ? onReset : null,
-            ),
-          ),
-      ],
+    return SizedBox(
+      width: 36,
+      height: 36,
+      child: IconButton(
+        icon: Icon(icon, size: 18),
+        tooltip: tooltip,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+        color: color,
+        onPressed: onPressed,
+      ),
     );
   }
 }
@@ -469,7 +434,9 @@ class _SettingRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.subtitleWidget,
+    this.footer,
     this.icon,
+    this.leading,
     this.trailing,
     this.below,
     this.onTap,
@@ -482,7 +449,9 @@ class _SettingRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? subtitleWidget;
+  final Widget? footer;
   final IconData? icon;
+  final Widget? leading;
   final Widget? trailing;
   final Widget? below;
   final VoidCallback? onTap;
@@ -497,6 +466,12 @@ class _SettingRow extends StatelessWidget {
     final secondary = enabled
         ? colors.textSecondary
         : colors.textSecondary.withValues(alpha: 0.4);
+    final titleColor = enabled
+        ? colors.onSurface
+        : colors.onSurface.withValues(alpha: 0.38);
+    final actionColor = enabled
+        ? colors.textSecondary
+        : colors.textSecondary.withValues(alpha: 0.4);
     Widget? sub = subtitleWidget;
     if (subtitle != null) {
       sub = Text(subtitle!, style: AppText.caption.copyWith(color: secondary));
@@ -508,19 +483,24 @@ class _SettingRow extends StatelessWidget {
         child: sub,
       );
     }
+    final actionCount = (help != null ? 1 : 0) + (showReset ? 1 : 0);
     Widget content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final trailingMax = (constraints.maxWidth - 12 - 80).clamp(
-              0.0,
-              double.infinity,
-            );
+            final trailingMax =
+                (constraints.maxWidth - 12 - 80 - actionCount * 36).clamp(
+                  0.0,
+                  double.infinity,
+                );
             return Row(
               children: [
-                if (icon != null) ...[
+                if (leading != null) ...[
+                  leading!,
+                  const SizedBox(width: 12),
+                ] else if (icon != null) ...[
                   Icon(icon, size: 20, color: secondary),
                   const SizedBox(width: 12),
                 ],
@@ -529,17 +509,24 @@ class _SettingRow extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _SettingTitleRow(
-                        title: title,
-                        help: help,
-                        showReset: showReset,
-                        onReset: onReset,
-                        enabled: enabled,
+                      Text(
+                        title,
+                        style: AppText.labelSm.copyWith(color: titleColor),
                       ),
                       if (sub != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: sub,
+                        ),
+                      if (footer != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: DefaultTextStyle(
+                            style: AppText.caption.copyWith(color: secondary),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            child: footer!,
+                          ),
                         ),
                       if (below != null)
                         Padding(
@@ -549,6 +536,22 @@ class _SettingRow extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (help != null)
+                  _SettingActionButton(
+                    icon: Icons.help_outline,
+                    tooltip: 'Help'.tl,
+                    color: actionColor,
+                    onPressed: enabled
+                        ? () => showSettingHelpDialog(context, help!)
+                        : null,
+                  ),
+                if (showReset)
+                  _SettingActionButton(
+                    icon: Icons.restore,
+                    tooltip: 'Reset to default'.tl,
+                    color: actionColor,
+                    onPressed: enabled ? onReset : null,
+                  ),
                 if (trailing != null) ...[
                   const SizedBox(width: 12),
                   ConstrainedBox(
@@ -602,8 +605,12 @@ Widget _settingChevron(BuildContext context, {bool enabled = true}) {
   );
 }
 
-class _CompactSwitch extends StatelessWidget {
-  const _CompactSwitch({required this.value, required this.onChanged});
+class CompactSwitch extends StatelessWidget {
+  const CompactSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -840,7 +847,7 @@ class SettingsSwitchTile extends StatelessWidget {
       enabled: enabled,
       subtitle: support,
       onTap: enabled ? () => _toggle(!current) : null,
-      trailing: _CompactSwitch(
+      trailing: CompactSwitch(
         value: current,
         onChanged: enabled ? (next) => _toggle(next) : null,
       ),
@@ -950,15 +957,17 @@ class SettingsSelectTile extends StatelessWidget {
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 240),
-                            child: Text(
-                              currentLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _settingValueStyle(
-                                context,
-                                enabled: enabled,
+                          Flexible(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 240),
+                              child: Text(
+                                currentLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _settingValueStyle(
+                                  context,
+                                  enabled: enabled,
+                                ),
                               ),
                             ),
                           ),
@@ -1269,6 +1278,7 @@ class SettingsNavigationTile extends StatelessWidget {
     this.subtitle,
     this.help,
     this.icon,
+    this.leading,
     this.trailingText,
     required this.onTap,
     this.enabled = true,
@@ -1279,6 +1289,7 @@ class SettingsNavigationTile extends StatelessWidget {
   final String? subtitle;
   final String? help;
   final IconData? icon;
+  final Widget? leading;
   final String? trailingText;
   final VoidCallback onTap;
   final bool enabled;
@@ -1291,6 +1302,7 @@ class SettingsNavigationTile extends StatelessWidget {
       title: title,
       help: help,
       icon: icon,
+      leading: leading,
       enabled: enabled,
       subtitle: support,
       onTap: enabled ? onTap : null,
@@ -1323,6 +1335,7 @@ class SettingsActionTile extends StatelessWidget {
     required this.actionLabel,
     required this.onAction,
     this.subtitle,
+    this.footer,
     this.help,
     this.icon,
     this.destructive = false,
@@ -1332,6 +1345,7 @@ class SettingsActionTile extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+  final Widget? footer;
   final String? help;
   final IconData? icon;
   final String actionLabel;
@@ -1350,6 +1364,7 @@ class SettingsActionTile extends StatelessWidget {
       icon: icon,
       enabled: enabled,
       subtitle: support,
+      footer: footer,
       trailing: TextButton(
         onPressed: enabled ? onAction : null,
         style: TextButton.styleFrom(
@@ -1369,6 +1384,7 @@ class SettingsInfoTile extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.footer,
     this.help,
     this.icon,
     this.trailing,
@@ -1376,6 +1392,7 @@ class SettingsInfoTile extends StatelessWidget {
 
   final String title;
   final Widget? subtitle;
+  final Widget? footer;
   final String? help;
   final IconData? icon;
   final Widget? trailing;
@@ -1387,6 +1404,7 @@ class SettingsInfoTile extends StatelessWidget {
       help: help,
       icon: icon,
       subtitleWidget: subtitle,
+      footer: footer,
       trailing: trailing,
     );
   }

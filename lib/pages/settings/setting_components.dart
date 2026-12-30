@@ -120,9 +120,11 @@ class _MultiPagesFilterBodyState extends State<MultiPagesFilterBody> {
                   return GridView(
                     controller: controller,
                     physics: physics,
-                    padding: EdgeInsets.symmetric(
-                      horizontal: context.pageGutter,
-                      vertical: 8,
+                    padding: EdgeInsets.fromLTRB(
+                      context.pageGutter,
+                      context.pageTopPadding,
+                      context.pageGutter,
+                      8,
                     ),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 1,
@@ -311,7 +313,7 @@ class _BlockingWordsPageState extends State<BlockingWordsPage> {
           physics: physics,
           padding: EdgeInsets.fromLTRB(
             context.pageGutter,
-            8,
+            context.pageTopPadding,
             context.pageGutter,
             context.pageBottomPadding,
           ),

@@ -426,9 +426,9 @@ class _CustomImageProcessingPageState extends State<CustomImageProcessingPage>
             Padding(
               padding: EdgeInsets.fromLTRB(
                 context.pageGutter,
-                12,
+                context.pageTopPadding,
                 context.pageGutter,
-                8,
+                AppLayout.cardGap,
               ),
               child: SettingsGroupCard(
                 children: [
@@ -443,7 +443,12 @@ class _CustomImageProcessingPageState extends State<CustomImageProcessingPage>
             ),
             Expanded(
               child: Container(
-                margin: EdgeInsets.all(8),
+                margin: EdgeInsets.fromLTRB(
+                  context.pageGutter,
+                  0,
+                  context.pageGutter,
+                  context.pageBottomPadding,
+                ),
                 decoration: BoxDecoration(
                   color: context.colorScheme.surfaceContainerLow,
                   borderRadius: AppRadius.lgAll,

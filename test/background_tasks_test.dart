@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/background_tasks.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/background_tasks.dart';
@@ -169,7 +170,7 @@ void main() {
     await tester.tap(result);
     await tester.pumpAndSettle();
     expect(opened, 1);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -199,7 +200,7 @@ void main() {
           ..finish();
         await tester.pumpAndSettle();
         expect(opened, dismiss ? 0 : 1);
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(ContentDialog), findsNothing);
         expect(find.byType(Scaffold), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

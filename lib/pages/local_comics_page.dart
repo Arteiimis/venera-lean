@@ -538,25 +538,31 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   Future<void> _moveComics(List<LocalComic> items) async {
     await showAppDialog<void>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: Text('Move to folder'.tl),
-        children: [
-          for (final target in [
-            (id: null, name: 'Uncategorized'.tl),
-            ..._folders,
-          ])
-            SimpleDialogOption(
-              child: Text(target.name),
-              onPressed: () {
-                LocalManager().library.move(
-                  items.map((c) => (c.id, c.comicType.value)).toList(),
-                  target.id,
-                );
-                Navigator.pop(dialogContext);
-                update();
-              },
-            ),
-        ],
+      builder: (dialogContext) => ContentDialog(
+        title: 'Move to folder'.tl,
+        content: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final target in [
+                (id: null, name: 'Uncategorized'.tl),
+                ..._folders,
+              ])
+                ListTile(
+                  title: Text(target.name),
+                  onTap: () {
+                    LocalManager().library.move(
+                      items.map((c) => (c.id, c.comicType.value)).toList(),
+                      target.id,
+                    );
+                    Navigator.pop(dialogContext);
+                    update();
+                  },
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -567,12 +573,15 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     await showAppDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          title: Text((id == null ? 'New folder' : 'Rename folder').tl),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            decoration: InputDecoration(errorText: error),
+        builder: (context, refresh) => ContentDialog(
+          title: (id == null ? 'New folder' : 'Rename folder').tl,
+          content: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(errorText: error),
+            ),
           ),
           actions: [
             TextButton(
@@ -616,10 +625,9 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     await showAppDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, refresh) => AlertDialog(
-          title: Text((folders ? 'Sort folders' : 'Custom order').tl),
+        builder: (context, refresh) => ContentDialog(
+          title: (folders ? 'Sort folders' : 'Custom order').tl,
           content: SizedBox(
-            width: 480,
             height: 400,
             child: SmoothScrollProvider(
               builder: (context, controller, physics) =>

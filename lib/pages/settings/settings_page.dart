@@ -469,47 +469,36 @@ class _SettingsPageState extends State<SettingsPage> {
         child: Column(
           children: [
             SizedBox(height: context.padding.top),
-            DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: colors.outlineVariant,
-                    width: AppStroke.hairline,
+            SizedBox(
+              height: AppLayout.headerHeight,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  BlurEffect(
+                    blur: 15,
+                    child: Material(
+                      color: colors.surfaceContainerLow.toOpacity(0.88),
+                      elevation: 0,
+                    ),
                   ),
-                ),
-              ),
-              child: SizedBox(
-                height: AppLayout.headerHeight,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    BlurEffect(
-                      blur: 15,
-                      child: Material(
-                        color: colors.surfaceContainerLow.toOpacity(0.88),
-                        elevation: 0,
-                      ),
-                    ),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: IconTheme.merge(
-                        data: const IconThemeData(size: 20),
-                        child: AppHeaderContent(
-                          leading: Tooltip(
-                            message: "Back".tl,
-                            child: IconButton(
-                              icon: const Icon(Icons.arrow_back),
-                              onPressed: _handleMasterBack,
-                            ),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: IconTheme.merge(
+                      data: const IconThemeData(size: 20),
+                      child: AppHeaderContent(
+                        leading: Tooltip(
+                          message: "Back".tl,
+                          child: IconButton(
+                            icon: const Icon(Icons.arrow_back),
+                            onPressed: _handleMasterBack,
                           ),
-                          title: Text("Settings".tl),
                         ),
+                        title: Text("Settings".tl),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 4),

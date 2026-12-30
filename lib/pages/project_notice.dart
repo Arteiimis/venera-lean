@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
-import 'package:venera/foundation/motion.dart';
 import 'package:venera/utils/atomic_file.dart';
 import 'package:venera/utils/io.dart';
 import 'package:venera/utils/translations.dart';
@@ -88,11 +88,11 @@ class _ProjectNoticeDialogState extends State<ProjectNoticeDialog> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !widget.acknowledgementRequired && !_saving,
-    child: AlertDialog(
-      scrollable: true,
-      title: Text('About Venera Lean'.tl),
-      content: SizedBox(
-        width: 520,
+    child: ContentDialog(
+      title: 'About Venera Lean'.tl,
+      dismissible: !widget.acknowledgementRequired && !_saving,
+      content: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,

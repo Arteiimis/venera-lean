@@ -1224,48 +1224,29 @@ const readFilterList = ['All', 'UnCompleted', 'Completed'];
 
 class _LocalFavoritesFilterDialogState
     extends State<_LocalFavoritesFilterDialog> {
-  List<String> optionTypes = ['Filter'];
   late var readFilter = widget.initReadFilterSelect;
   @override
   Widget build(BuildContext context) {
-    Widget tabBar = Material(
-      borderRadius: BorderRadius.circular(8),
-      child: AppTabBar(
-        key: PageStorageKey(optionTypes),
-        tabs: optionTypes.map((e) => Tab(text: e.tl, key: Key(e))).toList(),
-      ),
-    ).paddingTop(context.padding.top);
     return ContentDialog(
-      content: DefaultTabController(
-        length: 2,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            tabBar,
-            TabViewBody(
-              children: [
-                Column(
-                  children: [
-                    ListTile(
-                      title: Text("Filter reading status".tl),
-                      trailing: Select(
-                        current: readFilter.tl,
-                        values: readFilterList.map((e) => e.tl).toList(),
-                        minWidth: 64,
-                        onTap: (index) {
-                          setState(() {
-                            readFilter = readFilterList[index];
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+      title: "Filter".tl,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text("Filter reading status".tl),
+            trailing: Select(
+              current: readFilter.tl,
+              values: readFilterList.map((e) => e.tl).toList(),
+              minWidth: 64,
+              onTap: (index) {
+                setState(() {
+                  readFilter = readFilterList[index];
+                });
+              },
             ),
-          ],
-        ),
-      ),
+          ),
+        ],
+      ).paddingBottom(8),
       actions: [
         FilledButton(
           onPressed: () {

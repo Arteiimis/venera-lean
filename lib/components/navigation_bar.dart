@@ -519,7 +519,7 @@ class NaviPaneState extends State<NaviPane> {
               fit: StackFit.expand,
               children: [
                 Positioned(
-                  top: topPadding,
+                  top: 0,
                   right: 0,
                   bottom: 0,
                   child: IgnorePointer(
@@ -537,7 +537,7 @@ class NaviPaneState extends State<NaviPane> {
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final minHeight =
-                            32.0 +
+                            16.0 +
                             bottomPadding +
                             AppLayout.navRowHeight *
                                 (widget.paneItems.length +
@@ -545,7 +545,6 @@ class NaviPaneState extends State<NaviPane> {
                                     (showToggle ? 1 : 0));
                         final needsScroll = constraints.maxHeight < minHeight;
                         final children = <Widget>[
-                          const SizedBox(height: 16),
                           if (showToggle)
                             _SidebarToggleWidget(
                               collapsed: collapsed,

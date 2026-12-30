@@ -435,55 +435,46 @@ mixin _ComicPageActions on State<ComicPage> {
     showAppDialog(
       context: App.rootContext,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => SimpleDialog(
-          title: const Text("Rating"),
-          alignment: Alignment.center,
-          children: [
-            SizedBox(
-              height: 100,
-              child: Center(
-                child: SizedBox(
-                  width: 210,
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 10),
-                      RatingWidget(
-                        padding: 2,
-                        onRatingUpdate: (value) => rating = value,
-                        value: 1,
-                        selectable: true,
-                        size: 40,
-                      ),
-                      const Spacer(),
-                      Button.filled(
-                        isLoading: isLoading,
-                        onPressed: () {
-                          setState(() {
-                            isLoading = true;
-                          });
-                          comicSource.starRatingFunc!(comic.id, rating.round())
-                              .then((value) {
-                                if (value.success) {
-                                  App.rootContext.showMessage(
-                                    message: "Success".tl,
-                                  );
-                                  Navigator.of(dialogContext).pop();
-                                } else {
-                                  App.rootContext.showMessage(
-                                    message: value.errorMessage!,
-                                  );
-                                  setState(() {
-                                    isLoading = false;
-                                  });
-                                }
-                              });
-                        },
-                        child: Text("Submit".tl),
-                      ),
-                    ],
-                  ),
+        builder: (context, setState) => ContentDialog(
+          title: "Rating".tl,
+          content: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Center(
+              child: SizedBox(
+                width: 210,
+                child: RatingWidget(
+                  padding: 2,
+                  onRatingUpdate: (value) => rating = value,
+                  value: 1,
+                  selectable: true,
+                  size: 40,
                 ),
               ),
+            ),
+          ),
+          actions: [
+            Button.filled(
+              isLoading: isLoading,
+              onPressed: () {
+                setState(() {
+                  isLoading = true;
+                });
+                comicSource.starRatingFunc!(comic.id, rating.round()).then((
+                  value,
+                ) {
+                  if (!context.mounted) return;
+                  if (value.success) {
+                    App.rootContext.showMessage(message: "Success".tl);
+                    Navigator.of(dialogContext).pop();
+                  } else {
+                    App.rootContext.showMessage(message: value.errorMessage!);
+                    setState(() {
+                      isLoading = false;
+                    });
+                  }
+                });
+              },
+              child: Text("Submit".tl),
             ),
           ],
         ),

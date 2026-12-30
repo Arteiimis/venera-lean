@@ -213,13 +213,16 @@ class _SearchDialogState extends State<_SearchDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text('Search'.tl),
-    content: SearchField(
-      controller: controller,
-      autofocus: true,
-      decoration: const InputDecoration(),
-      onSubmitted: (text) => Navigator.pop(context, text),
+  Widget build(BuildContext context) => ContentDialog(
+    title: 'Search'.tl,
+    content: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SearchField(
+        controller: controller,
+        autofocus: true,
+        decoration: const InputDecoration(),
+        onSubmitted: (text) => Navigator.pop(context, text),
+      ),
     ),
     actions: [
       TextButton(

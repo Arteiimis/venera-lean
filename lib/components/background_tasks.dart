@@ -279,72 +279,50 @@ Future<void> showBackgroundTask(
             task.onOpenResult?.call();
           });
         }
-        return AlertDialog(
-          title: Text(
-            _title(task),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          scrollable: true,
-          content: SizedBox(
-            width: 520,
-            child: SmoothScrollProvider(
-              builder: (context, controller, physics) => SingleChildScrollView(
-                controller: controller,
-                physics: physics,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_stateLabel(task) != null)
-                      Text(_stateLabel(task)!, style: ts.secondary(context)),
-                    if (_stateLabel(task) != null && _detailText(task) != null)
-                      const SizedBox(height: 8),
-                    if (_detailText(task) != null)
-                      SelectableText(_detailText(task)!),
-                    if (task.isRunning) ...[
-                      const SizedBox(height: 12),
-                      _taskProgress(context, task),
-                    ],
-                    if (task.errors.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      if (task.errors.length > 1) ...[
-                        Text(
-                          'Errors: @count'.tlParams({
-                            'count': task.errors.length,
-                          }),
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      TextButton.icon(
-                        key: const Key('background-task-copy-errors'),
-                        style: TextButton.styleFrom(
-                          // The dialog column has no horizontal inset; drop the
-                          // button's leading padding so its icon starts on the
-                          // same edge as the error lines below it.
-                          padding: const EdgeInsetsDirectional.only(end: 16),
-                        ),
-                        onPressed: () => Clipboard.setData(
-                          ClipboardData(text: task.errors.join('\n\n')),
-                        ),
-                        icon: const Icon(Icons.copy, size: 18),
-                        label: Text(
-                          task.errors.length == 1
-                              ? 'Copy'.tl
-                              : 'Copy all errors'.tl,
-                        ),
-                      ),
-                      for (final error in task.errors)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: SelectableText(error),
-                        ),
-                    ],
-                  ],
+        return ContentDialog(
+          title: _title(task),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (_stateLabel(task) != null)
+                Text(_stateLabel(task)!, style: ts.secondary(context)),
+              if (_stateLabel(task) != null && _detailText(task) != null)
+                const SizedBox(height: 8),
+              if (_detailText(task) != null) SelectableText(_detailText(task)!),
+              if (task.isRunning) ...[
+                const SizedBox(height: 12),
+                _taskProgress(context, task),
+              ],
+              if (task.errors.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                if (task.errors.length > 1) ...[
+                  Text(
+                    'Errors: @count'.tlParams({'count': task.errors.length}),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                TextButton.icon(
+                  key: const Key('background-task-copy-errors'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsetsDirectional.only(end: 16),
+                  ),
+                  onPressed: () => Clipboard.setData(
+                    ClipboardData(text: task.errors.join('\n\n')),
+                  ),
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: Text(
+                    task.errors.length == 1 ? 'Copy'.tl : 'Copy all errors'.tl,
+                  ),
                 ),
-              ),
-            ),
-          ),
+                for (final error in task.errors)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: SelectableText(error),
+                  ),
+              ],
+            ],
+          ).paddingHorizontal(16),
           actions: [
             if (task.actionLabel != null && task.onAction != null)
               FilledButton(

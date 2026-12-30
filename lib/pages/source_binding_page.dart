@@ -27,18 +27,22 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
     }
     final library = await showAppDialog<ComicSourceLibrary>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('Select source library'.tl),
-        children: [
-          for (final library in libraries)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, library),
-              child: ListTile(
-                title: Text(library.name),
-                subtitle: Text(library.url),
-              ),
-            ),
-        ],
+      builder: (context) => ContentDialog(
+        title: 'Select source library'.tl,
+        content: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final library in libraries)
+                ListTile(
+                  title: Text(library.name),
+                  subtitle: Text(library.url),
+                  onTap: () => Navigator.pop(context, library),
+                ),
+            ],
+          ),
+        ),
       ),
     );
     if (library == null || !mounted) return;
@@ -80,18 +84,22 @@ class _SourceBindingPageState extends State<SourceBindingPage> {
       }
       final fileName = await showAppDialog<String>(
         context: context,
-        builder: (context) => SimpleDialog(
-          title: Text('Bind source'.tl),
-          children: [
-            for (final entry in matches)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, entry.fileName),
-                child: ListTile(
-                  title: Text(entry.name),
-                  subtitle: Text('${entry.version}\n${entry.fileName}'),
-                ),
-              ),
-          ],
+        builder: (context) => ContentDialog(
+          title: 'Bind source'.tl,
+          content: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final entry in matches)
+                  ListTile(
+                    title: Text(entry.name),
+                    subtitle: Text('${entry.version}\n${entry.fileName}'),
+                    onTap: () => Navigator.pop(context, entry.fileName),
+                  ),
+              ],
+            ),
+          ),
         ),
       );
       if (fileName == null || !mounted) return;

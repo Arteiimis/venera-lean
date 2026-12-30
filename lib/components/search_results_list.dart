@@ -237,12 +237,15 @@ class _SearchResultsListState extends State<SearchResultsList> {
     final controller = TextEditingController(text: '$_page');
     final page = await showAppDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Jump to page'.tl),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
+      builder: (context) => ContentDialog(
+        title: 'Jump to page'.tl,
+        content: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+          ),
         ),
         actions: [
           TextButton(

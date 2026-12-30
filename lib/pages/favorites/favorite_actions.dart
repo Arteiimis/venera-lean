@@ -85,15 +85,21 @@ Future<bool> importFavoriteFolder() async {
 Future<void> exportFavoriteFolder([String? folder]) async {
   folder ??= await showAppDialog<String>(
     context: App.rootContext,
-    builder: (context) => SimpleDialog(
-      title: Text('Select a folder'.tl),
-      children: [
-        for (final name in LocalFavoritesManager().folderNames)
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(name),
-            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-      ],
+    builder: (context) => ContentDialog(
+      title: 'Select a folder'.tl,
+      content: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final name in LocalFavoritesManager().folderNames)
+              ListTile(
+                title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.of(context).pop(name),
+              ),
+          ],
+        ),
+      ),
     ),
   );
   if (folder == null) return;

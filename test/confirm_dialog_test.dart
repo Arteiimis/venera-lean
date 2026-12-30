@@ -30,6 +30,8 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
+    final dialog = tester.widget<Dialog>(find.byType(Dialog));
+    expect(dialog.clipBehavior, Clip.antiAlias);
     await tester.tap(find.text('Confirm'));
     await tester.pump();
     expect(find.byType(Dialog), findsOneWidget);

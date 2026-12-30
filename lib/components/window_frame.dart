@@ -123,21 +123,7 @@ class _WindowFrameState extends State<WindowFrame> {
                             const SizedBox(width: 12),
                           Expanded(
                             child: DragToMoveArea(
-                              child:
-                                  Text(
-                                        'Venera Lean',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color:
-                                              (useDarkTheme ||
-                                                  context.brightness ==
-                                                      Brightness.dark)
-                                              ? Colors.white
-                                              : Colors.black,
-                                        ),
-                                      )
-                                      .toAlign(Alignment.centerLeft)
-                                      .paddingLeft(4 + (App.isMacOS ? 25 : 0)),
+                              child: const SizedBox.expand(),
                             ),
                           ),
                           if (kDebugMode)

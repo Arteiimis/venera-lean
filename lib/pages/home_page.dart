@@ -209,70 +209,74 @@ class _RandomComicAction extends StatelessWidget {
         var folder = '';
         var status = RandomComicStatus.any;
         return StatefulBuilder(
-          builder: (context, setState) => AlertDialog(
-            title: Text('Random comic'.tl),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String>(
-                  key: ValueKey('random-collection-$collection'),
-                  initialValue: collection,
-                  decoration: InputDecoration(labelText: 'From'.tl),
-                  items: [
-                    DropdownMenuItem(
-                      value: 'favorites',
-                      child: Text('Favorites'.tl),
-                    ),
-                    DropdownMenuItem(
-                      value: 'history',
-                      child: Text('History'.tl),
-                    ),
-                    DropdownMenuItem(value: 'local', child: Text('Local'.tl)),
-                  ],
-                  onChanged: (value) => setState(() {
-                    collection = value ?? 'favorites';
-                  }),
-                ),
-                if (collection == 'favorites')
+          builder: (context, setState) => ContentDialog(
+            title: 'Random comic'.tl,
+            content: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   DropdownButtonFormField<String>(
-                    key: ValueKey('random-folder-$folder'),
-                    initialValue: folder,
-                    decoration: InputDecoration(labelText: 'Folder'.tl),
+                    key: ValueKey('random-collection-$collection'),
+                    initialValue: collection,
+                    decoration: InputDecoration(labelText: 'From'.tl),
                     items: [
-                      DropdownMenuItem(value: '', child: Text('All'.tl)),
-                      ...folders.map(
-                        (name) =>
-                            DropdownMenuItem(value: name, child: Text(name)),
+                      DropdownMenuItem(
+                        value: 'favorites',
+                        child: Text('Favorites'.tl),
+                      ),
+                      DropdownMenuItem(
+                        value: 'history',
+                        child: Text('History'.tl),
+                      ),
+                      DropdownMenuItem(value: 'local', child: Text('Local'.tl)),
+                    ],
+                    onChanged: (value) => setState(() {
+                      collection = value ?? 'favorites';
+                    }),
+                  ),
+                  if (collection == 'favorites')
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('random-folder-$folder'),
+                      initialValue: folder,
+                      decoration: InputDecoration(labelText: 'Folder'.tl),
+                      items: [
+                        DropdownMenuItem(value: '', child: Text('All'.tl)),
+                        ...folders.map(
+                          (name) =>
+                              DropdownMenuItem(value: name, child: Text(name)),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => folder = value ?? ''),
+                    ),
+                  DropdownButtonFormField<RandomComicStatus>(
+                    key: ValueKey('random-status-$status'),
+                    initialValue: status,
+                    decoration: InputDecoration(labelText: 'Status'.tl),
+                    items: [
+                      DropdownMenuItem(
+                        value: RandomComicStatus.any,
+                        child: Text('Any'.tl),
+                      ),
+                      DropdownMenuItem(
+                        value: RandomComicStatus.notStarted,
+                        child: Text('Not started'.tl),
+                      ),
+                      DropdownMenuItem(
+                        value: RandomComicStatus.inProgress,
+                        child: Text('In progress'.tl),
+                      ),
+                      DropdownMenuItem(
+                        value: RandomComicStatus.completed,
+                        child: Text('Completed'.tl),
                       ),
                     ],
-                    onChanged: (value) => setState(() => folder = value ?? ''),
+                    onChanged: (value) =>
+                        setState(() => status = value ?? RandomComicStatus.any),
                   ),
-                DropdownButtonFormField<RandomComicStatus>(
-                  key: ValueKey('random-status-$status'),
-                  initialValue: status,
-                  decoration: InputDecoration(labelText: 'Status'.tl),
-                  items: [
-                    DropdownMenuItem(
-                      value: RandomComicStatus.any,
-                      child: Text('Any'.tl),
-                    ),
-                    DropdownMenuItem(
-                      value: RandomComicStatus.notStarted,
-                      child: Text('Not started'.tl),
-                    ),
-                    DropdownMenuItem(
-                      value: RandomComicStatus.inProgress,
-                      child: Text('In progress'.tl),
-                    ),
-                    DropdownMenuItem(
-                      value: RandomComicStatus.completed,
-                      child: Text('Completed'.tl),
-                    ),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => status = value ?? RandomComicStatus.any),
-                ),
-              ],
+                ],
+              ),
             ),
             actions: [
               TextButton(

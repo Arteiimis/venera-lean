@@ -612,39 +612,49 @@ class _WebdavSettingsBodyState extends State<_WebdavSettingsBody>
                   onPressed: () {
                     showAppDialog(
                       context: context,
-                      builder: (_) => AlertDialog(
-                        title: Text("Skip Setting Fields".tl),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "When sync data, skip certain setting fields, which means these won't be uploaded / override."
-                                  .tl,
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    "See source code for available fields.".tl,
+                      builder: (dialogContext) => ContentDialog(
+                        title: "Skip Setting Fields".tl,
+                        content: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "When sync data, skip certain setting fields, which means these won't be uploaded / override."
+                                    .tl,
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      "See source code for available fields."
+                                          .tl,
+                                    ),
                                   ),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: IconButton(
-                                    icon: const Icon(Icons.open_in_new),
-                                    onPressed: () {
-                                      launchUrlString(
-                                        "https://github.com/Arteiimis/venera-lean/blob/master/lib/foundation/appdata.dart",
-                                      );
-                                    },
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: IconButton(
+                                      icon: const Icon(Icons.open_in_new),
+                                      onPressed: () {
+                                        launchUrlString(
+                                          "https://github.com/Arteiimis/venera-lean/blob/master/lib/foundation/appdata.dart",
+                                        );
+                                      },
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
+                        actions: [
+                          FilledButton(
+                            onPressed: () => Navigator.pop(dialogContext),
+                            child: Text("OK".tl),
+                          ),
+                        ],
                       ),
                     );
                   },

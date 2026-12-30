@@ -503,8 +503,9 @@ class _ImageFavoritesDialogState extends State<_ImageFavoritesDialog> {
         key: PageStorageKey(optionTypes),
         tabs: optionTypes.map((e) => Tab(text: e.tl, key: Key(e))).toList(),
       ),
-    ).paddingTop(context.padding.top);
+    ).paddingHorizontal(16).paddingTop(12);
     return ContentDialog(
+      title: "Sort & Filter".tl,
       content: DefaultTabController(
         length: 2,
         child: Column(

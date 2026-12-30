@@ -354,18 +354,15 @@ class MenuButton extends StatefulWidget {
 class _MenuButtonState extends State<MenuButton> {
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'more'.tl,
-      child: Button.icon(
-        icon: const Icon(Icons.more_horiz),
-        size: 20,
-        boxPadding: 14,
-        onPressed: () {
-          var renderBox = context.findRenderObject() as RenderBox;
-          var offset = renderBox.localToGlobal(Offset.zero);
-          showMenuX(context, offset, widget.entries);
-        },
-      ),
+    return IconButton(
+      tooltip: 'more'.tl,
+      iconSize: 20,
+      icon: const Icon(Icons.more_horiz),
+      onPressed: () {
+        var renderBox = context.findRenderObject() as RenderBox;
+        var offset = renderBox.localToGlobal(Offset.zero);
+        showMenuX(context, offset, widget.entries);
+      },
     );
   }
 }

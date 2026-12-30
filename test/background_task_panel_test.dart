@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera/components/background_tasks.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/background_tasks.dart';
 import 'package:venera/utils/translations.dart';
@@ -46,14 +47,14 @@ void main() {
     expect(find.textContaining('0/0'), findsNothing);
     await tester.tap(find.text('Empty check'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.byKey(const Key('background-task-expanded')), findsNothing);
     showBackgroundTask(
       tester.element(find.text('Open tasks')),
       BackgroundTasks.instance.latest('empty-check')!,
     );
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(ContentDialog), findsOneWidget);
     expect(find.textContaining('0/0'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
@@ -134,7 +135,7 @@ void main() {
 
     await tester.tap(find.text(task.title));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.byKey(const Key('background-task-expanded')), findsNothing);
     App.rootNavigatorKey.currentState!.pop();
     await tester.pumpAndSettle();
@@ -196,20 +197,20 @@ void main() {
     await tester.tap(find.text('Update ready'));
     await tester.pumpAndSettle();
     expect(installs, 0);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.byKey(const Key('background-task-expanded')), findsNothing);
     expect(find.text('Install'), findsOneWidget);
     await tester.tap(find.text('Install'));
     await tester.pumpAndSettle();
     expect(installs, 1);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.text('Install'), findsNothing);
 
     await tester.tap(find.text('Open tasks'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ordinary job'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.byKey(const Key('background-task-expanded')), findsNothing);
     expect(installs, 1);
     expect(running.isRunning, isTrue);
@@ -242,13 +243,13 @@ void main() {
       await tester.tap(find.text('Parked job'));
       await tester.pumpAndSettle();
       expect(approvals, 0);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ContentDialog), findsNothing);
       expect(find.byKey(const Key('background-task-expanded')), findsNothing);
 
       await tester.tap(find.byKey(const Key('background-task-action')));
       await tester.pumpAndSettle();
       expect(approvals, 1);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ContentDialog), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
@@ -270,7 +271,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelable job'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.byKey(const Key('background-task-expanded')), findsOneWidget);
     expect(find.byKey(const Key('background-task-cancel')), findsOneWidget);
     expect(
@@ -432,7 +433,7 @@ void main() {
 
     await tester.tap(find.text('Broken job'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.byKey(const Key('background-task-expanded')), findsOneWidget);
     expect(find.byType(SelectableText), findsNWidgets(2));
     await tester.tap(find.byKey(const Key('background-task-copy-errors')));
@@ -468,7 +469,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, 1);
     expect(find.byType(BottomSheet), findsNothing);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -555,7 +556,7 @@ void main() {
 
     await tester.tap(find.text('Compressing to JPEG XL'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(ContentDialog), findsNothing);
     expect(find.byKey(const Key('background-task-expanded')), findsNothing);
     expect(find.text('Compressing page 3 of 10'), findsOneWidget);
     expect(find.textContaining('Running in background'), findsNothing);

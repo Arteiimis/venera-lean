@@ -758,10 +758,9 @@ class _BodyState extends State<_Body> {
     showAppDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text('Reorder comic sources'.tl),
+        builder: (context, setState) => ContentDialog(
+          title: 'Reorder comic sources'.tl,
           content: SizedBox(
-            width: 420,
             height: 420,
             child: SmoothScrollProvider(
               builder: (context, controller, physics) =>
@@ -836,19 +835,21 @@ class _BodyState extends State<_Body> {
         await Process.run("code", [source.filePath], runInShell: true);
         await showAppDialog(
           context: App.rootContext,
-          builder: (context) => AlertDialog(
-            title: const Text("Reload Configs"),
+          builder: (context) => ContentDialog(
+            title: 'Reload Configs'.tl,
+            content: const SizedBox.shrink(),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text("cancel"),
+                child: Text('Cancel'.tl),
               ),
               TextButton(
                 onPressed: () async {
                   await ComicSourceManager().reload();
                   ComicSourceManager().notifyStateChange();
+                  if (context.mounted) Navigator.pop(context);
                 },
-                child: const Text("continue"),
+                child: Text('Continue'.tl),
               ),
             ],
           ),
@@ -1185,13 +1186,16 @@ Future<void> _switchSourceLibrary({
 }) async {
   final confirmed = await showAppDialog<bool>(
     context: App.rootContext,
-    builder: (context) => AlertDialog(
-      title: Text("Switch source library".tl),
-      content: Text(
-        "Switch '@source' to the version provided by '@library'?".tlParams({
-          "source": source.name,
-          "library": library.name,
-        }),
+    builder: (context) => ContentDialog(
+      title: "Switch source library".tl,
+      content: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text(
+          "Switch '@source' to the version provided by '@library'?".tlParams({
+            "source": source.name,
+            "library": library.name,
+          }),
+        ),
       ),
       actions: [
         TextButton(
@@ -1318,25 +1322,29 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
     var url = library?.url ?? '';
     showAppDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(library == null ? "Add library".tl : "Edit library".tl),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              decoration: InputDecoration(labelText: "Library name".tl),
-              initialValue: name,
-              onChanged: (value) => name = value,
-            ),
-            TextFormField(
-              decoration: const InputDecoration(
-                labelText: "URL",
-                hintText: "index.json",
+      builder: (dialogContext) => ContentDialog(
+        title: library == null ? "Add library".tl : "Edit library".tl,
+        content: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                decoration: InputDecoration(labelText: "Library name".tl),
+                initialValue: name,
+                onChanged: (value) => name = value,
               ),
-              initialValue: url,
-              onChanged: (value) => url = value,
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextFormField(
+                decoration: const InputDecoration(
+                  labelText: "URL",
+                  hintText: "index.json",
+                ),
+                initialValue: url,
+                onChanged: (value) => url = value,
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(

@@ -76,13 +76,15 @@ class BackupSettings extends StatelessWidget {
     if (skippedSources.isNotEmpty) {
       await showAppDialog<void>(
         context: App.rootContext,
-        builder: (context) => AlertDialog(
-          title: Text('Import completed with warnings'.tl),
-          scrollable: true,
-          content: SelectableText(
-            'Skipped empty source scripts: @files'.tlParams({
-              'files': skippedSources.join('\n'),
-            }),
+        builder: (context) => ContentDialog(
+          title: 'Import completed with warnings'.tl,
+          content: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SelectableText(
+              'Skipped empty source scripts: @files'.tlParams({
+                'files': skippedSources.join('\n'),
+              }),
+            ),
           ),
           actions: [
             TextButton(

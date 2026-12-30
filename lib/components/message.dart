@@ -531,14 +531,20 @@ class ContentDialog extends StatelessWidget {
                 onPressed: dismissible ? context.pop : null,
               ),
               title: Text(title!),
-              backgroundColor: Colors.transparent,
+              backgroundColor: context.colorScheme.surfaceContainerHigh,
             ),
           Flexible(
-            child: SmoothScrollProvider(
-              builder: (context, controller, physics) => SingleChildScrollView(
-                controller: controller,
-                physics: physics,
-                child: content,
+            child: DefaultTextStyle(
+              style:
+                  Theme.of(context).dialogTheme.contentTextStyle ??
+                  Theme.of(context).textTheme.bodyMedium!,
+              child: SmoothScrollProvider(
+                builder: (context, controller, physics) =>
+                    SingleChildScrollView(
+                      controller: controller,
+                      physics: physics,
+                      child: content,
+                    ),
               ),
             ),
           ),
@@ -568,6 +574,7 @@ class ContentDialog extends StatelessWidget {
     }
     return Dialog(
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
+      clipBehavior: Clip.antiAlias,
       insetPadding: inset,
       elevation: 3,
       shadowColor: context.colorScheme.shadow,
@@ -620,7 +627,7 @@ Future<void> showInputDialog({
                     border: const OutlineInputBorder(),
                     errorText: error,
                   ),
-                ).paddingHorizontal(12),
+                ).paddingHorizontal(16),
               ],
             ),
             actions: [

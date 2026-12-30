@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/components/window_frame.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/pages/favorites/favorites_page.dart';
@@ -89,11 +90,11 @@ void main() {
         expect(find.text('Update Comics Info'), findsOneWidget);
         await tester.tap(find.text('Export'));
         await tester.pumpAndSettle();
-        expect(find.byType(SimpleDialog), findsOneWidget);
+        expect(find.byType(ContentDialog), findsOneWidget);
         await tester.runAsync(
           () => tester.tap(
             find.descendant(
-              of: find.byType(SimpleDialog),
+              of: find.byType(ContentDialog),
               matching: find.text('Fixture folder'),
             ),
           ),

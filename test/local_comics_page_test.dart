@@ -85,7 +85,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
-          of: find.byType(SimpleDialog),
+          of: find.byType(ContentDialog),
           matching: find.text('Offline'),
         ),
       );
@@ -102,7 +102,7 @@ void main() {
       await tester.tap(find.text('Reader fixture'));
       await fixture.settle(tester);
       expect(tester.widget<Reader>(find.byType(Reader)).initialChapter, 1);
-      expect(find.byType(SimpleDialog), findsNothing);
+      expect(find.byType(ContentDialog), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox());

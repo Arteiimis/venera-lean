@@ -101,17 +101,22 @@ class _SearchPageState extends State<SearchPage> {
       if (source?.searchPageData == null) {
         final replacement = await showAppDialog<String>(
           context: context,
-          builder: (context) => SimpleDialog(
-            title: Text(
-              'This search source is unavailable. Choose another source.'.tl,
+          builder: (context) => ContentDialog(
+            title:
+                'This search source is unavailable. Choose another source.'.tl,
+            content: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final key in searchSources)
+                    ListTile(
+                      title: Text(ComicSource.find(key)!.name),
+                      onTap: () => Navigator.pop(context, key),
+                    ),
+                ],
+              ),
             ),
-            children: [
-              for (final key in searchSources)
-                SimpleDialogOption(
-                  onPressed: () => Navigator.pop(context, key),
-                  child: Text(ComicSource.find(key)!.name),
-                ),
-            ],
           ),
         );
         if (!mounted || replacement == null) return;

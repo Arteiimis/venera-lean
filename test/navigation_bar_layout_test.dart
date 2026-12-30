@@ -98,7 +98,7 @@ void main() {
   testWidgets('landscape side navigation fits a short viewport', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(2340, 1080);
+    tester.view.physicalSize = const Size(2340, 1020);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -253,7 +253,7 @@ void main() {
     }
   });
 
-  testWidgets('sidebar toggle aligns with rows and divider clears title bar', (
+  testWidgets('sidebar toggle aligns with rows and divider spans full height', (
     tester,
   ) async {
     final scope = AppdataTestScope();
@@ -277,10 +277,11 @@ void main() {
         tester.getTopLeft(find.text('Page 0')).dx,
       );
 
+      expect(tester.getTopLeft(toggle).dy, 36);
       final border = find.byKey(const ValueKey('shell-side-border'));
       expect(border, findsOneWidget);
-      expect(tester.getTopLeft(border), const Offset(223, 36));
-      expect(tester.getSize(border).height, 900 - 36);
+      expect(tester.getTopLeft(border), const Offset(223, 0));
+      expect(tester.getSize(border).height, 900);
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();
@@ -289,7 +290,7 @@ void main() {
         tester.getTopLeft(navIcon).dx,
       );
       expect(tester.getSize(toggle).width, greaterThanOrEqualTo(48));
-      expect(tester.getTopLeft(border), const Offset(71, 36));
+      expect(tester.getTopLeft(border), const Offset(71, 0));
       expect(tester.takeException(), isNull);
     } finally {
       await scope.restore(tester);

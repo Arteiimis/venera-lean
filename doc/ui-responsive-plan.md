@@ -408,5 +408,5 @@ pwsh tool/test_performance_windows.ps1
 - 全局 `TooltipThemeData.waitDuration` 设为 500ms（`AppMotion.tooltipWait`）；侧栏 / 菜单 / 弹出页过渡时长从调用方 `MediaQuery` 推导，减少动效下为 0。
 - 额外回归测试：`test/adaptive_transition_test.dart`、`test/header_layout_test.dart`、`test/favorites_network_navigation_test.dart` 以及收藏 / 设置 / shell 测试中新增的断点、滚动、焦点和系统返回场景。
 - 发现页与分类页子 tab 使用 `SlideTabBarView` 按目标相对位置定向滑动。
-- 路由滑动转场与 `AdaptiveDetailStack` 的被覆盖层使用共享 `CoveredScrim` 暗化，淡入淡出与已有 barrier 的覆盖层不叠加。
+- 路由滑动转场与 `AdaptiveDetailStack` 的被覆盖层使用共享 `CoveredScrim` 暗化，淡入淡出与已有 barrier 的覆盖层不叠加。所有覆盖层 barrier（`SideBarRoute`、`PopUpWidget`、`Flyout`、`showAppDialog`、加载/选择对话框、底部任务面板）统一取 `AppScrim`（浅色 0.28 / 深色 0.42），上下文菜单保持透明不暗化。
 - `ShellMode.expanded` 主侧栏可在 224px 与 72px 图标栏间切换，侧栏顶部按钮与 `Appearance > Sidebar` 共用持久化偏好 `mainSidebarCollapsed`（默认 `false`）；切换瞬时落位，页面与 `Navigator` 状态保留。侧栏与主视图在 `Stack` 中保持非重叠固定槽位，侧栏后绘制以保证读屏可达。

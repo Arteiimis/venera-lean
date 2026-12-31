@@ -437,6 +437,7 @@ LoadingDialogController showLoadingDialog(
   final route = DialogRoute<void>(
     context: context,
     animationStyle: AppMotion.standardStyleFor(context),
+    barrierColor: AppScrim.colorFor(context),
     barrierDismissible: barrierDismissible && canDismiss,
     builder: (context) => PopScope(
       canPop: canDismiss,

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/covered_scrim.dart';
 
 Widget _host({required Brightness brightness, required Widget child}) {
@@ -31,6 +34,31 @@ Color _scrimColor(WidgetTester tester) {
   );
   expect(box, findsOneWidget);
   return tester.widget<ColoredBox>(box).color;
+}
+
+bool _hasWhiteGlow(Widget widget) {
+  BoxDecoration? decoration;
+  if (widget is Container) {
+    final value = widget.decoration;
+    if (value is BoxDecoration) decoration = value;
+  } else if (widget is DecoratedBox) {
+    final value = widget.decoration;
+    if (value is BoxDecoration) decoration = value;
+  }
+  return decoration?.boxShadow?.any(
+        (shadow) =>
+            shadow.color.r == 1 && shadow.color.g == 1 && shadow.color.b == 1,
+      ) ??
+      false;
+}
+
+ModalBarrier _opaqueBarrier(WidgetTester tester) {
+  final barriers = tester
+      .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+      .where((barrier) => (barrier.color?.a ?? 0) > 0)
+      .toList();
+  expect(barriers, hasLength(1));
+  return barriers.single;
 }
 
 void main() {
@@ -152,4 +180,96 @@ void main() {
     expect(taps, 1);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (brightness, expected) in [
+    (Brightness.light, 0.28),
+    (Brightness.dark, 0.42),
+  ]) {
+    testWidgets('scrim color scales with progress for $brightness', (
+      tester,
+    ) async {
+      Color? full;
+      Color? half;
+      await tester.pumpWidget(
+        _host(
+          brightness: brightness,
+          child: Builder(
+            builder: (context) {
+              full = AppScrim.colorFor(context);
+              half = AppScrim.colorFor(context, progress: 0.5);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      expect(full!.a, closeTo(expected, 0.0001));
+      expect(half!.a, closeTo(expected / 2, 0.0001));
+    });
+
+    testWidgets(
+      'sidebar and popup barriers use the shared scrim for $brightness',
+      (tester) async {
+        final navigator = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navigator,
+            theme: ThemeData(brightness: brightness),
+            home: const Scaffold(body: SizedBox.expand()),
+          ),
+        );
+
+        unawaited(
+          navigator.currentState!.push(
+            SideBarRoute<void>(
+              const SizedBox(width: 300, child: Center(child: Text('panel'))),
+              width: 500,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final sideBarBarrier = _opaqueBarrier(tester);
+        expect(sideBarBarrier.color!.a, closeTo(expected, 0.0001));
+        expect(find.byWidgetPredicate(_hasWhiteGlow), findsNothing);
+        navigator.currentState!.pop();
+        await tester.pumpAndSettle();
+
+        unawaited(
+          navigator.currentState!.push(PopUpWidget<void>(const Text('popup'))),
+        );
+        await tester.pumpAndSettle();
+        final popUpBarrier = _opaqueBarrier(tester);
+        expect(popUpBarrier.color!.a, closeTo(expected, 0.0001));
+        expect(find.byWidgetPredicate(_hasWhiteGlow), findsNothing);
+        navigator.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('app dialogs use the shared scrim for $brightness', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(
+          brightness: brightness,
+          child: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => showAppDialog<void>(
+                  context: context,
+                  builder: (_) => const Text('dialog body'),
+                ),
+                child: const Text('open dialog'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open dialog'));
+      await tester.pumpAndSettle();
+      final barrier = _opaqueBarrier(tester);
+      expect(barrier.color!.a, closeTo(expected, 0.0001));
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

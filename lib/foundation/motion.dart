@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:venera/foundation/covered_scrim.dart';
+
 abstract final class AppMotion {
   static const Duration microDuration = Duration(milliseconds: 150);
   static const Duration standardDuration = Duration(milliseconds: 200);
@@ -96,7 +98,7 @@ Future<T?> showAppDialog<T>({
     context: context,
     builder: builder,
     barrierDismissible: barrierDismissible,
-    barrierColor: barrierColor,
+    barrierColor: barrierColor ?? AppScrim.colorFor(context),
     barrierLabel: barrierLabel,
     useSafeArea: useSafeArea,
     useRootNavigator: useRootNavigator,

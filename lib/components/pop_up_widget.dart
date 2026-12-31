@@ -8,7 +8,12 @@ class PopUpWidget<T> extends PopupRoute<T> {
   final Duration? motionDuration;
 
   @override
-  Color? get barrierColor => Colors.black54;
+  Color? get barrierColor {
+    final context = navigator?.context;
+    return context == null
+        ? Colors.black.withValues(alpha: AppScrim.lightOpacity)
+        : AppScrim.colorFor(context);
+  }
 
   @override
   bool get barrierDismissible => true;
@@ -28,17 +33,8 @@ class PopUpWidget<T> extends PopupRoute<T> {
     Widget body = PopupIndicatorWidget(
       child: Container(
         decoration: showPopUp
-            ? BoxDecoration(
+            ? const BoxDecoration(
                 borderRadius: BorderRadius.all(Radius.circular(12)),
-                boxShadow: context.brightness == ui.Brightness.dark
-                    ? [
-                        BoxShadow(
-                          color: Colors.white.withAlpha(50),
-                          blurRadius: 10,
-                          offset: Offset(0, 2),
-                        ),
-                      ]
-                    : null,
               )
             : null,
         clipBehavior: showPopUp ? Clip.antiAlias : Clip.none,

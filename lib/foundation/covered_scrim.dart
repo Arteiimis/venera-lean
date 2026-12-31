@@ -1,7 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
-const double _lightMaxOpacity = 0.28;
-const double _darkMaxOpacity = 0.42;
+/// Shared dimming strength for every overlay that darkens what sits beneath it.
+abstract final class AppScrim {
+  static const double lightOpacity = 0.28;
+  static const double darkOpacity = 0.42;
+
+  static double opacityFor(Brightness brightness) =>
+      brightness == Brightness.dark ? darkOpacity : lightOpacity;
+
+  static Color colorFor(BuildContext context, {double progress = 1}) {
+    final opacity = opacityFor(Theme.of(context).brightness);
+    return Colors.black.withValues(alpha: opacity * progress.clamp(0.0, 1.0));
+  }
+}
 
 class CoveredScrim extends StatelessWidget {
   const CoveredScrim({super.key, required this.progress, this.child});
@@ -13,14 +24,11 @@ class CoveredScrim extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxOpacity = Theme.of(context).brightness == Brightness.dark
-        ? _darkMaxOpacity
-        : _lightMaxOpacity;
     final overlay = IgnorePointer(
       child: ExcludeSemantics(
         child: FadeTransition(
           opacity: progress,
-          child: ColoredBox(color: Colors.black.withValues(alpha: maxOpacity)),
+          child: ColoredBox(color: AppScrim.colorFor(context)),
         ),
       ),
     );

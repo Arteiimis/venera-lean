@@ -9,6 +9,8 @@ mixin _ComicPageActions on State<ComicPage> {
 
   History? get history;
 
+  bool get hasHistory;
+
   bool isLiking = false;
 
   bool isLiked = false;
@@ -86,14 +88,6 @@ mixin _ComicPageActions on State<ComicPage> {
     isAddToLocalFav = true;
     update();
     App.rootContext.showMessage(message: "Added".tl);
-  }
-
-  void share() {
-    var text = comic.title;
-    if (comic.url != null) {
-      text += '\n${comic.url}';
-    }
-    Share.shareText(text);
   }
 
   void read([int? ep, int? page, int? group]) {
@@ -386,6 +380,8 @@ mixin _ComicPageActions on State<ComicPage> {
           );
         },
       ),
+      if (hasHistory)
+        MenuEntry(icon: Icons.replay, text: "Start over".tl, onClick: read),
       MenuEntry(
         icon: Icons.copy,
         text: "Copy Title".tl,

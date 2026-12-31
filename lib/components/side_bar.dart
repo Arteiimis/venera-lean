@@ -46,8 +46,16 @@ class SideBarRoute<T> extends PopupRoute<T> {
     super.dispose();
   }
 
+  Color get _barrierBaseColor {
+    final context = navigator?.context;
+    return context == null
+        ? Colors.black.withValues(alpha: AppScrim.lightOpacity)
+        : AppScrim.colorFor(context);
+  }
+
   @override
-  Color? get barrierColor => showBarrier ? Colors.black54 : Colors.transparent;
+  Color? get barrierColor =>
+      showBarrier ? _barrierBaseColor : Colors.transparent;
 
   @override
   bool get barrierDismissible => dismissible;
@@ -125,15 +133,6 @@ class SideBarRoute<T> extends PopupRoute<T> {
             ? const BorderRadius.horizontal(left: Radius.circular(16))
             : null,
         color: Theme.of(context).colorScheme.surfaceTint,
-        boxShadow: context.brightness == ui.Brightness.dark
-            ? [
-                BoxShadow(
-                  color: Colors.white.withAlpha(50),
-                  blurRadius: 10,
-                  offset: Offset(0, 2),
-                ),
-              ]
-            : null,
       ),
       clipBehavior: Clip.antiAlias,
       constraints: BoxConstraints(maxWidth: sideBarWidth),

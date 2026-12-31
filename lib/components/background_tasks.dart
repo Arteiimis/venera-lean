@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:venera/components/components.dart';
 import 'package:venera/foundation/background_tasks.dart';
+import 'package:venera/foundation/covered_scrim.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/app_style.dart';
 import 'package:venera/utils/translations.dart';
@@ -385,6 +386,7 @@ Future<void> _showBackgroundTasks(BuildContext context) =>
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
+      barrierColor: AppScrim.colorFor(context),
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),

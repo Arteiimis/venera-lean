@@ -15,7 +15,7 @@ export "widget_utils.dart";
 export "context.dart";
 
 class _App {
-  final version = "2026.12.13";
+  final version = "2027.1.0";
 
   bool get isAndroid => Platform.isAndroid;
 

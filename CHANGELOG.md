@@ -4,6 +4,36 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2027.1.0] - 2027-01-01
+
+### Changed
+
+- Appearance: light and dark themes use warm paper-toned neutral surfaces, a shared type scale and pill-shaped buttons; accent colors follow the chosen theme color.
+- Navigation: the selected row in the main sidebar, Settings categories and the favorites sidebar shares one rounded highlight instead of a left indicator bar.
+- Settings: rows are grouped into cards with dividers, search uses a rounded field, and sub-pages keep consistent spacing.
+- Categories: switching sub-tabs slides in the direction of the selected tab, as in Explore.
+- Comic details: the main button reads Start before the first read and Continue afterwards, with the saved chapter and page shown after Continue.
+- Comic details: Start over is in the more menu and on a long press of Continue; the separate Start button and history chip are gone.
+- Comic details: the Share button is removed from the action bar.
+- Comic details: on compact screens Start and Favorite share the first row, with Download, Re-download, Like and Comments below.
+- Comic details: tags use neutral chips, and the first tag group's labels are shown as headings instead of per-tag colors.
+- Comic sources: the source list, library, binding and update-check pages are restyled around cards and compact row actions.
+- Favorites: folder cards and the local and network favorites screens share the new card styling.
+- Dialogs: the remaining system dialogs, including background task details, random comic, project notice, read later search, update prompt and WebDAV fields, use the app dialog layout with a header and close button.
+- Dialogs: the update prompt is titled "Update available" with the release name and version in the body, and the unavailable search source chooser is titled "Choose search source".
+- Overlays: dialogs, side bars, pop-ups, flyouts, the loading dialog and the task panel dim the background by one shared amount, 28% in light and 42% in dark.
+- Background tasks: the expanded task card uses the theme's container color with an outline.
+- Window: the desktop title bar no longer shows the "Venera Lean" label, leaving the whole strip for dragging the window.
+- Theme colors: the color picker previews with the same paper surfaces as the app.
+
+### Fixed
+
+- Reader: turning a page manually restarts the auto page turn countdown.
+- Pages: bottom padding includes the system navigation bar, so the end of a page is no longer hidden behind it.
+- Contrast: switches, scrollbars, text fields and outlined buttons use stronger outlines, and filled buttons pick a readable text color for custom colors.
+- Dialogs: destructive confirm buttons use the error color's readable text, and dialogs without a close action no longer show a disabled close button.
+- Accessibility: setting rows, switches and icon buttons have 48×48 touch targets, switches announce their on/off state, disabled rows announce they are disabled, and icon-only buttons carry tooltips.
+
 ## [2026.12.13] - 2026-12-27
 
 ### Fixed
@@ -326,6 +356,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2027.1.0]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.13...v2027.1.0
 [2026.12.13]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.12...v2026.12.13
 [2026.12.12]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.11...v2026.12.12
 [2026.12.11]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.10...v2026.12.11

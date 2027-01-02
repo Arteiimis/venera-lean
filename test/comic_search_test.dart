@@ -35,7 +35,6 @@ void main() {
 
   group('favorite search index', () {
     FavoriteSearchIndex index() => FavoriteSearchIndex(_texts);
-
     test('empty query returns every comic', () {
       final search = index();
       expect(search.filter(''), [0, 1, 2]);
@@ -57,16 +56,17 @@ void main() {
       expect(search.filter('Summer'), [1]);
     });
 
-    test('tags match by exact value, namespace segment and translation', () {
+    test('tags match by substring, including translations', () {
       final search = index();
       expect(search.filter('glasses'), [0]);
-      // Tags never matched by substring, which is how the page behaved.
-      expect(search.filter('glass'), isEmpty);
+      expect(search.filter('glass'), [0]);
+      expect(search.filter('lass'), [0]);
       expect(search.filter('chinese'), [2]);
       expect(search.filter('汉语'), [2]);
       expect(search.filter('单女主'), [0]);
       expect(search.filter('眼镜👓'), [0]);
-      expect(search.filter('sole'), isEmpty);
+      expect(search.filter('sole'), [0]);
+      expect(search.filter('Glass'), isEmpty);
     });
 
     test('tokens are combined with AND', () {
@@ -121,10 +121,13 @@ void main() {
       'glasses',
       'GLASSES',
       'glass',
+      'lass',
+      'Glass',
       'chinese',
       '汉语',
       '单女主',
       '眼镜👓',
+      'sole',
       'summer 2',
       'summer days 2',
       'bob x',
@@ -157,9 +160,11 @@ bool _legacyMatches(String keyword, FavoriteItem comic) {
       if (check(k, comic.title, false)) continue;
       if (comic.subtitle != null && check(k, comic.subtitle!, false)) continue;
       if (comic.tags.any((tag) {
-        if (check(k, tag, true)) return true;
-        if (tag.contains(':') && check(k, tag.split(':')[1], true)) return true;
-        if (check(k, tag.translateTagsToCN, true)) return true;
+        if (check(k, tag, false)) return true;
+        if (tag.contains(':') && check(k, tag.split(':')[1], false)) {
+          return true;
+        }
+        if (check(k, tag.translateTagsToCN, false)) return true;
         return false;
       })) {
         continue;

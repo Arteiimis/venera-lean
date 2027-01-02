@@ -24,8 +24,7 @@ class ComicSearchText {
 /// Matching rules:
 /// - tokens are split on spaces and combined with AND;
 /// - title and subtitle match by substring;
-/// - tags match by exact value, by the part after the first colon, or by their
-///   Chinese translation;
+/// - tags match by substring against the tag value or its Chinese translation;
 /// - matching ignores case unless the query contains an ASCII capital;
 /// - a simplified query also matches traditional text and the other way round.
 class FavoriteSearchIndex {
@@ -90,10 +89,6 @@ class _FavoriteEntry {
     for (var i = 0; i < text.tags.length; i++) {
       final tag = text.tags[i];
       values.add(tag.toLowerCase());
-      final part = _tagPart(tag);
-      if (part != null) {
-        values.add(part.toLowerCase());
-      }
       if (translateTags) {
         final value = translated != null
             ? (i < translated.length ? translated[i] : tag)
@@ -126,7 +121,9 @@ class _FavoriteEntry {
       if ((hasCapital ? subtitle : subtitleLower).contains(token)) {
         continue;
       }
-      if (hasCapital ? _matchesRawTag(token) : tagValuesLower.contains(token)) {
+      if (hasCapital
+          ? _matchesRawTag(token)
+          : tagValuesLower.any((value) => value.contains(token))) {
         continue;
       }
       return false;
@@ -136,28 +133,14 @@ class _FavoriteEntry {
 
   bool _matchesRawTag(String token) {
     for (final tag in tags) {
-      if (tag == token) {
+      if (tag.contains(token)) {
         return true;
       }
-      final part = _tagPart(tag);
-      if (part == token) {
-        return true;
-      }
-      if (translateTags && _translateTag(tag) == token) {
+      if (translateTags && _translateTag(tag).contains(token)) {
         return true;
       }
     }
     return false;
-  }
-
-  /// The segment after the first colon, matching `tag.split(':')[1]`.
-  static String? _tagPart(String tag) {
-    final colon = tag.indexOf(':');
-    if (colon < 0) {
-      return null;
-    }
-    final next = tag.indexOf(':', colon + 1);
-    return tag.substring(colon + 1, next < 0 ? tag.length : next);
   }
 }
 

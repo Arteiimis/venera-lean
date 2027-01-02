@@ -456,6 +456,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Material(
       color: colors.surfaceContainerLow,
       child: DecoratedBox(
+        position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           border: inline
               ? Border(

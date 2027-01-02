@@ -9,6 +9,7 @@ import 'package:venera/foundation/local.dart';
 import 'package:venera/foundation/local_library.dart';
 import 'package:venera/pages/local_comics_page.dart';
 import 'package:venera/utils/io.dart';
+import 'package:venera/utils/opencc.dart';
 
 import 'support/reader_fixture.dart' as fixture;
 
@@ -293,6 +294,7 @@ void main() {
   testWidgets(
     'the local page caches placements and folders per library state',
     (tester) async {
+      await tester.runAsync(OpenCC.init);
       await fixture.seedLocalLibrary(tester);
       appdata.implicitData['local_sort'] = 'name';
       appdata.implicitData['local_custom_order'] = false;

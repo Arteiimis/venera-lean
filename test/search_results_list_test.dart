@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/components/search_results_list.dart';
 import 'package:venera/foundation/appdata.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
@@ -13,6 +14,60 @@ void main() {
   setUp(() => appdata.settings['comicListDisplayMode'] = 'paging');
   Widget host(SearchResultsList list) =>
       MaterialApp(home: Scaffold(body: list));
+  testWidgets('paging selector keeps the jump pill compact and centered', (
+    tester,
+  ) async {
+    final requests = <int>[];
+    appdata.settings['showFavoriteStatusOnTile'] = false;
+    appdata.settings['showHistoryStatusOnTile'] = false;
+    await tester.pumpWidget(
+      host(
+        SearchResultsList(
+          header: const SizedBox(),
+          onVisiblePage: (_) {},
+          loadPage: (page) async {
+            requests.add(page);
+            return Res([
+              Comic(
+                'Comic $page',
+                'file://${Directory.current.path}/assets/app_icon.png',
+                '$page',
+                '',
+                [],
+                '',
+                'test',
+                null,
+                null,
+              ),
+            ], subData: 8);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final selector = find.byType(PageSelector);
+    expect(selector, findsOneWidget);
+    final row = tester.getRect(selector);
+    final label = find.text('Page 1 / 8');
+    expect(label, findsOneWidget);
+    final pill = tester.getRect(
+      find.byKey(const ValueKey('page-selector-jump')),
+    );
+    expect(pill.width, lessThan(row.width / 2));
+    expect(pill.center.dx, closeTo(row.center.dx, 0.5));
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '3');
+    await tester.tap(find.text('Jump'));
+    await tester.pumpAndSettle();
+    expect(requests, [1, 3]);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'numbered restore requests P4 directly and records going back to P2',
     (tester) async {

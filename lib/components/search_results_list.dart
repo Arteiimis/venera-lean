@@ -233,63 +233,11 @@ class _SearchResultsListState extends State<SearchResultsList> {
     _scheduleReport();
   }
 
-  Future<void> _jump() async {
-    final controller = TextEditingController(text: '$_page');
-    final page = await showAppDialog<int>(
-      context: context,
-      builder: (context) => ContentDialog(
-        title: 'Jump to page'.tl,
-        content: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel'.tl),
-          ),
-          FilledButton(
-            onPressed: () {
-              final page = int.tryParse(controller.text);
-              if (page != null && page > 0 && page <= (_maxPage ?? 1000000)) {
-                Navigator.pop(context, page);
-              }
-            },
-            child: Text('Jump'.tl),
-          ),
-        ],
-      ),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
-    if (mounted && page != null) _go(page);
-  }
-
-  Widget _selector() => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    child: Row(
-      children: [
-        OutlinedButton(
-          onPressed: !_loading && _page > 1 ? () => _go(_page - 1) : null,
-          child: Text('Back'.tl),
-        ),
-        Expanded(
-          child: TextButton(
-            onPressed: _loading ? null : _jump,
-            child: Text('P$_page / ${_maxPage ?? '?'}'),
-          ),
-        ),
-        OutlinedButton(
-          onPressed: !_loading && (_maxPage == null || _page < _maxPage!)
-              ? () => _go(_page + 1)
-              : null,
-          child: Text('Next'.tl),
-        ),
-      ],
-    ),
+  Widget _selector() => PageSelector(
+    page: _page,
+    maxPage: _maxPage,
+    enabled: !_loading,
+    onPageChanged: _go,
   );
 
   @override

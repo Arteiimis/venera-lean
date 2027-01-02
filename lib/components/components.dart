@@ -65,6 +65,7 @@ part 'navigation_bar.dart';
 part 'pop_up_widget.dart';
 part 'scroll.dart';
 part 'select.dart';
+part 'page_selector.dart';
 part 'tag_suggestions.dart';
 part 'side_bar.dart';
 part 'sidebar_nav_item.dart';

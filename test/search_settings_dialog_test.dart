@@ -113,13 +113,19 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      final confirm = find.byType(FilledButton);
+      final confirm = find.descendant(
+        of: find.byType(ContentDialog),
+        matching: find.byType(FilledButton),
+      );
       final card = find
           .descendant(of: find.byType(Dialog), matching: find.byType(Material))
           .first;
 
       // Pinned footer: the button does not scroll with the options.
-      expect(find.descendant(of: body, matching: confirm), findsNothing);
+      expect(
+        find.descendant(of: body, matching: find.byType(FilledButton)),
+        findsNothing,
+      );
 
       final cardRect = tester.getRect(card);
       final confirmRect = tester.getRect(confirm);

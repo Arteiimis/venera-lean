@@ -4,6 +4,23 @@ All notable changes to Venera Lean are documented in this file, newest release f
 
 The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/), and versions use [Calendar Versioning](https://calver.org/) (`YYYY.MM.N`) with a separate build number in `pubspec.yaml`.
 
+## [2027.1.1] - 2027-01-03
+
+### Changed
+
+- Comic details: Download and Re-download use the same surface style as Like and Comments instead of an outlined style.
+- Comic source settings: options, account rows, library entries and the readability check use the Settings row layout, with the value shown in the row and choices picked from a pop-up menu.
+- Page navigation: search results and comic lists share one page selector with filled Back and Next buttons; when the last page is unknown, Next stays enabled.
+- Jump to page: the dialog starts with the current page filled in, shows an invalid page message inside the field, submits with Enter and has a Cancel button.
+- Menus: long-press and action menus use 35dp items instead of 48dp.
+- Text selection: copy, cut, paste, select all and other selection menus in text fields, selectable text, comments, logs and error details use the app menu panel with icons.
+- Favorites and local comics search: tags match any part of a tag or its Chinese translation instead of the exact tag or the text after its first colon.
+- Local comics search: keywords follow the favorites search rules, splitting on spaces so every word must match, ignoring case unless the query contains a capital letter, and matching simplified and traditional Chinese interchangeably.
+
+### Fixed
+
+- Settings: the divider between the settings list and the detail pane stays visible over the blurred header on wide windows.
+
 ## [2027.1.0] - 2027-01-01
 
 ### Changed
@@ -356,6 +373,7 @@ The format follows [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/
 
 - Database work no longer stalls the UI under disk pressure: WAL commits, batched cache access writes and a single schema check at startup, and the Windows watchdog stops exiting the app after a few seconds of jank.
 
+[2027.1.1]: https://github.com/Arteiimis/venera-lean/compare/v2027.1.0...v2027.1.1
 [2027.1.0]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.13...v2027.1.0
 [2026.12.13]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.12...v2026.12.13
 [2026.12.12]: https://github.com/Arteiimis/venera-lean/compare/v2026.12.11...v2026.12.12

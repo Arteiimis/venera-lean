@@ -2,7 +2,7 @@ name: venera
 description: "Venera Lean - a lean, independently maintained comic reader."
 publish_to: 'none'
 
-version: 2027.1.0+30018
+version: 2027.1.1+30019
 
 environment:
   sdk: '>=3.8.0 <4.0.0'

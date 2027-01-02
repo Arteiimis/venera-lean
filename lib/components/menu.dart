@@ -24,7 +24,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
   @override
   String? get barrierLabel => "menu";
 
-  double get entryHeight => 48;
+  double get entryHeight => 35;
 
   @override
   Widget buildPage(

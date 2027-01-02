@@ -37,28 +37,6 @@ Widget _sourceRowDivider(BuildContext context) => Divider(
   color: Theme.of(context).colorScheme.outlineVariant,
 );
 
-Widget _sourceRowFrame({
-  required Widget child,
-  VoidCallback? onTap,
-  EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
-    horizontal: 16,
-    vertical: 8,
-  ),
-}) {
-  Widget content = ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 56),
-    child: Padding(padding: padding, child: child),
-  );
-  if (onTap != null) {
-    content = Semantics(
-      button: true,
-      enabled: true,
-      child: InkWell(onTap: onTap, child: content),
-    );
-  }
-  return content;
-}
-
 Widget _sourceIconAction({
   required String tooltip,
   required IconData icon,
@@ -70,7 +48,7 @@ Widget _sourceIconAction({
       child: IconButton(
         constraints: const BoxConstraints.tightFor(width: 48, height: 48),
         padding: EdgeInsets.zero,
-        iconSize: 20,
+        iconSize: 18,
         color: Theme.of(context).colorScheme.textSecondary,
         onPressed: onPressed,
         icon: Icon(icon),
@@ -1014,39 +992,16 @@ class _BodyState extends State<_Body> {
             ListenableBuilder(
               listenable: appdata.settings,
               builder: (context, _) {
-                final colors = Theme.of(context).colorScheme;
                 final value =
                     appdata.settings['autoUpdateComicSources'] == true;
-                return _sourceRowFrame(
-                  onTap: () => setAutoUpdate(!value),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Automatically update comic sources".tl,
-                              style: AppText.labelSm.copyWith(
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              "Only update sources from their bound libraries"
-                                  .tl,
-                              style: AppText.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      CompactSwitch(value: value, onChanged: setAutoUpdate),
-                    ],
+                return SettingsRow(
+                  title: "Automatically update comic sources".tl,
+                  subtitle: "Only update sources from their bound libraries".tl,
+                  trailing: CompactSwitch(
+                    value: value,
+                    onChanged: setAutoUpdate,
                   ),
+                  onTap: () => setAutoUpdate(!value),
                 );
               },
             ),
@@ -1695,44 +1650,12 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
             return Padding(
               padding: const EdgeInsets.only(bottom: AppLayout.blockGap),
               child: PaperCard(
-                child: _sourceRowFrame(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              entry['name']?.toString() ?? key,
-                              style: AppText.labelSm.copyWith(
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              entry['version']?.toString() ?? '',
-                              style: AppText.caption.copyWith(
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                            if (description.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  description,
-                                  style: AppText.caption.copyWith(
-                                    color: colors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (installed.contains(key))
-                        isCurrentVariant
+                child: SettingsRow(
+                  title: entry['name']?.toString() ?? key,
+                  subtitle: entry['version']?.toString() ?? '',
+                  footer: description.isNotEmpty ? Text(description) : null,
+                  trailing: installed.contains(key)
+                      ? isCurrentVariant
                             ? Padding(
                                 padding: const EdgeInsets.all(8),
                                 child: Icon(
@@ -1755,8 +1678,7 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
                                         if (mounted) setState(() {});
                                       },
                               )
-                      else
-                        _sourceIconAction(
+                      : _sourceIconAction(
                           tooltip: "Add".tl,
                           icon: Icons.add,
                           onPressed: url == null
@@ -1769,8 +1691,6 @@ class _LibraryCatalogPageState extends State<_LibraryCatalogPage> {
                                   if (mounted) setState(() {});
                                 },
                         ),
-                    ],
-                  ),
                 ),
               ),
             );
@@ -1991,24 +1911,20 @@ class _CallbackSettingState extends State<_CallbackSetting> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return _sourceRowFrame(
-      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title.ts(widget.sourceKey),
-              style: AppText.labelSm.copyWith(color: colors.onSurface),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Button.normal(
-            onPressed: onClick,
-            isLoading: isLoading,
-            child: Text(buttonText.ts(widget.sourceKey)),
-          ),
-        ],
+    return SettingsRow(
+      title: title.ts(widget.sourceKey),
+      trailing: TextButton(
+        onPressed: isLoading ? null : onClick,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(64, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+        ),
+        child: isLoading
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(buttonText.ts(widget.sourceKey)),
       ),
     );
   }
@@ -2282,130 +2198,54 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
       try {
         switch (type) {
           case "select":
-            var current = source.data['settings'][key];
-            if (current == null) {
-              var d = item.value['default'];
-              for (var option in item.value['options']) {
-                if (option['value'] == d) {
-                  current = option['text'] ?? option['value'];
-                  break;
-                }
-              }
-            } else {
-              current =
-                  item.value['options'].firstWhere(
-                    (e) => e['value'] == current,
-                    orElse: () => <String, dynamic>{},
-                  )['text'] ??
-                  current;
-            }
-            yield _sourceRowFrame(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    (item.value['title'] as String).ts(source.key),
-                    style: AppText.labelSm.copyWith(
-                      color: context.colorScheme.onSurface,
+            final options = item.value['options'] as List;
+            yield SettingsSelectRow(
+              title: (item.value['title'] as String).ts(source.key),
+              value: source.data['settings'][key] ?? item.value['default'],
+              choices: [
+                for (final option in options)
+                  SettingsChoice(
+                    option['value'],
+                    ((option['text'] ?? option['value']) as String).ts(
+                      source.key,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Select(
-                      current: current?.toString().ts(source.key),
-                      values: (item.value['options'] as List)
-                          .map<String>(
-                            (e) => ((e['text'] ?? e['value']) as String).ts(
-                              source.key,
-                            ),
-                          )
-                          .toList(),
-                      onTap: (i) {
-                        writeSetting(key, item.value['options'][i]['value']);
-                      },
-                    ),
-                  ),
-                ],
-              ),
+              ],
+              onSelected: (value) => writeSetting(key, value),
             );
           case "switch":
             final current =
                 (source.data['settings'][key] ?? item.value['default']) == true;
-            yield _sourceRowFrame(
-              onTap: () => writeSetting(key, !current),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      (item.value['title'] as String).ts(source.key),
-                      style: AppText.labelSm.copyWith(
-                        color: context.colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  CompactSwitch(
-                    value: current,
-                    onChanged: (v) {
-                      writeSetting(key, v);
-                    },
-                  ),
-                ],
-              ),
+            yield SettingsSwitchTile(
+              title: (item.value['title'] as String).ts(source.key),
+              value: current,
+              showReset: false,
+              onChanged: (value) => writeSetting(key, value),
             );
           case "input":
-            var current =
-                source.data['settings'][key] ?? item.value['default'] ?? '';
-            yield _sourceRowFrame(
-              padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (item.value['title'] as String).ts(source.key),
-                          style: AppText.labelSm.copyWith(
-                            color: context.colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          current,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.caption.copyWith(
-                            color: context.colorScheme.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  _sourceIconAction(
-                    tooltip: "Edit".tl,
-                    icon: Icons.edit,
-                    onPressed: () {
-                      showInputDialog(
-                        context: context,
-                        title: (item.value['title'] as String).ts(source.key),
-                        initialValue: current,
-                        inputValidator: item.value['validator'] == null
-                            ? null
-                            : RegExp(item.value['validator']),
-                        onConfirm: (value) {
-                          writeSetting(key, value);
-                          return null;
-                        },
-                      );
+            final current =
+                (source.data['settings'][key] ?? item.value['default'] ?? '')
+                    .toString();
+            yield SettingsRow(
+              title: (item.value['title'] as String).ts(source.key),
+              subtitle: current,
+              trailing: _sourceIconAction(
+                tooltip: "Edit".tl,
+                icon: Icons.edit,
+                onPressed: () {
+                  showInputDialog(
+                    context: context,
+                    title: (item.value['title'] as String).ts(source.key),
+                    initialValue: current,
+                    inputValidator: item.value['validator'] == null
+                        ? null
+                        : RegExp(item.value['validator']),
+                    onConfirm: (value) {
+                      writeSetting(key, value);
+                      return null;
                     },
-                  ),
-                ],
+                  );
+                },
               ),
             );
           case "callback":
@@ -2422,11 +2262,11 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
   Iterable<Widget> _buildAccount() sync* {
     if (source.account == null) return;
     final colors = Theme.of(context).colorScheme;
-    final titleStyle = AppText.labelSm.copyWith(color: colors.onSurface);
-    final subtitleStyle = AppText.caption.copyWith(color: colors.textSecondary);
     final bool logged = source.isLogged;
     if (!logged) {
-      yield _sourceRowFrame(
+      yield SettingsRow(
+        title: "Log in".tl,
+        trailing: settingsChevron(context),
         onTap: () async {
           await context.to(
             () => _LoginPage(config: source.account!, source: source),
@@ -2434,12 +2274,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
           source.saveData();
           setState(() {});
         },
-        child: Row(
-          children: [
-            Expanded(child: Text("Log in".tl, style: titleStyle)),
-            Icon(Icons.chevron_right, size: 20, color: colors.textTertiary),
-          ],
-        ),
       );
     }
     if (logged) {
@@ -2447,38 +2281,25 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
         if (item.builder != null) {
           yield item.builder!(context);
         } else {
-          yield _sourceRowFrame(
+          yield SettingsRow(
+            title: item.title.tl,
+            subtitle: item.data?.call(),
+            trailing: item.onTap != null ? settingsChevron(context) : null,
             onTap: item.onTap,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.title.tl, style: titleStyle),
-                      if (item.data != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(item.data!(), style: subtitleStyle),
-                        ),
-                    ],
-                  ),
-                ),
-                if (item.onTap != null)
-                  Icon(
-                    Icons.chevron_right,
-                    size: 20,
-                    color: colors.textTertiary,
-                  ),
-              ],
-            ),
           );
         }
       }
       if (source.data["account"] is List) {
         bool loading = _reLogin[source.key] == true;
-        yield _sourceRowFrame(
+        yield SettingsRow(
+          title: "Re-login".tl,
+          subtitle: "Click if login expired".tl,
+          trailing: loading
+              ? const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(Icons.refresh, size: 20, color: colors.textSecondary),
           onTap: () async {
             if (source.data["account"] == null) {
               context.showMessage(message: "No data".tl);
@@ -2498,32 +2319,11 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
               _reLogin[source.key] = false;
             });
           },
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text("Re-login".tl, style: titleStyle),
-                    const SizedBox(height: 2),
-                    Text("Click if login expired".tl, style: subtitleStyle),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              if (loading)
-                const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Icon(Icons.refresh, size: 20, color: colors.textSecondary),
-            ],
-          ),
         );
       }
-      yield _sourceRowFrame(
+      yield SettingsRow(
+        title: "Log out".tl,
+        trailing: Icon(Icons.logout, size: 20, color: colors.textSecondary),
         onTap: () {
           source.data["account"] = null;
           NetworkFavoriteStatusManager().clearSource(source.key);
@@ -2532,12 +2332,6 @@ class _ComicSourceItemState extends State<_ComicSourceItem> {
           ComicSourceManager().notifyStateChange();
           setState(() {});
         },
-        child: Row(
-          children: [
-            Expanded(child: Text("Log out".tl, style: titleStyle)),
-            Icon(Icons.logout, size: 20, color: colors.textSecondary),
-          ],
-        ),
       );
     }
   }

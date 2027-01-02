@@ -422,8 +422,9 @@ class _SettingActionButton extends StatelessWidget {
   }
 }
 
-class _SettingRow extends StatelessWidget {
-  const _SettingRow({
+class SettingsRow extends StatelessWidget {
+  const SettingsRow({
+    super.key,
     required this.title,
     this.subtitle,
     this.subtitleWidget,
@@ -566,7 +567,7 @@ class _SettingRow extends StatelessWidget {
   }
 }
 
-TextStyle _settingValueStyle(BuildContext context, {bool enabled = true}) {
+TextStyle settingsValueStyle(BuildContext context, {bool enabled = true}) {
   final colors = Theme.of(context).colorScheme;
   return AppText.bodySm.copyWith(
     fontWeight: FontWeight.w500,
@@ -576,7 +577,7 @@ TextStyle _settingValueStyle(BuildContext context, {bool enabled = true}) {
   );
 }
 
-Widget _settingChevron(BuildContext context, {bool enabled = true}) {
+Widget settingsChevron(BuildContext context, {bool enabled = true}) {
   final colors = Theme.of(context).colorScheme;
   return Icon(
     Icons.chevron_right,
@@ -727,7 +728,7 @@ String? _settingSupportText(
   return !enabled && disabledReason != null ? disabledReason.tl : subtitle?.tl;
 }
 
-Future<Object?> _showSettingMenu(
+Future<Object?> showSettingsMenu(
   BuildContext context,
   Rect rect, {
   required List<PopupMenuEntry<Object?>> items,
@@ -751,7 +752,7 @@ Future<Object?> _showSettingMenu(
   );
 }
 
-PopupMenuItem<Object?> _settingMenuOption({
+PopupMenuItem<Object?> settingsMenuOption({
   required BuildContext context,
   required Object? value,
   required bool selected,
@@ -827,7 +828,7 @@ class SettingsSwitchTile extends StatelessWidget {
     VoidCallback? reset,
   ) {
     final support = _settingSupportText(subtitle, enabled, disabledReason);
-    return _SettingRow(
+    return SettingsRow(
       title: title,
       help: help,
       showReset: showReset && modified,
@@ -862,6 +863,132 @@ class SettingsSwitchTile extends StatelessWidget {
   }
 }
 
+class SettingsChoice {
+  const SettingsChoice(this.value, this.label);
+
+  final Object? value;
+  final String label;
+}
+
+class SettingsSelectRow extends StatelessWidget {
+  const SettingsSelectRow({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.choices,
+    required this.onSelected,
+    this.subtitle,
+    this.help,
+    this.icon,
+    this.enabled = true,
+    this.disabledReason,
+    this.showReset = false,
+    this.onReset,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? help;
+  final IconData? icon;
+  final Object? value;
+  final List<SettingsChoice> choices;
+  final ValueChanged<Object?> onSelected;
+  final bool enabled;
+  final String? disabledReason;
+  final bool showReset;
+  final VoidCallback? onReset;
+
+  Future<void> _choose(BuildContext context, Rect rect) async {
+    final selected = await showSettingsMenu(
+      context,
+      rect,
+      minWidthCap: 280,
+      items: [
+        for (final choice in choices)
+          settingsMenuOption(
+            context: context,
+            value: choice.value,
+            selected: choice.value == value,
+            label: choice.label,
+          ),
+      ],
+    );
+    if (selected == null) return;
+    onSelected(selected);
+  }
+
+  String _labelFor(Object? current) {
+    for (final choice in choices) {
+      if (choice.value == current) return choice.label;
+    }
+    return current?.toString() ?? 'None'.tl;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentLabel = _labelFor(value);
+    final support = _settingSupportText(subtitle, enabled, disabledReason);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inline = constraints.maxWidth >= AppLayout.settingSelectInlineMin;
+        final chevron = settingsChevron(context, enabled: enabled);
+        return Semantics(
+          button: true,
+          enabled: enabled,
+          value: currentLabel,
+          child: Builder(
+            builder: (rowContext) {
+              return SettingsRow(
+                title: title,
+                help: help,
+                showReset: showReset,
+                onReset: onReset,
+                icon: icon,
+                enabled: enabled,
+                subtitle: inline
+                    ? support
+                    : (support == null
+                          ? currentLabel
+                          : '$currentLabel · $support'),
+                trailing: inline
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 240),
+                              child: Text(
+                                currentLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: settingsValueStyle(
+                                  context,
+                                  enabled: enabled,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          chevron,
+                        ],
+                      )
+                    : chevron,
+                onTap: enabled
+                    ? () {
+                        final box = rowContext.findRenderObject() as RenderBox;
+                        final offset = box.localToGlobal(Offset.zero);
+                        _choose(rowContext, offset & box.size);
+                      }
+                    : null,
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
 class SettingsSelectTile extends StatelessWidget {
   const SettingsSelectTile({
     super.key,
@@ -886,110 +1013,26 @@ class SettingsSelectTile extends StatelessWidget {
   final String? disabledReason;
   final bool showReset;
 
-  Future<void> _choose(BuildContext context, dynamic current, Rect rect) async {
-    final selected = await _showSettingMenu(
-      context,
-      rect,
-      minWidthCap: 280,
-      items: [
-        for (final option in options)
-          _settingMenuOption(
-            context: context,
-            value: option.value,
-            selected: option.value == current,
-            label: option.labelKey.tl,
-          ),
-      ],
-    );
-    if (selected == null) return;
-    binding.write(selected);
-  }
-
-  String _labelFor(dynamic value) {
-    for (final option in options) {
-      if (option.value == value) return option.labelKey.tl;
-    }
-    return value?.toString() ?? 'None'.tl;
-  }
-
-  Widget _build(
-    BuildContext context,
-    dynamic current,
-    bool modified,
-    VoidCallback reset,
-  ) {
-    final currentLabel = _labelFor(current);
-    final support = _settingSupportText(subtitle, enabled, disabledReason);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final inline = constraints.maxWidth >= AppLayout.settingSelectInlineMin;
-        final chevron = _settingChevron(context, enabled: enabled);
-        return Semantics(
-          button: true,
-          enabled: enabled,
-          value: currentLabel,
-          child: Builder(
-            builder: (rowContext) {
-              return _SettingRow(
-                title: title,
-                help: help,
-                showReset: showReset && modified,
-                onReset: reset,
-                icon: icon,
-                enabled: enabled,
-                subtitle: inline
-                    ? support
-                    : (support == null
-                          ? currentLabel
-                          : '$currentLabel · $support'),
-                trailing: inline
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 240),
-                              child: Text(
-                                currentLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: _settingValueStyle(
-                                  context,
-                                  enabled: enabled,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          chevron,
-                        ],
-                      )
-                    : chevron,
-                onTap: enabled
-                    ? () {
-                        final box = rowContext.findRenderObject() as RenderBox;
-                        final offset = box.localToGlobal(Offset.zero);
-                        _choose(context, current, offset & box.size);
-                      }
-                    : null,
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: binding.listenable,
       builder: (context, _) {
-        return _build(
-          context,
-          binding.read(),
-          binding.isModified,
-          binding.reset,
+        return SettingsSelectRow(
+          title: title,
+          value: binding.read(),
+          choices: [
+            for (final option in options)
+              SettingsChoice(option.value, option.labelKey.tl),
+          ],
+          onSelected: (value) => binding.write(value),
+          subtitle: subtitle,
+          help: help,
+          icon: icon,
+          enabled: enabled,
+          disabledReason: disabledReason,
+          showReset: showReset && binding.isModified,
+          onReset: binding.reset,
         );
       },
     );
@@ -1091,7 +1134,7 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
         );
         final valueText = Text(
           _format(value),
-          style: _settingValueStyle(context, enabled: widget.enabled),
+          style: settingsValueStyle(context, enabled: widget.enabled),
         );
         Widget control({required bool inline}) {
           final row = Row(
@@ -1108,7 +1151,7 @@ class _SettingsSliderTileState extends State<SettingsSliderTile> {
           builder: (context, constraints) {
             final inline =
                 constraints.maxWidth >= AppLayout.settingSliderInlineMin;
-            return _SettingRow(
+            return SettingsRow(
               title: widget.title,
               help: widget.help,
               showReset: widget.showReset && widget.binding.isModified,
@@ -1164,20 +1207,20 @@ class SettingsNumberTile extends StatelessWidget {
 
   Future<void> _choose(BuildContext context, int current, Rect rect) async {
     final values = {...presets, current}.toList()..sort();
-    final selected = await _showSettingMenu(
+    final selected = await showSettingsMenu(
       context,
       rect,
       minWidthCap: 260,
       items: [
         for (final value in values)
-          _settingMenuOption(
+          settingsMenuOption(
             context: context,
             value: value,
             selected: value == current,
             label: format(value),
           ),
         const PopupMenuDivider(),
-        _settingMenuOption(
+        settingsMenuOption(
           context: context,
           value: _customValue,
           selected: false,
@@ -1226,7 +1269,7 @@ class SettingsNumberTile extends StatelessWidget {
           value: format(current),
           child: Builder(
             builder: (rowContext) {
-              return _SettingRow(
+              return SettingsRow(
                 title: title,
                 help: help,
                 showReset: showReset && binding.isModified,
@@ -1239,10 +1282,10 @@ class SettingsNumberTile extends StatelessWidget {
                   children: [
                     Text(
                       format(current),
-                      style: _settingValueStyle(context, enabled: enabled),
+                      style: settingsValueStyle(context, enabled: enabled),
                     ),
                     const SizedBox(width: 6),
-                    _settingChevron(context, enabled: enabled),
+                    settingsChevron(context, enabled: enabled),
                   ],
                 ),
                 onTap: enabled
@@ -1288,7 +1331,7 @@ class SettingsNavigationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final support = _settingSupportText(subtitle, enabled, disabledReason);
-    return _SettingRow(
+    return SettingsRow(
       title: title,
       help: help,
       icon: icon,
@@ -1306,12 +1349,12 @@ class SettingsNavigationTile extends StatelessWidget {
                 trailingText!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: _settingValueStyle(context, enabled: enabled),
+                style: settingsValueStyle(context, enabled: enabled),
               ),
             ),
             const SizedBox(width: 6),
           ],
-          _settingChevron(context, enabled: enabled),
+          settingsChevron(context, enabled: enabled),
         ],
       ),
     );
@@ -1348,7 +1391,7 @@ class SettingsActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final support = _settingSupportText(subtitle, enabled, disabledReason);
-    return _SettingRow(
+    return SettingsRow(
       title: title,
       help: help,
       icon: icon,
@@ -1388,7 +1431,7 @@ class SettingsInfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SettingRow(
+    return SettingsRow(
       title: title,
       help: help,
       icon: icon,

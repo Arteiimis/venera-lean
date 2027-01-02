@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venera/components/components.dart';
+import 'package:venera/components/settings_tiles.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/pages/comic_source_page.dart';
 import 'package:venera/utils/translations.dart';
@@ -47,10 +47,15 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ComicSourcePage()));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byType(Select));
-    await tester.tap(find.byType(Select));
+    await tester.ensureVisible(find.byType(SettingsSelectRow));
+    await tester.tap(find.byType(SettingsSelectRow));
     await tester.pumpAndSettle();
-    expect(find.byType(PopupMenuItem<String>), findsOneWidget);
+    final menuItem = find.byType(PopupMenuItem<Object?>);
+    expect(menuItem, findsOneWidget);
+    expect(
+      find.descendant(of: menuItem, matching: find.byIcon(Icons.check)),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     expect(find.text(longOption), findsNWidgets(2));
     await tester.pumpWidget(const SizedBox());

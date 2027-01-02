@@ -153,6 +153,19 @@ void main() {
     _actionPill(tester, 'Re-download');
     _actionPill(tester, 'Favorite');
 
+    Color pillColor(String label) {
+      final ink = find.descendant(
+        of: _actionButton(label),
+        matching: find.byType(Ink),
+      );
+      return (tester.widget<Ink>(ink).decoration as ShapeDecoration).color!;
+    }
+
+    final theme = Theme.of(tester.element(find.byType(ComicPage)));
+    expect(pillColor('Continue'), theme.colorScheme.primaryContainer);
+    expect(pillColor('Favorite'), theme.colorScheme.surfaceContainer);
+    expect(pillColor('Re-download'), pillColor('Favorite'));
+
     double leftOf(String label) => tester.getTopLeft(_actionButton(label)).dx;
     expect(leftOf('Continue'), lessThan(leftOf('Favorite')));
     expect(leftOf('Favorite'), lessThan(leftOf('Download')));

@@ -435,7 +435,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
 
     _ActionButton primaryAction({bool fill = false}) => _ActionButton(
       fill: fill,
-      kind: _ActionButtonKind.primary,
+      primary: true,
       icon: Icon(hasHistory ? Icons.menu_book : Icons.play_arrow, size: 18),
       text: (hasHistory ? 'Continue' : 'Start').tl,
       detail: historyLocation,
@@ -443,13 +443,11 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       onLongPressed: hasHistory ? () => read() : null,
     );
     _ActionButton downloadAction() => _ActionButton(
-      kind: _ActionButtonKind.outlined,
       icon: const Icon(Icons.download, size: 18),
       text: 'Download'.tl,
       onPressed: download,
     );
     _ActionButton reDownloadAction() => _ActionButton(
-      kind: _ActionButtonKind.outlined,
       icon: const Icon(Icons.refresh, size: 18),
       text: 'Re-download'.tl,
       onPressed: () => download(replace: true),
@@ -851,8 +849,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 }
 
-enum _ActionButtonKind { neutral, outlined, primary }
-
 const _actionButtonVisualHeight = 40.0;
 const _actionButtonTargetHeight = 48.0;
 const _actionButtonVerticalInset =
@@ -899,7 +895,7 @@ class _ActionButton extends StatelessWidget {
     this.activeIcon,
     this.isActive,
     this.isLoading,
-    this.kind = _ActionButtonKind.neutral,
+    this.primary = false,
     this.fill = false,
     this.detail,
   });
@@ -920,7 +916,7 @@ class _ActionButton extends StatelessWidget {
 
   final void Function()? onLongPressed;
 
-  final _ActionButtonKind kind;
+  final bool primary;
 
   final bool fill;
 
@@ -929,20 +925,14 @@ class _ActionButton extends StatelessWidget {
     final colors = context.colorScheme;
     final active = isActive ?? false;
     final loading = isLoading ?? false;
-    final primary = kind == _ActionButtonKind.primary;
-    final outlined = kind == _ActionButtonKind.outlined;
     final emphasized = primary || active;
     final foreground = emphasized
         ? colors.onPrimaryContainer
-        : outlined
-        ? colors.primary
         : colors.onSurface;
-    final baseColor = outlined ? Colors.transparent : colors.surfaceContainer;
-    final baseBorder = outlined
-        ? colors.outline.withValues(alpha: 0.55)
-        : colors.outline.withValues(alpha: 0.35);
+    final baseColor = colors.surfaceContainer;
+    final baseBorder = colors.outline.withValues(alpha: 0.35);
     final labelStyle = AppText.labelSm.copyWith(
-      fontWeight: emphasized || outlined ? FontWeight.w600 : FontWeight.w500,
+      fontWeight: emphasized ? FontWeight.w600 : FontWeight.w500,
       color: foreground,
     );
     return ConstrainedBox(

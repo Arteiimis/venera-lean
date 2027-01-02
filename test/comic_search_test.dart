@@ -94,26 +94,6 @@ void main() {
     });
   });
 
-  group('library search index', () {
-    LibrarySearchIndex index() => LibrarySearchIndex(_texts);
-
-    test('matches the whole keyword inside one field', () {
-      final search = index();
-      expect(search.filter('夏日'), [0]);
-      expect(search.filter('summer'), [1]);
-      expect(search.filter('Summer Days'), [1]);
-      expect(search.filter('summer 2'), isEmpty);
-      expect(search.filter(''), [0, 1, 2]);
-    });
-
-    test('matches tag substrings without translations', () {
-      final search = index();
-      expect(search.filter('lass'), [0]);
-      expect(search.filter('full color'), [1]);
-      expect(search.filter('单女主'), isEmpty);
-    });
-  });
-
   test('favorite index agrees with the legacy matcher', () {
     final comics = [
       for (var i = 0; i < _texts.length; i++)

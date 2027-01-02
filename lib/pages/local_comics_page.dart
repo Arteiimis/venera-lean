@@ -185,7 +185,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   /// the database again.
   List<LocalComic> _all = [];
 
-  LibrarySearchIndex? _searchIndex;
+  FavoriteSearchIndex? _searchIndex;
+  String? _searchIndexLocale;
 
   int? folder;
   bool uncategorized = false;
@@ -256,6 +257,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     _foldersCache = null;
     _all = LocalManager().getComics(sortType);
     _searchIndex = null;
+    _searchIndexLocale = null;
     // Forget only the measurements of comics whose row no longer carries a
     // size (they were written to since) or that are gone; the others still
     // equal the database and would be measured again for nothing.
@@ -492,18 +494,23 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     if (!mounted) return;
     final placements = _placements;
     List<LocalComic> items;
-    if (keyword.isEmpty) {
+    final query = keyword.trim();
+    if (query.isEmpty) {
       items = List.of(_all);
     } else {
-      final index = _searchIndex ??= LibrarySearchIndex([
-        for (final comic in _all)
-          ComicSearchText(
-            title: comic.title,
-            subtitle: comic.subtitle,
-            tags: comic.tags,
-          ),
-      ]);
-      items = [for (final i in index.filter(keyword)) _all[i]];
+      final locale = App.locale.languageCode;
+      if (_searchIndex == null || _searchIndexLocale != locale) {
+        _searchIndex = FavoriteSearchIndex([
+          for (final comic in _all)
+            ComicSearchText(
+              title: comic.title,
+              subtitle: comic.subtitle,
+              tags: comic.tags,
+            ),
+        ]);
+        _searchIndexLocale = locale;
+      }
+      items = [for (final i in _searchIndex!.filter(query)) _all[i]];
       if (!customOrder) {
         items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       }

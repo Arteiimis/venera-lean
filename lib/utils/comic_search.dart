@@ -19,9 +19,9 @@ class ComicSearchText {
   final List<String>? translatedTags;
 }
 
-/// Pre-indexed text for favorite search.
+/// Pre-indexed text for favorites and local library search.
 ///
-/// Matching keeps the rules the favorites page has always used:
+/// Matching rules:
 /// - tokens are split on spaces and combined with AND;
 /// - title and subtitle match by substring;
 /// - tags match by exact value, by the part after the first colon, or by their
@@ -165,40 +165,3 @@ final Map<String, String> _tagTranslations = {};
 
 String _translateTag(String tag) =>
     _tagTranslations[tag] ??= tag.translateTagsToCN;
-
-/// Pre-indexed text for the local library search.
-///
-/// Mirrors the old `title LIKE ? OR subtitle LIKE ? OR tags LIKE ?` scan: the
-/// whole keyword has to appear in one field, ASCII case-insensitively.
-class LibrarySearchIndex {
-  LibrarySearchIndex(List<ComicSearchText> entries)
-    : _titles = [for (final entry in entries) entry.title.toLowerCase()],
-      _subtitles = [for (final entry in entries) entry.subtitle.toLowerCase()],
-      _tags = [
-        for (final entry in entries)
-          [for (final tag in entry.tags) tag.toLowerCase()],
-      ];
-
-  final List<String> _titles;
-
-  final List<String> _subtitles;
-
-  final List<List<String>> _tags;
-
-  /// Indices of the matching entries, in the input order.
-  List<int> filter(String query) {
-    if (query.isEmpty) {
-      return List<int>.generate(_titles.length, (index) => index);
-    }
-    final keyword = query.toLowerCase();
-    final result = <int>[];
-    for (var index = 0; index < _titles.length; index++) {
-      if (_titles[index].contains(keyword) ||
-          _subtitles[index].contains(keyword) ||
-          _tags[index].any((tag) => tag.contains(keyword))) {
-        result.add(index);
-      }
-    }
-    return result;
-  }
-}

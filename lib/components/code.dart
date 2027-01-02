@@ -206,6 +206,8 @@ class _CodeEditorState extends State<CodeEditor> {
                           IntrinsicWidth(
                             stepWidth: 100,
                             child: TextField(
+                              contextMenuBuilder:
+                                  appTextSelectionContextMenuBuilder,
                               controller: _controller,
                               focusNode: _focusNode,
                               maxLines: null,

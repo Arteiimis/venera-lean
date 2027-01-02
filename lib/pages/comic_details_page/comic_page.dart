@@ -383,7 +383,11 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SelectableText(comic.title.displayText, style: ts.s18),
+                SelectableText(
+                  comic.title.displayText,
+                  contextMenuBuilder: appTextSelectionContextMenuBuilder,
+                  style: ts.s18,
+                ),
                 if (comic.subTitle != null)
                   ComicAuthorLink(
                     comic: comic,
@@ -559,6 +563,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SelectableText(
               comic.description!.displayText,
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
             ).fixWidth(double.infinity),
           ),
           const SizedBox(height: 16),

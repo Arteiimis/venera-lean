@@ -686,6 +686,7 @@ Future<void> showInputDialog({
                     child: Image.memory(imageData, fit: BoxFit.none),
                   ).paddingBottom(8),
                 TextField(
+                  contextMenuBuilder: appTextSelectionContextMenuBuilder,
                   controller: controller,
                   decoration: InputDecoration(
                     hintText: hintText,

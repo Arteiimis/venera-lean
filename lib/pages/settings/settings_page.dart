@@ -530,6 +530,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
       child: TextField(
+        contextMenuBuilder: appTextSelectionContextMenuBuilder,
         controller: controller,
         focusNode: focusNode,
         textInputAction: TextInputAction.search,

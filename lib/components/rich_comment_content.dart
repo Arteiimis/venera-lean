@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/app.dart';
 import 'package:venera/foundation/image_provider/cached_image.dart';
 import 'package:venera/utils/app_links.dart';
@@ -356,7 +357,10 @@ class _RichCommentContentState extends State<RichCommentContent> {
   @override
   Widget build(BuildContext context) {
     _ensureRendered();
-    Widget content = SelectableText.rich(_rootSpan!);
+    Widget content = SelectableText.rich(
+      _rootSpan!,
+      contextMenuBuilder: appTextSelectionContextMenuBuilder,
+    );
     if (_images.isNotEmpty && widget.showImages) {
       content = Column(
         mainAxisSize: MainAxisSize.min,

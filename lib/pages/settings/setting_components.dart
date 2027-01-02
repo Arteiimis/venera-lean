@@ -354,6 +354,7 @@ class _BlockingWordsPageState extends State<BlockingWordsPage> {
             return ContentDialog(
               title: 'Add keyword'.tl,
               content: TextField(
+                contextMenuBuilder: appTextSelectionContextMenuBuilder,
                 controller: controller,
                 decoration: InputDecoration(
                   border: const OutlineInputBorder(),

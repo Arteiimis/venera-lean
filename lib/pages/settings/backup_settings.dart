@@ -84,6 +84,7 @@ class BackupSettings extends StatelessWidget {
               'Skipped empty source scripts: @files'.tlParams({
                 'files': skippedSources.join('\n'),
               }),
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
             ),
           ),
           actions: [

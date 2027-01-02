@@ -359,6 +359,7 @@ class _CommentComposerState extends State<CommentComposer> {
           children: [
             Expanded(
               child: TextField(
+                contextMenuBuilder: appTextSelectionContextMenuBuilder,
                 controller: controller,
                 decoration: InputDecoration(
                   border: InputBorder.none,
@@ -726,7 +727,10 @@ class CommentContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!text.contains('<') && !text.contains('http')) {
-      return SelectableText(text);
+      return SelectableText(
+        text,
+        contextMenuBuilder: appTextSelectionContextMenuBuilder,
+      );
     } else {
       return RichCommentContent(text: text);
     }

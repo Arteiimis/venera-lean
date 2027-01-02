@@ -890,6 +890,7 @@ class _BodyState extends State<_Body> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
+                contextMenuBuilder: appTextSelectionContextMenuBuilder,
                 decoration: InputDecoration(
                   hintText: "URL",
                   hintStyle: AppText.bodyMd.copyWith(
@@ -1281,12 +1282,14 @@ class _SourceLibrariesPageState extends State<SourceLibrariesPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextFormField(
+                contextMenuBuilder: appTextSelectionContextMenuBuilder,
                 decoration: InputDecoration(labelText: "Library name".tl),
                 initialValue: name,
                 onChanged: (value) => name = value,
               ),
               const SizedBox(height: 12),
               TextFormField(
+                contextMenuBuilder: appTextSelectionContextMenuBuilder,
                 decoration: const InputDecoration(
                   labelText: "URL",
                   hintText: "index.json",
@@ -2385,6 +2388,8 @@ class _LoginPageState extends State<_LoginPage> {
                       const SizedBox(height: 24),
                       if (widget.config.cookieFields == null)
                         TextField(
+                          contextMenuBuilder:
+                              appTextSelectionContextMenuBuilder,
                           decoration: InputDecoration(labelText: "Username".tl),
                           enabled: widget.config.login != null,
                           onChanged: (s) {
@@ -2394,6 +2399,8 @@ class _LoginPageState extends State<_LoginPage> {
                         ).paddingBottom(16),
                       if (widget.config.cookieFields == null)
                         TextField(
+                          contextMenuBuilder:
+                              appTextSelectionContextMenuBuilder,
                           decoration: InputDecoration(labelText: "Password".tl),
                           obscureText: true,
                           enabled: widget.config.login != null,
@@ -2406,6 +2413,8 @@ class _LoginPageState extends State<_LoginPage> {
                       for (var field
                           in widget.config.cookieFields ?? <String>[])
                         TextField(
+                          contextMenuBuilder:
+                              appTextSelectionContextMenuBuilder,
                           decoration: InputDecoration(labelText: field),
                           obscureText: true,
                           enabled: widget.config.validateCookies != null,

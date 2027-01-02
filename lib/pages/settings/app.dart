@@ -339,6 +339,7 @@ class _LogsPageState extends State<LogsPage> {
                 8,
               ),
               child: SelectionArea(
+                contextMenuBuilder: appSelectableRegionContextMenuBuilder,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -543,6 +544,7 @@ class _WebdavSettingsBodyState extends State<_WebdavSettingsBody>
         child: Column(
           children: [
             TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               decoration: InputDecoration(
                 labelText: "URL",
                 hintText: "A valid WebDav directory URL".tl,
@@ -556,6 +558,7 @@ class _WebdavSettingsBodyState extends State<_WebdavSettingsBody>
             ),
             const SizedBox(height: 12),
             TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               decoration: InputDecoration(
                 labelText: "Username".tl,
                 border: const OutlineInputBorder(),
@@ -568,6 +571,7 @@ class _WebdavSettingsBodyState extends State<_WebdavSettingsBody>
             ),
             const SizedBox(height: 12),
             TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               decoration: InputDecoration(
                 labelText: "Password".tl,
                 border: const OutlineInputBorder(),
@@ -602,6 +606,7 @@ class _WebdavSettingsBodyState extends State<_WebdavSettingsBody>
             ),
             const SizedBox(height: 12),
             TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               decoration: InputDecoration(
                 labelText: "Skip Setting Fields (Optional)".tl,
                 hintText: "field0, field1, field2, ...",

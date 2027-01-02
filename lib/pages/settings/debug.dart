@@ -115,6 +115,7 @@ class _JsEvaluatorPageState extends State<JsEvaluatorPage> {
                   8,
                 ),
                 child: TextField(
+                  contextMenuBuilder: appTextSelectionContextMenuBuilder,
                   controller: controller,
                   maxLines: null,
                   expands: true,
@@ -155,7 +156,11 @@ class _JsEvaluatorPageState extends State<JsEvaluatorPage> {
                       SingleChildScrollView(
                         controller: controller,
                         physics: physics,
-                        child: SelectableText(result).paddingAll(4),
+                        child: SelectableText(
+                          result,
+                          contextMenuBuilder:
+                              appTextSelectionContextMenuBuilder,
+                        ).paddingAll(4),
                       ),
                 ),
               ),

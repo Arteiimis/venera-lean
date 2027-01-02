@@ -118,6 +118,7 @@ Future<void> newFolder() async {
             content: Column(
               children: [
                 TextField(
+                  contextMenuBuilder: appTextSelectionContextMenuBuilder,
                   controller: controller,
                   decoration: InputDecoration(
                     hintText: "Folder Name".tl,

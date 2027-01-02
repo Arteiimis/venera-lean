@@ -116,6 +116,7 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
                 ),
                 const SizedBox(height: 12),
                 TextField(
+                  contextMenuBuilder: appTextSelectionContextMenuBuilder,
                   controller: _id,
                   enabled: !checking,
                   decoration: InputDecoration(
@@ -137,7 +138,11 @@ class _SourceCheckDialogState extends State<_SourceCheckDialog> {
                           }),
                   ),
                   if (result.comic != null) Text(result.comic!.title),
-                  if (result.error != null) SelectableText(result.error!),
+                  if (result.error != null)
+                    SelectableText(
+                      result.error!,
+                      contextMenuBuilder: appTextSelectionContextMenuBuilder,
+                    ),
                   if (result.readable)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),

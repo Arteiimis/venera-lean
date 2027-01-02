@@ -236,6 +236,7 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
       child: Column(
         children: [
           TextFormField(
+            contextMenuBuilder: appTextSelectionContextMenuBuilder,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: 'Host'.tl,
@@ -254,6 +255,7 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
           ),
           const SizedBox(height: 8),
           TextFormField(
+            contextMenuBuilder: appTextSelectionContextMenuBuilder,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: 'Port'.tl,
@@ -275,6 +277,7 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
           ),
           const SizedBox(height: 8),
           TextFormField(
+            contextMenuBuilder: appTextSelectionContextMenuBuilder,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: 'Username'.tl,
@@ -293,6 +296,7 @@ class _ProxySettingsPageState extends State<ProxySettingsPage>
           ),
           const SizedBox(height: 8),
           TextFormField(
+            contextMenuBuilder: appTextSelectionContextMenuBuilder,
             decoration: InputDecoration(
               border: const OutlineInputBorder(),
               labelText: 'Password'.tl,
@@ -435,6 +439,7 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
         children: [
           Expanded(
             child: TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               decoration: InputDecoration(
                 border: InputBorder.none,
                 filled: false,
@@ -447,6 +452,7 @@ class _DnsOverridesPageState extends State<DnsOverridesPage>
           Container(width: 1, color: context.colorScheme.outlineVariant),
           Expanded(
             child: TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               decoration: InputDecoration(
                 border: InputBorder.none,
                 filled: false,

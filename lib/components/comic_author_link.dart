@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:venera/components/components.dart';
 import 'package:venera/foundation/comic_source/comic_source.dart';
 import 'package:venera/utils/opencc.dart';
 
@@ -57,6 +58,7 @@ class ComicAuthorLink extends StatelessWidget {
             (namespace != null && source.handleClickTagEvent != null));
     return SelectableText(
       author.displayText,
+      contextMenuBuilder: appTextSelectionContextMenuBuilder,
       style: canSearch
           ? (style ?? const TextStyle()).copyWith(
               color: Theme.of(context).colorScheme.primary,

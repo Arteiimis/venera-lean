@@ -98,6 +98,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
           const SizedBox(height: 12),
           SelectableText(
             _error!,
+            contextMenuBuilder: appTextSelectionContextMenuBuilder,
             style: TextStyle(color: context.colorScheme.error),
           ),
         ],

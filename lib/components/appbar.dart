@@ -1065,6 +1065,7 @@ class _SearchFieldState extends State<SearchField> {
           border: InputBorder.none,
         ).borderless;
     Widget field = TextField(
+      contextMenuBuilder: appTextSelectionContextMenuBuilder,
       controller: widget.controller,
       focusNode: _focusNode,
       autofocus: widget.autofocus,

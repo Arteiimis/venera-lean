@@ -42,6 +42,7 @@ class PageSelector extends StatelessWidget {
               content: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: TextFormField(
+                  contextMenuBuilder: appTextSelectionContextMenuBuilder,
                   initialValue: current,
                   autofocus: true,
                   keyboardType: TextInputType.number,

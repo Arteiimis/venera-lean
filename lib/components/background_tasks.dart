@@ -290,7 +290,11 @@ Future<void> showBackgroundTask(
                 Text(_stateLabel(task)!, style: ts.secondary(context)),
               if (_stateLabel(task) != null && _detailText(task) != null)
                 const SizedBox(height: 8),
-              if (_detailText(task) != null) SelectableText(_detailText(task)!),
+              if (_detailText(task) != null)
+                SelectableText(
+                  _detailText(task)!,
+                  contextMenuBuilder: appTextSelectionContextMenuBuilder,
+                ),
               if (task.isRunning) ...[
                 const SizedBox(height: 12),
                 _taskProgress(context, task),
@@ -319,7 +323,10 @@ Future<void> showBackgroundTask(
                 for (final error in task.errors)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 6),
-                    child: SelectableText(error),
+                    child: SelectableText(
+                      error,
+                      contextMenuBuilder: appTextSelectionContextMenuBuilder,
+                    ),
                   ),
               ],
             ],
@@ -772,6 +779,7 @@ class _BackgroundTasksPanelState extends State<_BackgroundTasksPanel> {
                     ),
                     child: SelectableText(
                       errors[i],
+                      contextMenuBuilder: appTextSelectionContextMenuBuilder,
                       style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
                     ),
                   ),

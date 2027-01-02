@@ -571,6 +571,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           content: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               controller: controller,
               autofocus: true,
               decoration: InputDecoration(errorText: error),

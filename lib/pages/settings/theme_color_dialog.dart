@@ -82,6 +82,7 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
             ),
             const SizedBox(height: 16),
             TextField(
+              contextMenuBuilder: appTextSelectionContextMenuBuilder,
               controller: text,
               autocorrect: false,
               enableSuggestions: false,
